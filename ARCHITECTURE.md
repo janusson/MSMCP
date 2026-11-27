@@ -88,11 +88,11 @@ def get_library_provider(path, policy) -> LibraryProvider  # registry, like get_
 `policy` is required, not defaulted: a library cannot be opened without crossing
 the same `SecurityPolicy` as an acquisition.
 
-Planned implementations, in order: **MGF** (reusing `mgf.py`), **MSP** (the
-NIST text interchange format most libraries ship as), then a local **SQLite**
-peak store.  **MSP is implemented** (`msmcp.library`); MGF and SQLite are still
-planned.  Each is selected from `search_library`'s `database_file` argument,
-and `provenance.SourceRef` records which library, format and version answered a
+Supported implementations in `msmcp.library`: **MSP** (the NIST text
+interchange format most libraries ship as), **MGF** (reusing `mgf.py`), and a
+local **SQLite** peak store (see [`docs/sqlite_schema.md`](docs/sqlite_schema.md)).
+Each is selected from `search_library`'s `database_file` argument, and
+`provenance.SourceRef` records which library, format and version answered a
 query — the reproducibility requirement that a hit table be traceable.
 
 Constraints that follow from the offline posture:

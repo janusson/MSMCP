@@ -410,22 +410,34 @@ class LocalAsyncExecutor(JobExecutor):
                             await asyncio.shield(worker)
                         except asyncio.CancelledError:
                             continue
-                        except Exception:
-                            # A late worker error must not change the already
+                        except Exception as exc:
+                            # A late worker failure must not change the already
                             # cancelled result or release the slot prematurely.
+                            logger.debug(
+                                "Discarded late %s from cancelled job %s",
+                                type(exc).__name__,
+                                record.job_id,
+                            )
                             break
                     if not worker.cancelled():
                         worker.exception()  # Retrieve a possible late error.
                     raise
                 if record.cancel_event.is_set():
-                    self._settle(record, "cancelled", "cancelled")
                     return
                 record.value = value
                 self._settle(record, "completed", "completed")
         except asyncio.CancelledError:
-            self._settle(record, "cancelled", "cancelled")
+            if not record.cancel_event.is_set():
+                self._settle(record, "cancelled", "cancelled")
             raise
         except Exception as exc:
+            if record.cancel_event.is_set():
+                logger.debug(
+                    "Discarded late %s from cancelled job %s",
+                    type(exc).__name__,
+                    record.job_id,
+                )
+                return
             logger.exception("Job %s failed", record.job_id)
             record.error = _summarise_exception(exc)
             record.traceback = "".join(
@@ -509,6 +521,7 @@ class LocalAsyncExecutor(JobExecutor):
         if record.task is not None and not record.task.done():
             record.task.cancel()
         self._settle(record, "cancelled", "cancelled")
+        self._schedule_expiry(record)
         logger.info("Cancellation requested for job %s", record.job_id)
         return self._snapshot(record)
 
