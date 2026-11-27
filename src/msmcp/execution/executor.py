@@ -194,6 +194,7 @@ class _Record:
     deadline: float | None = None
     task: asyncio.Task[None] | None = None
     cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
+    expiry_scheduled: bool = False
 
 
 def _iso(timestamp: float) -> str:
@@ -465,6 +466,9 @@ class LocalAsyncExecutor(JobExecutor):
         """
         if record.ttl_seconds is None or self._records.get(record.job_id) is not record:
             return
+        if record.expiry_scheduled:
+            return
+        record.expiry_scheduled = True
         task = asyncio.create_task(
             self._expire_later(record.job_id, record.ttl_seconds)
         )

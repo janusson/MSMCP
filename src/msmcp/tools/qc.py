@@ -481,7 +481,7 @@ def register_tools(mcp: Any) -> None:
 
         if n_total == 0:
             raise MalformedFileError(
-                f"'{escape_inline(file_path)}' contains no spectra to analyse."
+                f"`{escape_inline(file_path)}` contains no spectra to analyse."
             )
 
         if source.format == "imzML" and not any(n_peaks_list):
