@@ -212,7 +212,7 @@ def _provenance_block(provenance: dict[str, Any] | None) -> str:
     ]
     for source in sources:
         lines.append(
-            f"  source: {source.get('path')} "
+            f"  source: {escape_inline(source.get('path'))} "
             f"(format={source.get('format')}, reader={source.get('backend')}, "
             f"digest={source.get('digest')})"
         )
