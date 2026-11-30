@@ -7,13 +7,23 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+
+- MCP tools return actionable recovery guidance for expected input failures
+  while keeping internal diagnostics in server logs.
+- MGF library records retain source TITLE and NAME metadata. NAME is a
+  source-supplied label and a record with only a TITLE keeps its index label.
+- Wheel and source distributions include the PEP 561 type marker.
+
 ### Security
 
 - **File-derived text is escaped before it reaches a report.** Compound names,
   formulas, source paths and digests from caller-supplied mzML/MGF/MSP files now
   pass through `msmcp.reporting` (`escape_inline`, `escape_table_cell`,
-  `fenced_code`) instead of being interpolated raw, so a hostile file cannot
-  inject Markdown structure or instructions into the report an LLM host reads.
+  `fenced_code`) instead of being interpolated raw. Escaping protects Markdown structure.
+  The untrusted-data note marks file content for the host.
+  `load_spectrum`'s out-of-range refusal, provenance blocks, and report summaries
+  in `io` now consistently escape paths and digests.
   Screen-style reports also carry `UNTRUSTED_DATA_NOTE`. See
   `skills/untrusted-report-text/`. The rendering rule is now part of
   `AGENTS.md`.
@@ -22,17 +32,15 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   no-spectra message now pass the caller-supplied path through
   `escape_inline`, so a file name containing `&`, `>` or a backtick cannot
   reshape those messages - or close the code span they sit in - before an LLM
-  host reads them. The refusals are the remaining tool-layer path
-  interpolations; report text was already covered.
+  host reads them.
 - **Malformed input can no longer surface as an internal fault.** A non-UTF-8
   MGF/MSP and a truncated or CRC-corrupt `.gz` mzML/MGF now raise
   `MalformedFileError` instead of leaking `UnicodeDecodeError`, `EOFError` or
   `gzip.BadGzipFile` out of the parsers. Found by the new Hypothesis suite
   (`tests/test_parser_robustness.py`); `security.open_text_stream` and
   `security.malformed_stream_errors` are the shared fix.
-- **Failed search jobs report `Type: message`, not a traceback.** The full
-  diagnostic still goes to the server log; the client no longer receives
-  absolute paths and internal source structure.
+- **Failed search jobs use fixed recovery guidance or a generic internal
+  error.** The full diagnostic goes to the server log.
 - **DreaMS is pinned to a commit.** The optional embedding backend installs
   from source; the URL now carries `DREAMS_COMMIT`
   (`dbec3a0b514a99e5056cfccde4559fda8cfe8129`) rather than a moving default

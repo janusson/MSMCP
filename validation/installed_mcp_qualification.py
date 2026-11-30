@@ -476,7 +476,7 @@ async def _assert_refused(
     text = _text(result)
     assert result.is_error, text
     # Actionable: what was wrong, what is readable, and how to opt in.
-    assert unsupported.name in text
+    assert unsupported.name not in text
     assert "not a spectral library MSMCP can read" in text
     assert "the search was not run" in text
     for suffix in (".msp", ".mgf", ".sqlite"):

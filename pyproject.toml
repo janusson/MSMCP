@@ -1,6 +1,6 @@
 [project]
 name = "msmcp"
-version = "1.0.2"
+version = "1.0.3"
 description = "Model Context Protocol server for computational mass spectrometry"
 readme = "README.md"
 authors = [

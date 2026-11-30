@@ -64,6 +64,7 @@ from typing import Any, Final, Literal
 from mcp.types import TaskStatus
 
 from msmcp.errors import MsmcpError
+from msmcp.recovery import recovery_message
 
 logger = logging.getLogger("msmcp.execution")
 
@@ -436,7 +437,12 @@ class LocalAsyncExecutor(JobExecutor):
             record.traceback = "".join(
                 traceback.format_exception(type(exc), exc, exc.__traceback__)
             )
-            self._settle(record, "failed", record.error)
+            self._settle(
+                record,
+                "failed",
+                recovery_message(exc)
+                or "An internal error occurred. Check the server log.",
+            )
         finally:
             record.task = None
             if not record.cancel_event.is_set():

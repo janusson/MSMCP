@@ -42,3 +42,7 @@ class UnsupportedFormatError(MsmcpError):
 
 class SpectrumIndexError(MsmcpError):
     """Raised when a readable file has no spectrum at the requested index."""
+
+
+class EmptySpectrumError(MsmcpError):
+    """Raised when a requested operation requires peaks in an empty scan."""

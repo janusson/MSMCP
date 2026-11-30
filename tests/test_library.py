@@ -468,7 +468,8 @@ def _write_mgf(path: Path) -> Path:
     """Write a minimal MGF library for tests."""
     content = """\
 BEGIN IONS
-TITLE=Spectrum 1
+TITLE=Instrument run 7 scan 12
+NAME=Source-supplied caffeine
 PEPMASS=195.088
 RTINSECONDS=120.0
 MSLEVEL=2
@@ -477,7 +478,7 @@ MSLEVEL=2
 END IONS
 
 BEGIN IONS
-TITLE=Spectrum 2
+TITLE=Instrument run 7 scan 13
 PEPMASS=200.0
 150.0 75.0
 END IONS
@@ -514,7 +515,9 @@ class TestMGFReader:
         assert [len(c) for c in chunks] == [1, 1]
 
         s1 = chunks[0][0]
-        assert s1.compound_name == "Spectrum 0"
+        assert s1.compound_name == "Source-supplied caffeine"
+        assert s1.metadata["NAME"] == "Source-supplied caffeine"
+        assert s1.metadata["TITLE"] == "Instrument run 7 scan 12"
         assert s1.precursor_mz == 195.088
         assert len(s1.peaks) == 2
         assert s1.peaks[0] == (110.07, 100.0)
@@ -525,6 +528,8 @@ class TestMGFReader:
 
         s2 = chunks[1][0]
         assert s2.compound_name == "Spectrum 1"
+        assert s2.metadata["TITLE"] == "Instrument run 7 scan 13"
+        assert "NAME" not in s2.metadata
         assert s2.precursor_mz == 200.0
         assert len(s2.peaks) == 1
         assert s2.peaks[0] == (150.0, 75.0)

@@ -173,6 +173,36 @@ def _build_spectrum(
 
 
 def iter_spectra(path: str | Path) -> Iterator[Spectrum]:
+    """Read an MGF file as a stream of Spectra.
+
+    The file is read strictly and malformed inputs are refused. The yielded
+    objects have read-only numpy arrays.
+
+    Parameters
+    ----------
+    path : str | Path
+        Path to the MGF file. Gzip is supported and detected from the .gz
+        extension.
+
+    Yields
+    ------
+    Spectrum
+        The validated spectra in file order.
+
+    Raises
+    ------
+    MalformedFileError
+        A block is opened but never closed, a peak line does not parse, the
+        bytes are not valid UTF-8 text, or a .gz payload is corrupt or
+        truncated.
+    """
+    for spectrum, _ in _iter_spectra_with_fields(path):
+        yield spectrum
+
+
+def _iter_spectra_with_fields(
+    path: str | Path,
+) -> Iterator[tuple[Spectrum, dict[str, str]]]:
     """Stream spectra from *path*, one at a time.
 
     Raises
@@ -214,7 +244,7 @@ def iter_spectra(path: str | Path) -> Iterator[Spectrum]:
                             f"MGF file has an '{_END}' at line {line_number} with "
                             f"no matching '{_BEGIN}'."
                         )
-                    yield _build_spectrum(index, fields, peaks)
+                    yield (_build_spectrum(index, fields, peaks), fields)
                     index += 1
                     inside = False
                     fields = {}

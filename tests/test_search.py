@@ -655,8 +655,8 @@ class TestSearchDispatcherAndPoller:
 
         out = await self._poll_until_final(search_tools["check_search_status"], job_id)
         assert out.startswith("❌ **Failed**")
-        assert "RuntimeError" in out
-        assert "synthetic library generation failure" in out
+        assert "An internal error occurred" in out
+        assert "synthetic library generation failure" not in out
         # The traceback carries absolute paths and internal source lines; it
         # belongs in the server log, not in a tool result.
         assert "Traceback" not in out

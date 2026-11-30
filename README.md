@@ -363,6 +363,10 @@ The agent carries references, job IDs and verdicts — never spectra.
 
 > **Note on this walkthrough:** the *query* spectrum is genuinely read from `experiment.mzML`. The **library** depends on the path: an MSP/NIST-style text library (`.msp`, `.msp.gz`), an MGF library (`.mgf`, `.mgf.gz`), or a SQLite peak store (`.sqlite`, `.db`) is read from disk through the same security boundary as the query. A path in any other format is **refused** — MSMCP will not answer a real search from a fabricated library, because a plausible hit table is worse than an error. To run the deterministic demonstration library on purpose, set `MSMCP_LIBRARY_FALLBACK=synthetic`; the report and provenance then say so, seeded from the path's *file name* so the same fixture yields the same library in every checkout. Either way the dispatch reply and the final report carry a banner naming which library answered the query, ahead of any hit table. Treat the hits as scoring results, never as identifications. See *Known limitations & roadmap*.
 
+An MGF library's `NAME` is a source-supplied candidate label. The reader
+retains `TITLE` as spectrum metadata. Entries without a `NAME` use their
+record index as a label.
+
 ## Tool reference
 
 Fifteen tools are exposed to the model: compact Markdown (or a single sentence) for human/LLM reading, and structured objects for data references and chromatograms.

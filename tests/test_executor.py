@@ -468,6 +468,31 @@ class TestTeardown:
         with pytest.raises(UnknownJobError):
             exec_.status(handle.job_id)
 
+    async def test_forget_running_worker_holds_capacity(self) -> None:
+        exec_ = executor(max_concurrency=1)
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+        release = threading.Event()
+
+        def work() -> None:
+            loop.call_soon_threadsafe(started.set)
+            release.wait()
+
+        handle = exec_.submit("work", work)
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            assert exec_.forget(handle.job_id)
+            with pytest.raises(UnknownJobError):
+                exec_.status(handle.job_id)
+            follower = exec_.submit("follower", lambda: "ok")
+            await asyncio.sleep(0)
+            assert exec_.status(follower.job_id).phase == "queued"
+        finally:
+            release.set()
+
+        await _wait_until_settled(exec_, follower.job_id)
+        assert exec_.result(follower.job_id).value == "ok"
+
     async def test_shutdown_clears_everything(self) -> None:
         exec_ = executor()
         handle = exec_.submit("op", lambda: 1)
