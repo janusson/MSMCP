@@ -88,10 +88,11 @@ def get_library_provider(path, policy) -> LibraryProvider  # registry, like get_
 `policy` is required, not defaulted: a library cannot be opened without crossing
 the same `SecurityPolicy` as an acquisition.
 
-Planned implementations, in order: **MGF** (reusing `mgf.py`), **MSP** (the
-NIST text interchange format most libraries ship as), then a local **SQLite**
-peak store.  **MSP is implemented** (`msmcp.library`); MGF and SQLite are still
-planned.  Each is selected from `search_library`'s `database_file` argument,
+Three implementations exist in `msmcp.library`: **MSP** (the NIST text
+interchange format most libraries ship as), **MGF** (reusing `mgf.py`) and a
+local **SQLite** peak store whose schema, and how to build one from a text
+library, are documented in [`docs/sqlite_schema.md`](docs/sqlite_schema.md).
+Each is selected from `search_library`'s `database_file` argument,
 and `provenance.SourceRef` records which library, format and version answered a
 query — the reproducibility requirement that a hit table be traceable.
 
@@ -351,13 +352,14 @@ during the v1.0 work:
 
 ## Known limitations (v1.0)
 
-1. **Library readers are partial: MSP is real, SQLite is not yet.**
+1. **Library readers cover three formats only: MSP, MGF and SQLite.**
    `search_library` reads an **MSP/NIST-style text** library (`.msp`, `.msp.gz`)
    from disk through the same `SecurityPolicy` as acquisitions
    (`msmcp.library.LibraryProvider`) and searches it for real; the query and the
    library are both genuine data, and the report names the file it opened.
-   An MGF library (`.mgf`, `.mgf.gz`) and a local SQLite peak store are read
-   too. A path in any other format is **refused**, not answered from a
+   An MGF library (`.mgf`, `.mgf.gz`) and a local SQLite peak store
+   (`.sqlite`, `.db`; schema in [`docs/sqlite_schema.md`](docs/sqlite_schema.md))
+   are read too. A path in any other format is **refused**, not answered from a
    fabricated library: a synthetic hit table is still a fabricated hit table,
    and a real library in an unsupported format is the likeliest way to meet
    one. The deterministic demonstration library is reachable only by opting in
@@ -466,8 +468,13 @@ conditions for restoration.
       extension loading disabled and `ATTACH` refused. It is a binary format
       parsed by a library rather than by this project's own line reader, which
       makes it a different surface from MSP, not merely a third suffix.
-- [x] The SQLite schema is documented in this repository, including how a user
+- [x] The SQLite schema is documented in
+      [`docs/sqlite_schema.md`](docs/sqlite_schema.md), including how a user
       builds a store from a text library.
+- [x] `tests/test_library_format_parity.py` runs the same round trip,
+      out-of-root refusal (scan and tool) and malformed-library pre-dispatch
+      refusal for MSP, MGF and SQLite. Its libraries are synthetic fixtures
+      written by the suite; no published library is committed.
 - [x] Banner and provenance name what was opened, for every format: path,
       format, spectrum count and digest.
 
