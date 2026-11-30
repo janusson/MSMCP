@@ -460,6 +460,43 @@ class TestLibraryValidatedBeforeDispatch:
                 experimental_file=str(query), database_file=str(broken)
             )
 
+    async def test_a_library_peak_outside_the_scoring_domain_is_refused_before_dispatch(
+        self,
+        search_tools: dict[str, SearchTool],
+        ms2_query_mzml: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A record the scorer cannot use is refused, not dispatched and crashed.
+
+        The reader used to accept ``nan`` as a parsed float, so the search was
+        dispatched and then failed with
+        ``ValueError: reference peak [0] has non-finite intensity (nan)`` — an
+        internal fault that named no library and no record.
+        """
+        from msmcp import ingest, security
+        from msmcp.errors import MalformedFileError
+
+        root = tmp_path / "root"
+        root.mkdir()
+        query = root / "query.mzML"
+        query.write_text(ms2_query_mzml.read_text(encoding="utf-8"), encoding="utf-8")
+        bad = root / "scoring_invalid.msp"
+        bad.write_text(
+            "Name: Broken\nPrecursorMZ: 195.0877\nNum Peaks: 2\n"
+            "110.0713 nan\n163.0601 510.0\n",
+            encoding="utf-8",
+        )
+
+        policy = SecurityPolicy(allowed_root=root)
+        monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+        monkeypatch.setattr(security, "DEFAULT_POLICY", policy)
+
+        with pytest.raises(MalformedFileError, match="non-finite intensity"):
+            await search_tools["search_library"](
+                experimental_file=str(query), database_file=str(bad)
+            )
+
 
 # ---------------------------------------------------------------------------
 # Reader unit tests — MGF parsing
@@ -1164,6 +1201,172 @@ class TestSQLiteLibraryProvider:
 
         spectra = [s for chunk in provider.iter_spectra(chunk_size=1000) for s in chunk]
         assert len(spectra) == 3
+
+
+# ---------------------------------------------------------------------------
+# Library peak-domain boundary
+# ---------------------------------------------------------------------------
+class TestLibraryPeakDomain:
+    """A library record must be scorable, and refused where it is read.
+
+    The cosine scorers require finite positive m/z values and finite
+    non-negative intensities (``msmcp.models.scoring``).  The query half of the
+    pipeline is refused at that boundary before a job is dispatched; a library
+    record used to be accepted by every reader and only fail inside the
+    dispatched scan, as ``ValueError: reference peak [0] has non-finite
+    intensity`` — an internal fault that named neither the library nor the
+    record.  These tests pin the refusal to the reader, where the record is
+    known.
+
+    Ingestion of an *acquisition* keeps preserving what the source declared
+    (QC reports non-finite and negative intensities rather than inventing a
+    clean file), so the asymmetry is deliberate and pinned below.
+    """
+
+    @staticmethod
+    def _msp_with_peak_line(tmp_path: Path, peak_line: str) -> Path:
+        """An MSP record whose declared peak count matches its two peak lines."""
+        path = tmp_path / "bad_peak.msp"
+        path.write_text(
+            "Name: Broken\nPrecursorMZ: 195.0877\nNum Peaks: 2\n"
+            f"{peak_line}\n163.0601 510.0\n",
+            encoding="utf-8",
+        )
+        return path
+
+    @pytest.mark.parametrize(
+        ("peak_line", "match"),
+        [
+            ("110.0713 nan", "non-finite intensity"),
+            ("110.0713 inf", "non-finite intensity"),
+            ("110.0713 -5.0", "negative or non-finite intensity"),
+            ("nan 40.0", "non-positive or non-finite m/z"),
+            ("inf 40.0", "non-positive or non-finite m/z"),
+            ("0 40.0", "non-positive or non-finite m/z"),
+            ("-110.0713 40.0", "non-positive or non-finite m/z"),
+        ],
+    )
+    def test_msp_peak_outside_the_scoring_domain_is_refused(
+        self, tmp_path: Path, peak_line: str, match: str
+    ) -> None:
+        from msmcp.errors import MalformedFileError
+        from msmcp.library import get_library_provider
+
+        path = self._msp_with_peak_line(tmp_path, peak_line)
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+
+        with pytest.raises(MalformedFileError, match=match) as excinfo:
+            list(provider.iter_spectra(10))
+        # The refusal names the line, so the record is findable in the file.
+        assert "MSP peak line 4" in str(excinfo.value)
+
+    def test_msp_zero_intensity_is_still_a_peak(self, tmp_path: Path) -> None:
+        """Zero is inside the domain (non-negative); only negatives are not."""
+        from msmcp.library import get_library_provider
+
+        path = self._msp_with_peak_line(tmp_path, "110.0713 0.0")
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+
+        (spectrum,) = [s for chunk in provider.iter_spectra(10) for s in chunk]
+        assert spectrum.peaks == ((110.0713, 0.0), (163.0601, 510.0))
+
+    def test_mgf_library_peak_outside_the_scoring_domain_is_refused(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.errors import MalformedFileError
+        from msmcp.library import get_library_provider
+
+        path = tmp_path / "lib.mgf"
+        path.write_text(
+            "BEGIN IONS\nTITLE=Bad\nMSLEVEL=2\n110.0713 nan\n"
+            "120.0808 100.0\nEND IONS\n",
+            encoding="utf-8",
+        )
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+
+        with pytest.raises(MalformedFileError, match="non-finite intensity"):
+            list(provider.iter_spectra(10))
+
+    def test_mgf_acquisition_reader_still_preserves_what_the_file_says(
+        self, tmp_path: Path
+    ) -> None:
+        """An acquisition is described, never repaired, by the library rule.
+
+        QC reports non-finite and negative intensities rather than presenting a
+        cleaned-up file, so the text parser keeps preserving them; only the
+        library boundary refuses them.
+        """
+        import math
+
+        from msmcp.mgf import iter_spectra
+
+        path = tmp_path / "acquisition.mgf"
+        path.write_text(
+            "BEGIN IONS\nMSLEVEL=2\n110.0713 nan\n120.0808 100.0\nEND IONS\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = list(iter_spectra(path))
+        assert math.isnan(float(spectrum.intensity[0]))
+
+    @pytest.mark.parametrize(
+        ("mz_value", "intensity_value", "match"),
+        [
+            (float("inf"), 1.0, "non-finite m/z"),
+            (0.0, 1.0, "non-positive or non-finite m/z"),
+            (100.0, float("inf"), "non-finite intensity"),
+            (100.0, -2.0, "negative or non-finite intensity"),
+            (None, 1.0, "not a numeric"),
+            (100.0, None, "not a numeric"),
+        ],
+    )
+    def test_sqlite_library_peak_outside_the_scoring_domain_is_refused(
+        self,
+        tmp_path: Path,
+        mz_value: float | None,
+        intensity_value: float | None,
+        match: str,
+    ) -> None:
+        """A stored peak the scorer cannot use refuses the record, by id.
+
+        A `REAL` column is nullable and SQLite has no NaN (a bound NaN is stored
+        as NULL), so the `None` cases are what a store written by another tool
+        can actually hold.
+        """
+        import sqlite3
+
+        from msmcp.errors import MalformedFileError
+        from msmcp.library import get_library_provider
+
+        path = tmp_path / "lib.sqlite"
+        conn = sqlite3.connect(str(path))
+        conn.execute(
+            "CREATE TABLE spectra (id INTEGER PRIMARY KEY, compound_name TEXT, "
+            "precursor_mz REAL, formula TEXT, polarity INTEGER, metadata JSON)"
+        )
+        conn.execute(
+            "CREATE TABLE peaks (spectrum_id INTEGER, mz REAL, intensity REAL)"
+        )
+        conn.execute("INSERT INTO spectra (id, compound_name) VALUES (7, 'Bad')")
+        conn.execute(
+            "INSERT INTO peaks (spectrum_id, mz, intensity) VALUES (7, ?, ?)",
+            (mz_value, intensity_value),
+        )
+        conn.commit()
+        conn.close()
+
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+
+        with pytest.raises(MalformedFileError, match=f"SQLite spectrum 7.*{match}"):
+            list(provider.iter_spectra(10))
 
 
 def test_only_the_documented_header_becomes_a_precursor(tmp_path: Path) -> None:
