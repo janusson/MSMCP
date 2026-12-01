@@ -92,6 +92,15 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   the comparison. New tests pin all four states and the trap where a library
   written with `PEPMASS` instead of `PrecursorMZ` silently loses every
   precursor while the search still returns hits.
+- **A non-physical query precursor is no longer used as a context gate.** A
+  query spectrum declaring `PEPMASS=0` crashed the scan with
+  `ZeroDivisionError`, and a declared `nan`/`inf` precursor excluded every
+  library candidate, so the report read as "no candidate matches this
+  precursor". A declared precursor is now usable only when it is finite and
+  positive; otherwise the gate is not applied, the ranking is reported as
+  fragment-only exploratory, and every candidate stays ranked as *unknown*.
+  New tests pin the rule on `QueryContext`, on the eligibility decision, and
+  end to end from an MGF file.
 
 
 ## [1.0.2] - 2026-11-09
