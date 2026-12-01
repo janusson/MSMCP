@@ -464,3 +464,48 @@ class TestAnnotateIsotopes:
     ) -> None:
         out = chem_tools["annotate_isotopes"](identifier="CaCl2")
         assert out.startswith("ERROR: Unknown element 'Ca' in formula 'CaCl2'.")
+
+    def test_iron_formula_states_which_isotope_the_m_row_is(
+        self, chem_tools: dict[str, Callable[..., str]]
+    ) -> None:
+        """Ferrocene's M row is ⁵⁴Fe, whose 5.85 % is not the IUPAC reference.
+
+        The pattern anchors on the lightest stable isotope, so the quoted
+        monoisotopic mass (184.0179 Da) is ~2 Da below ferrocene's IUPAC
+        monoisotopic mass (186.0132 Da, the ⁵⁶Fe isotopologue - the same value
+        this table reports as ``M+2``).  The report must say so rather than
+        leave a reader to discover the discrepancy against a reference mass.
+        """
+        out = chem_tools["annotate_isotopes"](identifier="C10H10Fe")
+
+        assert "**Reference-isotope convention.**" in out
+        assert "Monoisotopic mass: **184.0179 Da**" in out
+        assert (
+            "- Fe: M is the lightest stable isotope (54Fe, 53.9396 Da, 5.85 %)" in out
+        )
+        assert "the most abundant is 56Fe (55.9349 Da, 91.75 %, +1.9953 Da)" in out
+        # The most abundant isotopologue is the row the report calls M+2.
+        assert "| M+2" in out
+        assert "|             186.0132 |" in out
+
+    def test_selenium_formula_states_which_isotope_the_m_row_is(
+        self, chem_tools: dict[str, Callable[..., str]]
+    ) -> None:
+        out = chem_tools["annotate_isotopes"](identifier="C2H6Se")
+
+        assert "**Reference-isotope convention.**" in out
+        assert (
+            "- Se: M is the lightest stable isotope (74Se, 73.9225 Da, 0.89 %)" in out
+        )
+        assert "the most abundant is 80Se (79.9165 Da, 49.61 %, +5.9940 Da)" in out
+
+    def test_formulas_without_a_minor_lightest_isotope_carry_no_note(
+        self, chem_tools: dict[str, Callable[..., str]]
+    ) -> None:
+        """The common report is unchanged: no caveat where none applies."""
+        assert "Reference-isotope convention" not in chem_tools["annotate_isotopes"](
+            identifier="C6H12O6"
+        )
+        assert "Reference-isotope convention" not in chem_tools["annotate_isotopes"](
+            identifier="C8H10N4O2"
+        )
