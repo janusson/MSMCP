@@ -25,15 +25,17 @@ from __future__ import annotations
 
 import importlib.metadata
 import json
+import os
 import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-EXPECTED_RESPONSES = 3  # initialize, tools/list, tools/call (notifications have none)
+EXPECTED_RESPONSES = 5  # initialize, tools/list, ping, two domain refusals
 
 EXPECTED_TOOLS = {
     "ping",
@@ -54,26 +56,28 @@ EXPECTED_TOOLS = {
 }
 
 
-def test_stdio_jsonrpc_session() -> None:
+def test_stdio_jsonrpc_session(tmp_path: Path) -> None:
     proc = subprocess.Popen(
         [sys.executable, "-m", "msmcp.server"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        cwd=tmp_path,
+        env={**os.environ, "MSMCP_ALLOWED_ROOT": str(tmp_path)},
     )
     assert proc.stdin is not None and proc.stdout is not None
     assert proc.stderr is not None
 
     try:
-        _run_session(proc)
+        _run_session(proc, tmp_path)
     finally:
         if proc.poll() is None:
             proc.kill()
         proc.wait(timeout=30)
 
 
-def _run_session(proc: subprocess.Popen[str]) -> None:
+def _run_session(proc: subprocess.Popen[str], root: Path) -> None:
     msgs = [
         {
             "jsonrpc": "2.0",
@@ -92,6 +96,24 @@ def _run_session(proc: subprocess.Popen[str]) -> None:
             "id": 3,
             "method": "tools/call",
             "params": {"name": "ping", "arguments": {}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {
+                "name": "load_mzml_summary",
+                "arguments": {"file_path": str(root / "missing & sample.mzML")},
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {
+                "name": "load_mzml_summary",
+                "arguments": {"file_path": str(root.parent / "outside.mzML")},
+            },
         },
     ]
 
@@ -179,5 +201,18 @@ def _run_session(proc: subprocess.Popen[str]) -> None:
     assert ping_resp is not None, "no response to ping tools/call"
     assert "error" not in ping_resp, ping_resp
     assert "operational" in json.dumps(ping_resp["result"])
+
+    for request_id, recovery_text in (
+        (4, "exists and is readable"),
+        (5, "inside the configured allowed root"),
+    ):
+        refusal = by_id[request_id]["result"]
+        assert refusal["isError"] is True
+        text = refusal["content"][0]["text"]
+        assert recovery_text in text
+        assert str(root.parent) not in text
+        assert "missing & sample" not in text
+        assert "outside.mzML" not in text
+        assert "Traceback" not in text
 
     assert proc.returncode == 0, f"server exited {proc.returncode}: {stderr_lines[-5:]}"
