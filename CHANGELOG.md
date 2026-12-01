@@ -92,6 +92,18 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   the comparison. New tests pin all four states and the trap where a library
   written with `PEPMASS` instead of `PrecursorMZ` silently loses every
   precursor while the search still returns hits.
+- **A declared scalar must be a usable value, or the file is malformed.**
+  `msmcp.mgf` reported `RTINSECONDS=1e309` as `retention_time=inf` and
+  `PEPMASS=inf`/`0`/`nan` as a precursor, while `msmcp.mzml` already refused a
+  non-finite `scan start time`. Both readers now apply one rule at the
+  boundary: a *declared* retention time must be finite, and a *declared*
+  selected-ion m/z must be finite and greater than zero. Anything else raises
+  `MalformedFileError` naming the field (and, for mzML, the spectrum) instead
+  of being reported as `None` — which would hide the corrupt value — or as
+  `inf`/`nan`, which would present it as a measurement to `list_spectra`, QC and
+  the search's precursor gate. An *absent* field still yields `None`, so no
+  value is invented. The optional MassFlow/imzML reader is unchanged: its
+  scalars come from the backend, not from mzML cvParams.
 
 
 ## [1.0.2] - 2026-11-09
