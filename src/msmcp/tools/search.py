@@ -28,6 +28,7 @@ generates its own input cannot tell you anything about real data.
 
 from __future__ import annotations
 
+import heapq
 import logging
 import os
 import random
@@ -35,7 +36,7 @@ import sqlite3
 import uuid
 import zlib
 from collections import OrderedDict
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Final, Literal
@@ -702,6 +703,48 @@ class SearchOutcome:
     summary: SearchSummary
 
 
+class _TopHits:
+    """Retain only the best-scoring candidates while counting every hit.
+
+    The scan streams a library, so keeping one dict per candidate would make
+    memory grow with the library even though the report shows at most twenty
+    rows.  A bounded min-heap keeps that promise: ``add`` is O(log k) and
+    ``ordered`` is O(k log k) for the fixed display size ``k``.
+
+    Ties keep the candidate seen first, matching the stable ``sorted`` order
+    the unbounded implementation used.
+    """
+
+    __slots__ = ("_heap", "_limit", "_seen", "n_hits")
+
+    def __init__(self, limit: int = 20) -> None:
+        if limit <= 0:
+            raise ValueError(f"limit must be positive, got {limit!r}")
+        self._limit = limit
+        self._heap: list[tuple[float, int, dict[str, Any]]] = []
+        self._seen = 0
+        self.n_hits = 0
+
+    def add(self, hit: dict[str, Any]) -> None:
+        """Consider *hit*; keep it only if it ranks in the best ``limit``."""
+        entry = (float(hit["score"]), -self._seen, hit)
+        self._seen += 1
+        self.n_hits += 1
+        if len(self._heap) < self._limit:
+            heapq.heappush(self._heap, entry)
+        elif entry > self._heap[0]:
+            heapq.heapreplace(self._heap, entry)
+
+    def ordered(self) -> list[dict[str, Any]]:
+        """Return the retained hits: score descending, then first-seen order."""
+        return [
+            hit
+            for _score, _order, hit in sorted(
+                self._heap, key=lambda item: (-item[0], -item[1])
+            )
+        ]
+
+
 def _library_spec(database_file: str) -> tuple[int, int]:
     """Deterministic ``(n_spectra, seed)`` for the synthetic library of a path.
 
@@ -789,15 +832,20 @@ def _library_provider_for(database_file: str) -> LibraryProvider | None:
 
 
 def _library_scan_dict(spectrum: library.LibrarySpectrum) -> dict[str, Any]:
-    """Shape a :class:`~msmcp.library.LibrarySpectrum` for the scan loop."""
+    """Shape a :class:`~msmcp.library.LibrarySpectrum` for the scan loop.
+
+    ``peaks`` and ``metadata`` are already immutable (a tuple of pairs and a
+    read-only mapping), so they are handed on by reference.  Copying them once
+    per spectrum would allocate twice per library entry for no safety gain.
+    """
     return {
         "id": spectrum.index,
         "compound_name": spectrum.compound_name,
         "formula": spectrum.formula,
         "precursor_mz": spectrum.precursor_mz,
-        "peaks": list(spectrum.peaks),
+        "peaks": spectrum.peaks,
         "polarity": spectrum.polarity,
-        "metadata": dict(spectrum.metadata),
+        "metadata": spectrum.metadata,
     }
 
 
@@ -814,7 +862,7 @@ def _normalised_metadata_key(raw: str) -> str:
     return "".join(character for character in raw.upper() if character.isalnum())
 
 
-def _metadata_value(metadata: dict[str, str], keys: frozenset[str]) -> str | None:
+def _metadata_value(metadata: Mapping[str, str], keys: frozenset[str]) -> str | None:
     """Return the first metadata value whose normalised key is in *keys*."""
     for key, value in metadata.items():
         if _normalised_metadata_key(key) in keys and value.strip():
@@ -822,7 +870,7 @@ def _metadata_value(metadata: dict[str, str], keys: frozenset[str]) -> str | Non
     return None
 
 
-def _library_charge(metadata: dict[str, str]) -> int | None:
+def _library_charge(metadata: Mapping[str, str]) -> int | None:
     """Charge magnitude declared by a library record, if any."""
     raw = _metadata_value(metadata, _CHARGE_KEYS)
     if raw is None:
@@ -834,7 +882,7 @@ def _library_charge(metadata: dict[str, str]) -> int | None:
     return charge or None
 
 
-def _library_adduct(metadata: dict[str, str]) -> str | None:
+def _library_adduct(metadata: Mapping[str, str]) -> str | None:
     """Adduct/ion type declared by a library record, if any."""
     return _metadata_value(metadata, _ADDUCT_KEYS)
 
@@ -1052,7 +1100,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
         # by similarity without statistical discovery claims. Context-incompatible
         # candidates are excluded before ranking; context-unknown candidates stay
         # in the ranking but are labelled as such.
-        target_meta: list[dict[str, Any]] = []
+        top_hits = _TopHits(limit=20)
         eligibility_counts: dict[str, int] = {
             "matched": 0,
             "unknown": 0,
@@ -1104,7 +1152,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                     else scorer.score(exp_peaks, spec["peaks"])
                 )
                 _validate_similarity_score(score, scoring_method)
-                target_meta.append(
+                top_hits.add(
                     {
                         "id": spec["id"],
                         "compound_name": spec["compound_name"],
@@ -1119,8 +1167,9 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                 )
             logger.debug("Chunk %d: processed %d spectra", chunk_id, len(chunk))
 
-        hits = sorted(target_meta, key=lambda h: h["score"], reverse=True)
-        top_n = min(len(hits), 20)
+        hits = top_hits.ordered()
+        n_hits = top_hits.n_hits
+        top_n = len(hits)
         lines = _report_banner(request, database_file, n_spectra, library_info)
         lines.extend(["", UNTRUSTED_DATA_NOTE, ""])
 
@@ -1216,7 +1265,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
         else:
             lines.extend(
                 [
-                    f"Showing the top {top_n} of {len(hits)} candidate(s), "
+                    f"Showing the top {top_n} of {n_hits} candidate(s), "
                     "ranked by similarity; no significance filter applied:",
                     "",
                     "| Rank | Compound | Score | Precursor m/z | Formula | Polarity | Context |",
@@ -1280,7 +1329,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             database_file,
             n_spectra,
             "uncalibrated similarity ranking",
-            len(hits),
+            n_hits,
             hits[0]["score"] if hits else 0.0,
         )
         summary = SearchSummary(
@@ -1293,7 +1342,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             or "unknown",
             mode="uncalibrated similarity ranking",
             threshold=None,
-            n_hits=len(hits),
+            n_hits=n_hits,
             top_compound=hits[0]["compound_name"] if hits else None,
             top_score=hits[0]["score"] if hits else None,
             top_significance=None,

@@ -496,7 +496,7 @@ class MGFLibraryProvider(LibraryProvider):
 
         chunk: list[LibrarySpectrum] = []
         for spectrum in iter_mgf_spectra(self._path):
-            peaks = list(
+            peaks = tuple(
                 zip(spectrum.mz.tolist(), spectrum.intensity.tolist(), strict=True)
             )
 
@@ -515,7 +515,7 @@ class MGFLibraryProvider(LibraryProvider):
                 compound_name=f"Spectrum {spectrum.index or 0}",
                 precursor_mz=spectrum.precursor_mz,
                 formula=None,
-                peaks=tuple(peaks),
+                peaks=peaks,
                 polarity=spectrum.polarity,
                 metadata=MappingProxyType(metadata),
             )
