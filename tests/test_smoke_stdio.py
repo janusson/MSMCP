@@ -35,7 +35,7 @@ from typing import Any
 
 import pytest
 
-EXPECTED_RESPONSES = 5  # initialize, tools/list, ping, two domain refusals
+EXPECTED_RESPONSES = 6  # initialize, tools/list, ping, three domain refusals
 
 EXPECTED_TOOLS = {
     "ping",
@@ -56,7 +56,7 @@ EXPECTED_TOOLS = {
 }
 
 
-def test_stdio_jsonrpc_session(tmp_path: Path) -> None:
+def test_stdio_jsonrpc_session(tmp_path: Path, valid_mzml: Path) -> None:
     proc = subprocess.Popen(
         [sys.executable, "-m", "msmcp.server"],
         stdin=subprocess.PIPE,
@@ -70,14 +70,15 @@ def test_stdio_jsonrpc_session(tmp_path: Path) -> None:
     assert proc.stderr is not None
 
     try:
-        _run_session(proc, tmp_path)
+        _run_session(proc, valid_mzml)
     finally:
         if proc.poll() is None:
             proc.kill()
         proc.wait(timeout=30)
 
 
-def _run_session(proc: subprocess.Popen[str], root: Path) -> None:
+def _run_session(proc: subprocess.Popen[str], acquisition: Path) -> None:
+    root = acquisition.parent
     msgs = [
         {
             "jsonrpc": "2.0",
@@ -113,6 +114,19 @@ def _run_session(proc: subprocess.Popen[str], root: Path) -> None:
             "params": {
                 "name": "load_mzml_summary",
                 "arguments": {"file_path": str(root.parent / "outside.mzML")},
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {
+                "name": "search_library",
+                "arguments": {
+                    "experimental_file": str(acquisition),
+                    "database_file": "library.msp",
+                    "spectrum_index": 0,
+                },
             },
         },
     ]
@@ -205,6 +219,7 @@ def _run_session(proc: subprocess.Popen[str], root: Path) -> None:
     for request_id, recovery_text in (
         (4, "exists and is readable"),
         (5, "inside the configured allowed root"),
+        (6, "Choose an MS2 spectrum using list_spectra"),
     ):
         refusal = by_id[request_id]["result"]
         assert refusal["isError"] is True
@@ -213,6 +228,7 @@ def _run_session(proc: subprocess.Popen[str], root: Path) -> None:
         assert str(root.parent) not in text
         assert "missing & sample" not in text
         assert "outside.mzML" not in text
+        assert acquisition.name not in text
         assert "Traceback" not in text
 
     assert proc.returncode == 0, f"server exited {proc.returncode}: {stderr_lines[-5:]}"

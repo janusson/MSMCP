@@ -51,6 +51,7 @@ from msmcp.errors import (
     MsmcpError,
     SpectrumIndexError,
     UnsupportedFormatError,
+    UnsupportedSearchMSLevelError,
 )
 from msmcp.execution import (
     JobStatusSnapshot,
@@ -1845,14 +1846,14 @@ def register_tools(mcp: Any) -> None:
             )
 
         if query_context.ms_level == 1:
-            raise MsmcpError(
+            raise UnsupportedSearchMSLevelError(
                 f"{query_label} is an MS1 survey scan. Library search compares "
                 "MS2 fragment spectra, so an MS1 spectrum is not evidence for an "
                 "MS2 library match. Choose an MS2 spectrum with `list_spectra` "
                 "or `load_mzml_summary` and pass its index."
             )
         if query_context.ms_level not in (None, 2):
-            raise MsmcpError(
+            raise UnsupportedSearchMSLevelError(
                 f"{query_label} is MS{query_context.ms_level}. Library search "
                 "compares MS2 fragment spectra; choose an MS2 spectrum."
             )

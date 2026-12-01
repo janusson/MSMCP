@@ -7,6 +7,7 @@ from msmcp.errors import (
     MissingDependencyError,
     SpectrumIndexError,
     UnsupportedFormatError,
+    UnsupportedSearchMSLevelError,
 )
 from msmcp.models.backends import EmbeddingBackendUnavailable
 from msmcp.security import (
@@ -27,6 +28,9 @@ _RECOVERY: dict[type[BaseException], str] = {
     FileSizeExceededError: "Choose a smaller input within the configured file size limit.",
     SpectrumCountExceededError: "Choose a smaller spectrum range or a lower scan index.",
     SpectrumIndexError: "Choose a populated spectrum index using list_spectra.",
+    UnsupportedSearchMSLevelError: (
+        "Choose an MS2 spectrum using list_spectra with ms_level=2."
+    ),
     EmptySpectrumError: "Choose a populated scan using list_spectra with min_peaks=1.",
     EmbeddingBackendUnavailable: (
         "The selected embedding backend is unavailable. "

@@ -46,3 +46,7 @@ class SpectrumIndexError(MsmcpError):
 
 class EmptySpectrumError(MsmcpError):
     """Raised when a requested operation requires peaks in an empty scan."""
+
+
+class UnsupportedSearchMSLevelError(MsmcpError):
+    """Raised when a stated query MS level is incompatible with library search."""
