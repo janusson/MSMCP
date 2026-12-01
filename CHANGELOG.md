@@ -80,6 +80,14 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   advertised tool surface, the reported version against the installed
   distribution, and a clean shutdown on stdin EOF. `tests/test_search.py` pins
   the placeholder-library seed against the checkout path.
+- **`compute_cosine` and library search are pinned to the same score.** The
+  greedy matcher exists twice — `msmcp.tools.similarity._match_peaks` for the
+  tool, `msmcp.models.scoring.ClassicalScorer` for a library scan — and nothing
+  compared them, so a change to either tie-break, window edge or normalisation
+  could have made the same pair of spectra score differently in the two tools.
+  `tests/test_scorer_parity.py` now asserts one score for randomised, tie-heavy,
+  all-zero and window-edge inputs at four tolerances. It fails if either the
+  inclusive window edge or the all-peaks normalisation drifts.
 
 ### Fixed
 
