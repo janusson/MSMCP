@@ -800,6 +800,84 @@ Num Peaks: 3
 """
 
 
+class TestHeaderKeyPrecedence:
+    """Two spellings of one header resolve to a documented value, every run.
+
+    ``_first`` used to iterate ``frozenset`` key tables, so which spelling won
+    depended on the process's string-hash order: one library could report a
+    different compound name - or a different ion mode, which the search uses to
+    exclude candidates - on two server runs.  The tables are now ordered tuples
+    and the first listed spelling wins.
+    """
+
+    def test_name_wins_over_compound(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_names.msp"
+        msp.write_text(
+            "Compound: Secondary\nName: Primary\nPrecursorMZ: 200.0\n"
+            "Num Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.compound_name == "Primary"
+
+    def test_formula_wins_over_mf_and_molformula(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_formulas.msp"
+        msp.write_text(
+            "Name: X\nMolFormula: C1\nMF: C2\nFormula: C3\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.formula == "C3"
+
+    def test_precursormz_wins_over_pmz(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_precursors.msp"
+        msp.write_text(
+            "Name: X\nPMZ: 100.0\nPrecursorMZ: 200.0\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.precursor_mz == pytest.approx(200.0)
+
+    def test_ionmode_wins_over_ionizationmode_and_polarity(
+        self, tmp_path: Path
+    ) -> None:
+        """Ion mode is not cosmetic: it decides whether a candidate is excluded."""
+        msp = tmp_path / "both_polarities.msp"
+        msp.write_text(
+            "Name: X\nPolarity: Negative\nIonizationMode: Negative\n"
+            "Ion_mode: Positive\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.polarity == "positive"
+
+    def test_one_spelling_behaves_as_before(self, tmp_path: Path) -> None:
+        msp = tmp_path / "one_spelling.msp"
+        msp.write_text(
+            "Compound: Only\nMF: C3\nPMZ: 200.0\nPolarity: Negative\n"
+            "Num Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.compound_name == "Only"
+        assert spectrum.formula == "C3"
+        assert spectrum.precursor_mz == pytest.approx(200.0)
+        assert spectrum.polarity == "negative"
+
+
+def _iter_only_spectrum(path: Path):
+    """Read the single MSP record in *path*."""
+    from msmcp.library import iter_msp_spectra
+
+    (spectrum,) = list(iter_msp_spectra(path))
+    return spectrum
+
+
 class TestMetadataOnlyRecords:
     """A record with no peaks is skipped, counted, and hides nothing."""
 

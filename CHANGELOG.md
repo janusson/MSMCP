@@ -92,6 +92,15 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   the comparison. New tests pin all four states and the trap where a library
   written with `PEPMASS` instead of `PrecursorMZ` silently loses every
   precursor while the search still returns hits.
+- **One header spelling wins, whatever the process hash seed is.** The MSP
+  reader resolved duplicate spellings of a field (`Name:`/`Compound:`,
+  `Formula:`/`MF:`/`MolFormula:`, `PrecursorMZ:`/`PMZ:`,
+  `Ionmode:`/`IonizationMode:`/`Polarity:`) by iterating a `frozenset`, whose
+  order depends on `PYTHONHASHSEED`: the same record yielded `Primary` under
+  some seeds and `Secondary` under others, so a reported compound name — or the
+  ion mode the search uses to exclude candidates — could change between two
+  server runs. The key tables are ordered tuples now, the precedence is
+  documented where they are declared, and tests pin it.
 
 
 ## [1.0.2] - 2026-11-09

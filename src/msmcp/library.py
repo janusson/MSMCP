@@ -85,16 +85,21 @@ _HEADER_RE: Final[re.Pattern[str]] = re.compile(
 _QUOTED_RE: Final[re.Pattern[str]] = re.compile(r'"[^"]*"')
 
 # Normalised (letters/digits only, uppercased) header keys the reader interprets.
-_NAME_KEYS: Final[frozenset[str]] = frozenset({"NAME", "COMPOUND"})
-_FORMULA_KEYS: Final[frozenset[str]] = frozenset({"FORMULA", "MF", "MOLFORMULA"})
-_PRECURSOR_KEYS: Final[frozenset[str]] = frozenset({"PRECURSORMZ", "PMZ"})
-_NUM_PEAKS_KEYS: Final[frozenset[str]] = frozenset({"NUMPEAKS"})
-_ION_MODE_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "IONMODE",
-        "IONIZATIONMODE",
-        "POLARITY",
-    }
+#
+# They are ordered tuples, never sets: a record may state the same field under
+# two spellings (``Name:`` and ``Compound:``), and the first match wins.  Set
+# iteration is hash-ordered, so a set here would make the parsed value depend on
+# the process's ``PYTHONHASHSEED`` - the same library would report a different
+# compound name, formula or ion mode from one run to the next.  The order below
+# is the documented precedence.
+_NAME_KEYS: Final[tuple[str, ...]] = ("NAME", "COMPOUND")
+_FORMULA_KEYS: Final[tuple[str, ...]] = ("FORMULA", "MF", "MOLFORMULA")
+_PRECURSOR_KEYS: Final[tuple[str, ...]] = ("PRECURSORMZ", "PMZ")
+_NUM_PEAKS_KEYS: Final[tuple[str, ...]] = ("NUMPEAKS",)
+_ION_MODE_KEYS: Final[tuple[str, ...]] = (
+    "IONMODE",
+    "IONIZATIONMODE",
+    "POLARITY",
 )
 
 
@@ -350,8 +355,12 @@ def _build_spectrum(
     )
 
 
-def _first(fields: dict[str, str], keys: frozenset[str]) -> str | None:
-    """Return the first value whose normalised key is in *keys*."""
+def _first(fields: dict[str, str], keys: tuple[str, ...]) -> str | None:
+    """Return the value of the highest-precedence key that *fields* carries.
+
+    *keys* is the precedence order (see the module-level key tables), so the
+    chosen value never depends on dictionary or set iteration order.
+    """
     for key in keys:
         if key in fields:
             return fields[key]
