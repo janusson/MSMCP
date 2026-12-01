@@ -88,11 +88,11 @@ def get_library_provider(path, policy) -> LibraryProvider  # registry, like get_
 `policy` is required, not defaulted: a library cannot be opened without crossing
 the same `SecurityPolicy` as an acquisition.
 
-Planned implementations, in order: **MGF** (reusing `mgf.py`), **MSP** (the
-NIST text interchange format most libraries ship as), then a local **SQLite**
-peak store.  **MSP is implemented** (`msmcp.library`); MGF and SQLite are still
-planned.  Each is selected from `search_library`'s `database_file` argument,
-and `provenance.SourceRef` records which library, format and version answered a
+Supported implementations in `msmcp.library`: **MSP** (the NIST text
+interchange format most libraries ship as), **MGF** (reusing `mgf.py`), and a
+local **SQLite** peak store (see [`docs/sqlite_schema.md`](docs/sqlite_schema.md)).
+Each is selected from `search_library`'s `database_file` argument, and
+`provenance.SourceRef` records which library, format and version answered a
 query — the reproducibility requirement that a hit table be traceable.
 
 Constraints that follow from the offline posture:
@@ -464,8 +464,10 @@ conditions for restoration.
 
 *Partially implemented (#79).* Search now carries MS level, precursor m/z,
 polarity, charge and isolation window from mzML/MGF and gates library
-candidates on them. Collision energy, analyser type, resolution and source
-conditions remain unparsed and are not claimed.
+candidates using the existing eligibility policy. The [acquisition context
+record](docs/acquisition-context.md) also preserves scoped PSI-MS declarations
+for activation, isolation, scan and instrument configuration. The linked table
+maps the criteria below to their current evidence and remaining gaps.
 
 Preserving *how* a spectrum was acquired matters as much as the spectrum itself:
 source settings can be manipulated to produce wildly different results against a
