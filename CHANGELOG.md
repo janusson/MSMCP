@@ -47,6 +47,19 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **A library record the scorer cannot use is refused where it is read, not
+  inside the search job.** Every reader accepted a peak whose value merely
+  *parsed*: `110.0713 nan` became a peak, the library probe passed, the search
+  was dispatched, and the scan then died with
+  `ValueError: reference peak [0] has non-finite intensity (nan)` — an internal
+  fault naming neither the library nor the record. Library peaks now cross the
+  same domain the scorers require (finite positive m/z, finite non-negative
+  intensity) at the reader, so MSP reports the line, MGF the library spectrum
+  index and SQLite the spectrum id, and a bad first record refuses the call
+  before dispatch like every other malformed library. Acquisition ingestion is
+  unchanged: it still preserves what the file declares, because QC reports
+  non-finite and negative intensities instead of presenting a cleaned-up file.
+
 - **An unreadable library path is refused, not answered from a fabricated
   library.** `search_library` substituted a deterministic synthetic library
   whenever no reader understood `database_file`. The banner disclosed it, but a
