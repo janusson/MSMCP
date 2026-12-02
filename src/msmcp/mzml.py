@@ -243,6 +243,24 @@ def _to_float_or_none(raw: str | None) -> float | None:
         return None
 
 
+def _declared_mz(raw: str | None) -> float | None:
+    """Parse a declared selected-ion m/z, or ``None`` when it is not declared.
+
+    A declared value must be a finite, positive m/z.  Like the scan start time,
+    a declaration the parser cannot use is malformed rather than absent: an
+    ``inf``/``nan``/``0``/negative precursor would otherwise travel into the
+    search's precursor gate and be compared as though it were a measurement.
+    """
+    if raw is None:
+        return None
+    value = _to_float_or_none(raw)
+    if value is None or not math.isfinite(value) or value <= 0.0:
+        raise MalformedFileError(
+            f"Selected ion m/z must be a finite positive number, got {raw!r}."
+        )
+    return value
+
+
 def _open_binary(path: Path) -> IO[bytes]:
     """Open *path* for binary reading, transparently handling gzip.
 
@@ -489,7 +507,7 @@ def _extract_selected_ion(elem: ET.Element) -> tuple[float | None, int | None]:
                     if _local(cv.tag) != "cvParam":
                         continue
                     if cv.get("accession") == _ACC_SELECTED_ION_MZ:
-                        mz = _to_float_or_none(cv.get("value"))
+                        mz = _declared_mz(cv.get("value"))
                     elif cv.get("accession") == _ACC_CHARGE_STATE:
                         raw_charge = _to_int_or_none(cv.get("value"))
                         if raw_charge is not None:
@@ -537,7 +555,7 @@ def _extract_precursor_mz(elem: ET.Element) -> float | None:
                         _local(cv.tag) == "cvParam"
                         and cv.get("accession") == _ACC_SELECTED_ION_MZ
                     ):
-                        return _to_float_or_none(cv.get("value"))
+                        return _declared_mz(cv.get("value"))
     return None
 
 

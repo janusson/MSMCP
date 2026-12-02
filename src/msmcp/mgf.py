@@ -9,9 +9,13 @@ skipped, because silently dropping peaks would change the science.
 Understood fields, all optional except the peak lines themselves:
 
 ``PEPMASS``
-    Precursor m/z.  ``PEPMASS=<mz> [intensity]``; only the m/z is retained.
+    Precursor m/z.  ``PEPMASS=<mz> [intensity]``; only the m/z is retained.  A
+    declared value must be finite and greater than zero, otherwise the file is
+    malformed.
 ``RTINSECONDS`` / ``RTINMINUTES``
-    Retention time, normalised to minutes.
+    Retention time, normalised to minutes.  A declared value must be finite,
+    otherwise the file is malformed; an absent field means the retention time
+    is unknown.
 ``MSLEVEL``
     MS level.  Absent means unknown, which is reported as ``None`` rather than
     guessed.
@@ -25,6 +29,7 @@ Understood fields, all optional except the peak lines themselves:
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
@@ -107,6 +112,46 @@ def _polarity_from_fields(fields: dict[str, str]) -> str | None:
     return None
 
 
+def _declared_minutes(raw: str | None, key: str, index: int) -> float | None:
+    """Parse one declared retention-time field, refusing an unusable value.
+
+    A field the file does not carry is ``None``: the spectrum states no
+    retention time, and no tool has to invent one.  A field that *is* present
+    but is not a finite number is a different case - the declaration is
+    malformed, not absent - so it raises instead of being reported as ``None``
+    (which would hide the corrupt value) or as ``inf``/``nan`` (which would
+    present it as a measurement).  The mzML reader applies the same rule to
+    ``scan start time``.
+    """
+    if raw is None:
+        return None
+    value = _to_float_or_none(raw)
+    if value is None or not math.isfinite(value):
+        raise MalformedFileError(
+            f"MGF spectrum #{index} declares a non-numeric or non-finite {key}: {raw!r}"
+        )
+    return value
+
+
+def _declared_precursor_mz(raw: str | None, index: int) -> float | None:
+    """Parse ``PEPMASS``, refusing a value that is not a physical m/z.
+
+    Absent stays ``None``.  A declared value must be finite and greater than
+    zero: a precursor of ``0``, ``-1``, ``inf`` or ``nan`` is not a mass any
+    downstream comparison can use, and passing it through would let it be
+    compared as though it were one.
+    """
+    if raw is None:
+        return None
+    value = _to_float_or_none(raw)
+    if value is None or not math.isfinite(value) or value <= 0.0:
+        raise MalformedFileError(
+            f"MGF spectrum #{index} declares PEPMASS={raw!r}, which is not a "
+            f"finite positive m/z."
+        )
+    return value
+
+
 def _charge_from_fields(fields: dict[str, str]) -> int | None:
     """Return the stated charge magnitude from ``CHARGE``/``Z``, else ``None``.
 
@@ -155,11 +200,16 @@ def _build_spectrum(
     mz.setflags(write=False)
     intensity.setflags(write=False)
 
-    retention_time = _to_float_or_none(fields.get("RTINSECONDS"))
-    if retention_time is not None:
-        retention_time /= 60.0
+    retention_time_seconds = _declared_minutes(
+        fields.get("RTINSECONDS"), "RTINSECONDS", index
+    )
+    retention_time: float | None
+    if retention_time_seconds is not None:
+        retention_time = retention_time_seconds / 60.0
     else:
-        retention_time = _to_float_or_none(fields.get("RTINMINUTES"))
+        retention_time = _declared_minutes(
+            fields.get("RTINMINUTES"), "RTINMINUTES", index
+        )
 
     return Spectrum(
         index=index,
@@ -174,7 +224,7 @@ def _build_spectrum(
         ),
         ms_level=_to_int_or_none(fields.get("MSLEVEL")),
         retention_time=retention_time,
-        precursor_mz=_to_float_or_none(fields.get("PEPMASS")),
+        precursor_mz=_declared_precursor_mz(fields.get("PEPMASS"), index),
         mz=mz,
         intensity=intensity,
         polarity=_polarity_from_fields(fields),

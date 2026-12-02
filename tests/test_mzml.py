@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import re
 import xml.etree.ElementTree as ET
 import zlib
 from collections.abc import Callable
@@ -295,6 +296,54 @@ class TestMzMLParser:
     def test_polarity_is_none_when_the_file_omits_it(self, valid_mzml: Path) -> None:
         # No polarity cvParam → None, never a guessed default.
         assert all(s.polarity is None for s in iter_spectra(valid_mzml))
+
+
+# ---------------------------------------------------------------------------
+# Declared precursor domain
+# ---------------------------------------------------------------------------
+_SELECTED_ION_MZ = re.compile(
+    r'(accession="MS:1000744" name="selected ion m/z" value=")[^"]*(")'
+)
+
+
+class TestDeclaredPrecursorDomain:
+    """A declared selected-ion m/z must be a usable, physical value.
+
+    The scan start time already raises when a mzML states a non-finite value.
+    A declared precursor gets the same treatment: ``0``, a negative value,
+    ``inf`` or ``nan`` is a declaration the parser cannot use, so it is
+    malformed rather than absent.  Reporting it as ``None`` would hide the
+    corrupt value, and passing it through would let the search's precursor gate
+    compare it as though it were a measurement.
+    """
+
+    @pytest.mark.parametrize("value", ["0", "-5", "inf", "-inf", "nan", "abc"])
+    def test_an_unusable_declared_mz_is_malformed(
+        self, valid_mzml: Path, tmp_path: Path, value: str
+    ) -> None:
+        source = valid_mzml.read_text(encoding="utf-8")
+        rewritten, replacements = _SELECTED_ION_MZ.subn(
+            lambda match: f"{match.group(1)}{value}{match.group(2)}", source
+        )
+        assert replacements == 1
+        path = tmp_path / "bad_precursor.mzML"
+        path.write_text(rewritten, encoding="utf-8")
+
+        with pytest.raises(MalformedFileError, match="finite positive"):
+            list(iter_spectra(path))
+
+    def test_the_refusal_names_the_spectrum(
+        self, valid_mzml: Path, tmp_path: Path
+    ) -> None:
+        source = valid_mzml.read_text(encoding="utf-8")
+        rewritten = _SELECTED_ION_MZ.sub(
+            lambda match: f"{match.group(1)}0{match.group(2)}", source
+        )
+        path = tmp_path / "bad_precursor_id.mzML"
+        path.write_text(rewritten, encoding="utf-8")
+
+        with pytest.raises(MalformedFileError, match=r"spectrum scan=0"):
+            list(iter_spectra(path))
 
 
 # ---------------------------------------------------------------------------
