@@ -29,6 +29,7 @@ generates its own input cannot tell you anything about real data.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import random
 import sqlite3
@@ -156,9 +157,25 @@ class QueryContext:
     acquisition: SourceAcquisition | None = None
 
     @property
+    def has_usable_precursor(self) -> bool:
+        """True when the query states a precursor m/z that can be compared.
+
+        A stated precursor is only comparable when it is a physical m/z: finite
+        and greater than zero.  A file that declares ``PEPMASS=0`` (or a
+        non-finite value such as ``nan``/``inf``) states nothing a candidate's
+        precursor can be measured against, so it is not used as a gate.  Using
+        it would not degrade gracefully: zero divides by zero in the ppm
+        calculation, and ``nan``/``inf`` makes the comparison false for every
+        candidate, which reads as "no library compound matches this precursor"
+        instead of "the query did not state a usable precursor".
+        """
+        mz = self.precursor_mz
+        return mz is not None and math.isfinite(mz) and mz > 0.0
+
+    @property
     def usable_for_library_search(self) -> bool:
-        """True when the query is MS2 evidence with a stated precursor."""
-        return self.ms_level == 2 and self.precursor_mz is not None
+        """True when the query is MS2 evidence with a usable precursor."""
+        return self.ms_level == 2 and self.has_usable_precursor
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe record for provenance."""
@@ -890,6 +907,8 @@ def _assess_eligibility(
 
     if context.precursor_mz is None:
         unknown.append("query precursor m/z not stated")
+    elif not context.has_usable_precursor:
+        unknown.append("query precursor m/z unusable (not finite and positive)")
     else:
         candidate_mz = candidate.get("precursor_mz")
         if candidate_mz is None:
@@ -1762,15 +1781,19 @@ def register_tools(mcp: Any) -> None:
         dispatched.  The chunked scan and similarity ranking use the selected
         library in every case.
 
-        When the query is MS2 and states a precursor m/z, the declared
-        instrument-class precursor tolerance is applied before ranking;
-        candidates whose stated polarity, charge or adduct conflicts with the
-        query are also excluded.  Candidates that omit a field remain ranked but
-        are labelled *unknown*, and a direct peak-list query (no acquisition
-        context) is reported as fragment-only exploratory.  The report and
-        provenance record the eligibility counts, exclusion reasons and only the
-        tolerances actually applied.  Significance is uncalibrated; no
-        statistical error-rate claim is made.
+        When the query is MS2 and states a usable precursor m/z (a finite value
+        greater than zero), the declared instrument-class precursor tolerance is
+        applied before ranking; candidates whose stated polarity, charge or
+        adduct conflicts with the query are also excluded.  A query that states
+        no precursor - or a non-physical one (0, negative, NaN or infinite) -
+        is reported with the gate not applied, as fragment-only exploratory
+        ranking, because such a value cannot be compared with a library
+        precursor.  Candidates that omit a field remain ranked but are labelled
+        *unknown*, and a direct peak-list query (no acquisition context) is
+        reported as fragment-only exploratory.  The report and provenance
+        record the eligibility counts, exclusion reasons and only the tolerances
+        actually applied.  Significance is uncalibrated; no statistical
+        error-rate claim is made.
 
         The MS2 m/z matching window comes from the named `instrument_class`
         (default 'generic'). The class and matching window are stated in the

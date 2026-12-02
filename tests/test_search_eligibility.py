@@ -25,11 +25,13 @@ import pytest
 
 from msmcp import security
 from msmcp.instruments import get_profile
+from msmcp.mgf import iter_spectra as iter_mgf_spectra
 from msmcp.security import SecurityPolicy
 from msmcp.tools.search import (
     QueryContext,
     SearchRequest,
     _assess_eligibility,
+    _context_from_spectrum,
     _run_scan,
 )
 
@@ -246,6 +248,99 @@ class TestUnknownQueryContext:
             "unknown": 4,
             "excluded": 0,
         }
+
+
+class TestUnusableQueryPrecursor:
+    """A declared precursor that is not a physical m/z is not a usable gate.
+
+    ``PEPMASS=0`` divides by zero in the ppm calculation, so the scan failed
+    with ``ZeroDivisionError``; ``PEPMASS=nan``/``inf`` made the comparison
+    false for every candidate, so every library record was excluded and the
+    report read as "no candidate matches this precursor".  Neither is a result:
+    the query did not state a precursor a library value can be measured
+    against, so the gate is not applied and the ranking is reported as
+    fragment-only exploratory.
+    """
+
+    @pytest.mark.parametrize(
+        "precursor_mz", [None, 0.0, -5.0, math.inf, math.nan, -math.inf]
+    )
+    def test_context_reports_no_usable_precursor(
+        self, precursor_mz: float | None
+    ) -> None:
+        context = QueryContext(ms_level=2, precursor_mz=precursor_mz, source="file")
+
+        assert context.has_usable_precursor is False
+        assert context.usable_for_library_search is False
+        assert context.to_dict()["usable_for_library_search"] is False
+
+    def test_finite_positive_precursor_is_usable(self) -> None:
+        context = QueryContext(ms_level=2, precursor_mz=100.0, source="file")
+
+        assert context.has_usable_precursor is True
+        assert context.usable_for_library_search is True
+
+    @pytest.mark.parametrize("precursor_mz", [0.0, -5.0, math.inf, math.nan])
+    def test_gate_is_not_applied_and_the_candidate_stays_unknown(
+        self, precursor_mz: float
+    ) -> None:
+        result = _assess_eligibility(
+            QueryContext(ms_level=2, precursor_mz=precursor_mz, source="file"),
+            {"precursor_mz": 100.0, "polarity": "positive", "metadata": {}},
+            get_profile(None),
+        )
+
+        assert result["status"] == "unknown"
+        assert result["precursor_applied"] is False
+        assert "unusable" in str(result["reason"])
+
+    @pytest.mark.parametrize("precursor_mz", [0.0, math.nan, math.inf])
+    def test_scan_ranks_candidates_instead_of_failing_or_excluding_all(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        precursor_mz: float,
+    ) -> None:
+        report, parameters = _run(
+            tmp_path,
+            monkeypatch,
+            QueryContext(ms_level=2, precursor_mz=precursor_mz, source="file"),
+        )
+
+        assert "Context gate: not applied" in report
+        assert "fragment-only exploratory" in report
+        assert "No context-eligible or context-unknown library candidates" not in report
+        assert "| 1 |" in report
+        assert parameters["precursor_tolerance_applied"] is False
+        assert parameters["precursor_tolerance_used"] is None
+        # Every candidate is ranked and labelled unknown; none is excluded on a
+        # precursor that cannot be compared.
+        assert parameters["eligibility_counts"] == {
+            "matched": 0,
+            "unknown": 4,
+            "excluded": 0,
+        }
+        recorded_context = parameters["query_context"]
+        assert isinstance(recorded_context, dict)
+        assert recorded_context["usable_for_library_search"] is False
+
+    def test_an_mgf_zero_precursor_reaches_the_scan_as_unusable(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        query = tmp_path / "query.mgf"
+        query.write_text(
+            "BEGIN IONS\nMSLEVEL=2\nPEPMASS=0\n110.0713 40.0\n120.0808 100.0\n"
+            "END IONS\n",
+            encoding="utf-8",
+        )
+        (spectrum,) = list(iter_mgf_spectra(query))
+        context = _context_from_spectrum(spectrum, "file")
+
+        assert context.precursor_mz == 0.0
+        assert context.usable_for_library_search is False
+        report, parameters = _run(tmp_path, monkeypatch, context)
+        assert "Context gate: not applied" in report
+        assert parameters["precursor_tolerance_applied"] is False
 
 
 class TestAdductAndCharge:
