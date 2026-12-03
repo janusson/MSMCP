@@ -12,9 +12,13 @@ reader understands the subset of the format required for truthful summaries:
 - each ``<binaryDataArray>`` — base64-encoded m/z and intensity arrays
   (64- or 32-bit little-endian floats, optionally zlib-compressed).  Any
   additional per-peak array (ion mobility, charge, signal-to-noise, ...)
-  is conforming mzML and is skipped rather than refused.  MSMCP does not
-  decode, interpret or report such arrays; this is compatibility, not
-  ion-mobility or charge analysis.
+  is conforming mzML and is skipped rather than refused.  A skipped array is
+  not decoded, length- or encoding-checked, interpreted or reported, so this
+  is compatibility, not ion-mobility or charge analysis.  Skipping is not
+  scientifically neutral in general: if the retained peaks depend on a skipped
+  array's values, no output represents that dependence and analyses built on
+  it are not supported.  Compatibility with native ion-mobility acquisitions
+  has not been verified.
 
 Standard mzML needs no external dependency.  MS-Numpress-compressed arrays are
 detected and reported as :class:`~msmcp.errors.MissingDependencyError` because
@@ -383,7 +387,9 @@ def _parse_binary_data_array(
     (``MS:1000517``).  Those arrays are conforming and unused here, so they are
     returned as ``None`` and skipped; refusing them would reject a valid
     acquisition outright.  Only a single array that claims *both* roles is
-    malformed.
+    malformed.  Skipping is a compatibility decision, not a scientific one: its
+    values are never read, so it is appropriate only when the retained peaks do
+    not depend on them (see the module docstring).
 
     Otherwise the array is decoded, treating an empty payload as "no peaks".
     A zero-length ``binaryDataArray`` is legal mzML and means exactly that: the

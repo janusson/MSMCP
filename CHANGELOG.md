@@ -95,8 +95,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `extract_chromatograms` and `search_library`'s file query — was blocked by
   it. Unscored per-peak arrays are now skipped, while an array that claims
   *both* roles is still refused and a spectrum with no m/z or intensity array
-  still raises. This is compatibility with such files only: those arrays are
-  not decoded, interpreted, scored or reported, and this entry does not add
+  still raises. This is compatibility with such files only. A skipped array is
+  not decoded, length- or encoding-checked, interpreted, scored or reported, so
+  analyses that depend on its values are not supported. Skipping is not
+  scientifically neutral in general: it is appropriate only when the retained
+  peaks do not depend on the skipped array. Compatibility with native
+  ion-mobility acquisitions is not verified, and this entry does not add
   ion-mobility, charge or signal-to-noise analysis.
 - **Say why the precursor gate did not run.** The search report printed "the
   query does not state a usable MS2 precursor m/z" whenever no candidate was
