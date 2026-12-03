@@ -298,6 +298,111 @@ class TestMzMLParser:
 
 
 # ---------------------------------------------------------------------------
+# Conforming per-peak arrays the reader does not score
+# ---------------------------------------------------------------------------
+_MZML_NS = "http://psi.hupo.org/ms/mzml"
+
+
+def _array_xml(accession: str, name: str, values: list[float]) -> str:
+    encoded = base64.b64encode(np.asarray(values, dtype="<f8").tobytes()).decode()
+    return (
+        '<binaryDataArray encodedLength="0">'
+        f'<cvParam cvRef="MS" accession="{accession}" name="{name}" value=""/>'
+        '<cvParam cvRef="MS" accession="MS:1000523" name="64-bit float" value=""/>'
+        '<cvParam cvRef="MS" accession="MS:1000576" name="no compression" value=""/>'
+        f"<binary>{encoded}</binary>"
+        "</binaryDataArray>"
+    )
+
+
+def _mzml_with_array_sets(array_sets: list[str]) -> str:
+    joined = "".join(array_sets)
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        f'<mzML xmlns="{_MZML_NS}" version="1.1.0"><run id="t">'
+        '<spectrumList count="1">'
+        '<spectrum index="0" id="scan=1" defaultArrayLength="3">'
+        '<cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2"/>'
+        f'<binaryDataArrayList count="{len(array_sets)}">{joined}'
+        "</binaryDataArrayList></spectrum></spectrumList></run></mzML>"
+    )
+
+
+class TestUnscoredBinaryArrays:
+    """A per-peak array MSMCP does not score must not fail the whole file.
+
+    mzML permits any number of ``binaryDataArray`` elements per spectrum, each
+    typed by its cvParams, and producers routinely place arrays beside m/z and
+    intensity — ion mobility is standard in timsTOF/DTIMS/FAIMS exports, and
+    charge-state and signal-to-noise arrays also occur.  The reader refused any
+    array that was neither m/z nor intensity, so a conforming acquisition was
+    rejected as ``MalformedFileError`` and every mzML-reading tool was blocked.
+    """
+
+    @pytest.mark.parametrize(
+        ("accession", "name"),
+        [
+            ("MS:1002816", "mean ion mobility array"),  # timsTOF / DTIMS
+            ("MS:1003154", "deconvoluted ion mobility array"),
+            ("MS:1000516", "charge array"),
+            ("MS:1000517", "signal to noise array"),
+        ],
+    )
+    def test_an_extra_per_peak_array_is_skipped_not_refused(
+        self, tmp_path: Path, accession: str, name: str
+    ) -> None:
+        path = tmp_path / "extra.mzML"
+        path.write_text(
+            _mzml_with_array_sets(
+                [
+                    _array_xml("MS:1000514", "m/z array", [100.0, 200.0, 300.0]),
+                    _array_xml("MS:1000515", "intensity array", [10.0, 20.0, 30.0]),
+                    _array_xml(accession, name, [0.9, 0.8, 0.7]),
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        (spectrum,) = list(iter_spectra(path))
+        assert spectrum.mz.tolist() == [100.0, 200.0, 300.0]
+        assert spectrum.intensity.tolist() == [10.0, 20.0, 30.0]
+        assert spectrum.tic == pytest.approx(60.0)
+
+    def test_an_array_claiming_both_roles_is_still_malformed(
+        self, tmp_path: Path
+    ) -> None:
+        """The real error is kept: one array cannot be both m/z and intensity."""
+        ambiguous = (
+            '<binaryDataArray encodedLength="0">'
+            '<cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value=""/>'
+            '<cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value=""/>'
+            '<cvParam cvRef="MS" accession="MS:1000523" name="64-bit float" value=""/>'
+            "<binary>AAAAAA==</binary>"
+            "</binaryDataArray>"
+        )
+        path = tmp_path / "ambiguous-roles.mzML"
+        path.write_text(_mzml_with_array_sets([ambiguous]), encoding="utf-8")
+
+        with pytest.raises(MalformedFileError, match="declares both"):
+            list(iter_spectra(path))
+
+    def test_a_spectrum_with_only_unscored_arrays_is_still_refused(
+        self, tmp_path: Path
+    ) -> None:
+        """Skipping extra arrays does not weaken the missing-array guard."""
+        path = tmp_path / "no-scored-arrays.mzML"
+        path.write_text(
+            _mzml_with_array_sets(
+                [_array_xml("MS:1002816", "mean ion mobility array", [0.9, 0.8, 0.7])]
+            ),
+            encoding="utf-8",
+        )
+
+        with pytest.raises(MalformedFileError, match="missing an m/z or intensity"):
+            list(iter_spectra(path))
+
+
+# ---------------------------------------------------------------------------
 # Error taxonomy at the access boundary
 # ---------------------------------------------------------------------------
 class TestErrorTaxonomy:
