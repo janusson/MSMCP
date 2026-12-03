@@ -10,7 +10,15 @@ reader understands the subset of the format required for truthful summaries:
 - ``<spectrumList count="...">`` — the declared number of spectra;
 - each ``<spectrum>`` — MS level, retention time, precursor m/z;
 - each ``<binaryDataArray>`` — base64-encoded m/z and intensity arrays
-  (64- or 32-bit little-endian floats, optionally zlib-compressed).
+  (64- or 32-bit little-endian floats, optionally zlib-compressed).  Any
+  additional per-peak array (ion mobility, charge, signal-to-noise, ...)
+  is conforming mzML and is skipped rather than refused.  A skipped array is
+  not decoded, length- or encoding-checked, interpreted or reported, so this
+  is compatibility, not ion-mobility or charge analysis.  Skipping is not
+  scientifically neutral in general: if the retained peaks depend on a skipped
+  array's values, no output represents that dependence and analyses built on
+  it are not supported.  Compatibility with native ion-mobility acquisitions
+  has not been verified.
 
 Standard mzML needs no external dependency.  MS-Numpress-compressed arrays are
 detected and reported as :class:`~msmcp.errors.MissingDependencyError` because
@@ -369,9 +377,21 @@ def _empty_array() -> np.ndarray:
 
 def _parse_binary_data_array(
     elem: ET.Element, *, declared_length: int | None
-) -> tuple[np.ndarray, str]:
-    """Decode one binary array, treating an empty payload as "no peaks".
+) -> tuple[np.ndarray, str] | None:
+    """Decode one binary array, or return ``None`` for an array MSMCP ignores.
 
+    mzML allows any number of ``binaryDataArray`` elements per spectrum, each
+    typed by its cvParams, and producers routinely place arrays beside m/z and
+    intensity: ion mobility (``MS:1002816``/``MS:1003154``, standard in timsTOF,
+    DTIMS and FAIMS exports), charge state (``MS:1000516``) and signal-to-noise
+    (``MS:1000517``).  Those arrays are conforming and unused here, so they are
+    returned as ``None`` and skipped; refusing them would reject a valid
+    acquisition outright.  Only a single array that claims *both* roles is
+    malformed.  Skipping is a compatibility decision, not a scientific one: its
+    values are never read, so it is appropriate only when the retained peaks do
+    not depend on them (see the module docstring).
+
+    Otherwise the array is decoded, treating an empty payload as "no peaks".
     A zero-length ``binaryDataArray`` is legal mzML and means exactly that: the
     spectrum has no peaks.  Real acquisitions are full of them — an MS1 with
     nothing above threshold, an MS2 whose fragments were all below it.  A
@@ -392,10 +412,12 @@ def _parse_binary_data_array(
 
     is_mz = _ACC_MZ_ARRAY in accessions
     is_intensity = _ACC_INTENSITY_ARRAY in accessions
-    if is_mz == is_intensity:
+    if is_mz and is_intensity:
         raise MalformedFileError(
-            "A binaryDataArray must be exactly one of an m/z or intensity array."
+            "A binaryDataArray declares both an m/z and an intensity array."
         )
+    if not is_mz and not is_intensity:
+        return None
     kind = "mz" if is_mz else "intensity"
 
     if _ACC_64BIT_FLOAT in accessions:
@@ -583,9 +605,14 @@ def _parse_spectrum(elem: ET.Element) -> Spectrum:
     for binary_data_array in binary_data_array_list:
         if _local(binary_data_array.tag) != "binaryDataArray":
             continue
-        arr, kind = _parse_binary_data_array(
+        parsed = _parse_binary_data_array(
             binary_data_array, declared_length=declared_length
         )
+        if parsed is None:
+            # A conforming per-peak array MSMCP does not score (ion mobility,
+            # charge state, signal-to-noise, ...): skip it, do not refuse.
+            continue
+        arr, kind = parsed
         if kind == "mz":
             mz = arr
         elif kind == "intensity":
