@@ -487,6 +487,22 @@ END IONS
 
 
 class TestMGFReader:
+    @pytest.mark.parametrize(
+        ("fields", "label"),
+        [
+            ("NAME=Reference compound\nTITLE=Scan 42\n", "Reference compound"),
+            ("TITLE=Scan 42\n", "Scan 42"),
+            ("NAME=  \n", "Spectrum 0"),
+        ],
+    )
+    def test_mgf_library_label(self, tmp_path: Path, fields: str, label: str) -> None:
+        from msmcp.library import get_library_provider
+
+        mgf = tmp_path / "library.mgf"
+        mgf.write_text(f"BEGIN IONS\n{fields}100.0 20.0\nEND IONS\n", encoding="utf-8")
+        provider = get_library_provider(str(mgf), SecurityPolicy(allowed_root=tmp_path))
+        assert next(provider.iter_spectra())[0].compound_name == label
+
     def test_provider_describes_the_library(self, tmp_path: Path) -> None:
         from msmcp.library import get_library_provider
 
@@ -514,7 +530,7 @@ class TestMGFReader:
         assert [len(c) for c in chunks] == [1, 1]
 
         s1 = chunks[0][0]
-        assert s1.compound_name == "Spectrum 0"
+        assert s1.compound_name == "Spectrum 1"
         assert s1.precursor_mz == 195.088
         assert len(s1.peaks) == 2
         assert s1.peaks[0] == (110.07, 100.0)
@@ -524,7 +540,7 @@ class TestMGFReader:
         assert s1.metadata["RTINMINUTES"] == "2.0"
 
         s2 = chunks[1][0]
-        assert s2.compound_name == "Spectrum 1"
+        assert s2.compound_name == "Spectrum 2"
         assert s2.precursor_mz == 200.0
         assert len(s2.peaks) == 1
         assert s2.peaks[0] == (150.0, 75.0)

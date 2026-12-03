@@ -43,11 +43,9 @@ from msmcp.errors import (
     MalformedFileError,
     UnsupportedFormatError,
 )
+from msmcp.mgf import _iter_spectra_with_fields as iter_mgf_spectra_with_fields
 from msmcp.mgf import (
     declared_spectrum_count as mgf_declared_spectrum_count,
-)
-from msmcp.mgf import (
-    iter_spectra as iter_mgf_spectra,
 )
 from msmcp.provenance import file_digest
 from msmcp.security import SecurityPolicy, resolve_path, validate_file_size
@@ -504,7 +502,7 @@ class MGFLibraryProvider(LibraryProvider):
             raise ValueError(f"chunk_size must be positive, got {chunk_size!r}")
 
         chunk: list[LibrarySpectrum] = []
-        for spectrum in iter_mgf_spectra(self._path):
+        for spectrum, fields in iter_mgf_spectra_with_fields(self._path):
             peaks = list(
                 zip(spectrum.mz.tolist(), spectrum.intensity.tolist(), strict=True)
             )
@@ -521,7 +519,11 @@ class MGFLibraryProvider(LibraryProvider):
 
             lib_spectrum = LibrarySpectrum(
                 index=spectrum.index or 0,
-                compound_name=f"Spectrum {spectrum.index or 0}",
+                compound_name=(
+                    fields.get("NAME")
+                    or fields.get("TITLE")
+                    or f"Spectrum {spectrum.index or 0}"
+                ),
                 precursor_mz=spectrum.precursor_mz,
                 formula=None,
                 peaks=tuple(peaks),

@@ -19,35 +19,41 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
   `1.0.0` (commit `a58e50a`) was the first tagged release. `main` is protected by a required
   `gate` status check (`ruff format --check`, `ruff check`, `mypy`, `basedpyright`, `pytest`,
   `make eval`) and forbids deletion and force-push.
-- **The spectral-library reader shipped in `1.0.2`.** `#12`, the fitted upper-tail null, was
-  the release blocker and landed with it (`msmcp.models.null_model`), so the current release
-  reads real MSP/NIST text and MGF libraries from disk through the same security boundary as
-  an acquisition. What remains for v1.1 is format coverage and acquisition context, not the
-  reader itself — see *Version policy*.
-- **What the reader can do today.** It opens an MSP/NIST-style library (`.msp`, `.msp.gz`) through
-  the same security boundary as an acquisition and searches it for real. It reads the
-  `m/z:intensity` spelling the Fiehn/Golm GMD exports use, skips and counts metadata-only records
-  rather than failing, and refuses an empty query spectrum before dispatch. Verified against
-  `GNPS-LIBRARY.msp` (15,749 records), a 96-library collection, and a real Bruker maXis acquisition.
-- **What it cannot do.** The scan is exhaustive, so its cost stays linear in library size (the null
-  is now constant). The fitted tail is a method-of-moments generalised-Pareto approximation, measured
-  against the sampled p-values rather than exact, and the reader still covers only MSP/NIST text.
+- **The spectral-library reader shipped in `1.0.2`.** It reads real MSP/NIST text,
+  MGF, and local SQLite peak stores from disk through the same security boundary
+  as an acquisition.
+- **Search significance is uncalibrated.** Following investigation into the decoy
+  null model (`#12`, `msmcp.models.null_model`), uncalibrated significance claims
+  (p/q-values and FDR filtering) were formally withdrawn from production search
+  in commit `7d53d68`. Production `search_library` performs similarity ranking
+  with explicit uncalibrated disclosure (see [`VALIDATION_SIGNIFICANCE.md`](../VALIDATION_SIGNIFICANCE.md)).
+  `msmcp.models.null_model` remains available for offline research.
+- **What the reader can do today.** It opens MSP/NIST-style libraries (`.msp`,
+  `.msp.gz`), MGF (`.mgf`, `.mgf.gz`), and local SQLite peak stores (`.sqlite`,
+  `.db`) through the same security boundary as an acquisition and searches them
+  for real. It reads the `m/z:intensity` spelling Fiehn/Golm GMD exports use,
+  skips and counts metadata-only records rather than failing, and refuses an
+  empty query spectrum before dispatch. Verified against `GNPS-LIBRARY.msp`
+  (15,749 records), a 96-library collection, and a real Bruker maXis acquisition.
+- **What it cannot do.** The scan is exhaustive, so its cost stays linear in
+  library size. Production search reports similarity rankings without calibrated
+  p-values, q-values, or false-discovery-rate control.
 
 ---
 
-## v1.1 — ship the library reader with a null model that can be trusted
+## v1.1 — library format coverage, acquisition context, and confidence calibration
 
 ### Why this milestone exists
 
-The reader worked, but its statistical floor did not hold at library scale: the null scored 40 decoys
-per library spectrum (`NULL_DECOY_MULTIPLIER` in `src/msmcp/tools/search.py`), linear in library size
-— 2.9 s at 2,200 spectra, ~130 s at 10⁵ — and floored the attainable q at ≈0.025, so "searches a real
-library" and "reports a trustworthy significance" were different claims.
+Initial iterations attempted to report statistical significance via decoy-null fitting,
+but synthetic decoy permutations cannot establish wrong-compound null calibration.
+Production significance reporting was withdrawn to ensure MSMCP remains scientifically
+honest: LLMs must reason about evidence, not manufactured statistics.
 
-`#12` has now landed: `msmcp.models.null_model` fits the decoy upper tail and `search_library` reads
-significance from it over a **fixed** decoy sample, so the sampled floor is gone and the null cost is
-constant. What remains for v1.1 is the reader's format coverage and the acquisition context that
-makes a match interpretable.
+What v1.1 defines:
+1. Complete library format coverage (MSP, MGF, and documented SQLite peak stores — implemented).
+2. Acquisition context gating (MS level, precursor m/z, polarity, charge, isolation window — partially implemented).
+3. Prespecified, rigorous criteria required before any future error-rate or significance claim can be restored.
 
 ### Acceptance criteria
 
