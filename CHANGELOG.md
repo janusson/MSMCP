@@ -103,10 +103,27 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   new spectrum, so the first declaration is not discarded and record indices
   are correct. A header key repeated within one record keeps its later value,
   as before, and the repetition is counted as `repeated_declarations` in the
-  library description and in the search provenance when it occurs. Selection
-  between declarations that disagree is a precedence rule, not a resolution:
-  every declaration is kept in the record's metadata, and the policy for
-  contradictory metadata is tracked in #125.
+  library description and in the search provenance when it occurs. Where the
+  spellings of a name disagree, the display name follows the fixed precedence and
+  every spelling is kept in the record's metadata. Contradictory scientific
+  declarations are handled by the next entry.
+- **Contradictory library declarations no longer select a value for gates.**
+  When a record's polarity, precursor m/z, formula, charge or adduct is declared
+  more than once with different values, the reader now reports the field as
+  *ambiguous* and supplies no scalar value for it, instead of taking the first
+  spelling in a fixed order. Equivalent declarations (for example `P` and
+  `positive`, `2+` and `+2`, `C8H10N4O2` and `C8 H10 N4 O2`, or precursor values
+  that are numerically equal) still resolve to one value. A declaration that
+  cannot be interpreted is reported as *invalid*, which also supplies no value:
+  formulas with isotope labels or unknown symbols, zero element counts, and
+  non-finite or non-positive precursor m/z. Eligibility labels an ambiguous or
+  invalid candidate as *unknown*, with a reason that names the field, so it is
+  neither matched nor excluded on that field. The search policy identifier moves
+  from `ms2_precursor_polarity_charge_adduct.v1` to `.v2` because candidates
+  that a fixed precedence used to exclude on a silently chosen value are now
+  unknown. Results generated under `.v1` are not reinterpreted. Every declaration
+  stays in metadata, and the report and provenance state when contradictions were
+  found.
 
 
 ## [1.0.2] - 2026-11-09

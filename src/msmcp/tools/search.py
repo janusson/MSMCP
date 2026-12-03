@@ -60,7 +60,13 @@ from msmcp.instruments import (
     InstrumentProfile,
     get_profile,
 )
-from msmcp.library import LibraryInfo, LibraryProvider
+from msmcp.library import (
+    LibraryInfo,
+    LibraryProvider,
+    Resolution,
+    normalise_adduct,
+    resolve_declarations,
+)
 from msmcp.models import get_embedder
 from msmcp.models.backends import LSM_MS2_CKPT_ENV
 from msmcp.models.scoring import (
@@ -806,49 +812,6 @@ def _library_scan_dict(spectrum: library.LibrarySpectrum) -> dict[str, Any]:
     }
 
 
-_ADDUCT_KEYS: Final[frozenset[str]] = frozenset(
-    {"ADDUCT", "PRECURSORTYPE", "PRECURSORIONTYPE", "IONTYPE"}
-)
-_CHARGE_KEYS: Final[frozenset[str]] = frozenset(
-    {"CHARGE", "PRECURSORCHARGE", "IONCHARGE", "Z"}
-)
-
-
-def _normalised_metadata_key(raw: str) -> str:
-    """Collapse a library metadata key to uppercase alphanumerics."""
-    return "".join(character for character in raw.upper() if character.isalnum())
-
-
-def _metadata_value(metadata: dict[str, str], keys: frozenset[str]) -> str | None:
-    """Return the first metadata value whose normalised key is in *keys*."""
-    for key, value in metadata.items():
-        if _normalised_metadata_key(key) in keys and value.strip():
-            return value.strip()
-    return None
-
-
-def _library_charge(metadata: dict[str, str]) -> int | None:
-    """Charge magnitude declared by a library record, if any."""
-    raw = _metadata_value(metadata, _CHARGE_KEYS)
-    if raw is None:
-        return None
-    try:
-        charge = abs(int(raw.rstrip("+-")))
-    except ValueError:
-        return None
-    return charge or None
-
-
-def _library_adduct(metadata: dict[str, str]) -> str | None:
-    """Adduct/ion type declared by a library record, if any."""
-    return _metadata_value(metadata, _ADDUCT_KEYS)
-
-
-def _normalise_adduct(value: str) -> str:
-    """Compare adducts without depending on spaces or bracket style."""
-    return "".join(character for character in value.upper() if character.isalnum())
-
-
 def _precursor_delta(
     query_mz: float,
     candidate_mz: float,
@@ -860,6 +823,27 @@ def _precursor_delta(
     else:
         delta = candidate_mz - query_mz
     return abs(delta) <= tolerance.value, delta
+
+
+def _declared_value(
+    resolution: Resolution, fallback: Any, label: str
+) -> tuple[Any, str | None]:
+    """The value a field may supply to a gate, or the reason it cannot.
+
+    A declared or equivalent field supplies its value.  An ambiguous or
+    uninterpretable field supplies nothing, whatever a scalar fallback says, so a
+    contradiction can neither satisfy nor fail a gate.  An absent field uses the
+    scalar the reader supplied, when there is one.
+    """
+    if resolution.status in ("declared", "equivalent"):
+        return resolution.value, None
+    if resolution.status == "ambiguous":
+        return None, f"reference {label} ambiguous"
+    if resolution.status == "invalid":
+        return None, f"reference {label} not interpretable"
+    if fallback is None:
+        return None, f"reference {label} not stated"
+    return fallback, None
 
 
 def _assess_eligibility(
@@ -874,7 +858,10 @@ def _assess_eligibility(
     precursor is outside the profile window, or whose stated polarity, charge
     or adduct conflicts with the query, is excluded before ranking.  A candidate
     that simply does not state one of those fields stays in the ranking but is
-    labelled ``unknown``, never promoted to a context-matched identification.
+    labelled ``unknown``, never promoted to a context-matched identification.  The
+    same holds for a field whose declarations contradict each other or cannot be
+    interpreted: such a field supplies no value to a gate (see
+    :func:`msmcp.library.resolve_declarations`), and the reason names the field.
     """
     if context.ms_level == 1 or context.ms_level not in (None, 2):
         return {
@@ -887,13 +874,21 @@ def _assess_eligibility(
     excluded: list[str] = []
     precursor_applied = False
     precursor_delta: float | None = None
+    resolved = resolve_declarations(candidate.get("metadata") or {})
+    ambiguous_fields = tuple(
+        name
+        for name, resolution in resolved.items()
+        if resolution.status == "ambiguous"
+    )
 
     if context.precursor_mz is None:
         unknown.append("query precursor m/z not stated")
     else:
-        candidate_mz = candidate.get("precursor_mz")
-        if candidate_mz is None:
-            unknown.append("reference precursor m/z not stated")
+        candidate_mz, reason = _declared_value(
+            resolved["precursor_mz"], candidate.get("precursor_mz"), "precursor m/z"
+        )
+        if reason is not None:
+            unknown.append(reason)
         else:
             precursor_applied = True
             within, precursor_delta = _precursor_delta(
@@ -903,24 +898,26 @@ def _assess_eligibility(
                 excluded.append("precursor outside declared tolerance")
 
     if context.polarity is not None:
-        candidate_polarity = candidate.get("polarity")
-        if candidate_polarity is None:
-            unknown.append("reference polarity not stated")
+        candidate_polarity, reason = _declared_value(
+            resolved["polarity"], candidate.get("polarity"), "polarity"
+        )
+        if reason is not None:
+            unknown.append(reason)
         elif candidate_polarity != context.polarity:
             excluded.append("polarity mismatch")
 
     if context.charge is not None:
-        candidate_charge = _library_charge(candidate.get("metadata") or {})
-        if candidate_charge is None:
-            unknown.append("reference charge not stated")
-        elif candidate_charge != context.charge:
+        signed_charge, reason = _declared_value(resolved["charge"], None, "charge")
+        if reason is not None:
+            unknown.append(reason)
+        elif abs(int(signed_charge)) != context.charge:
             excluded.append("charge mismatch")
 
     if context.adduct is not None:
-        candidate_adduct = _library_adduct(candidate.get("metadata") or {})
-        if candidate_adduct is None:
-            unknown.append("reference adduct not stated")
-        elif _normalise_adduct(candidate_adduct) != _normalise_adduct(context.adduct):
+        candidate_adduct, reason = _declared_value(resolved["adduct"], None, "adduct")
+        if reason is not None:
+            unknown.append(reason)
+        elif candidate_adduct != normalise_adduct(context.adduct):
             excluded.append("adduct mismatch")
 
     if excluded:
@@ -934,6 +931,7 @@ def _assess_eligibility(
         "reason": "; ".join(excluded or unknown) or None,
         "precursor_applied": precursor_applied,
         "precursor_delta": precursor_delta,
+        "ambiguous_fields": ambiguous_fields,
     }
 
 
@@ -1064,6 +1062,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             "excluded": 0,
         }
         exclusion_reasons: dict[str, int] = {}
+        ambiguous_declarations: dict[str, int] = {}
         precursor_gate_applied = False
         references_stating_precursor = 0
         logger.info("Scanning %d spectra in chunks of %d", n_spectra, chunk_size)
@@ -1096,6 +1095,10 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                 )
                 status = str(assessment["status"])
                 eligibility_counts[status] += 1
+                for ambiguous_field in assessment.get("ambiguous_fields", ()):
+                    ambiguous_declarations[ambiguous_field] = (
+                        ambiguous_declarations.get(ambiguous_field, 0) + 1
+                    )
                 precursor_gate_applied = precursor_gate_applied or bool(
                     assessment["precursor_applied"]
                 )
@@ -1215,6 +1218,14 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             f"{eligibility_counts['excluded']} excluded before ranking "
             f"(reasons: {reason_text})."
         )
+        if ambiguous_declarations:
+            contradictory = ", ".join(sorted(ambiguous_declarations))
+            lines.append(
+                "Contradictory library declarations are not resolved and no value "
+                f"is taken from them for gates: {contradictory}. The affected "
+                "candidates stay in their own status, and every spelling is kept in "
+                "the record's metadata."
+            )
         lines.append("")
 
         if not hits:
@@ -1262,6 +1273,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             context=context,
             eligibility_counts=eligibility_counts,
             exclusion_reasons=exclusion_reasons,
+            ambiguous_declarations=ambiguous_declarations,
             precursor_gate_applied=precursor_gate_applied,
         )
         lines.append("")
@@ -1384,6 +1396,7 @@ def _search_provenance(
     context: QueryContext,
     eligibility_counts: dict[str, int],
     exclusion_reasons: dict[str, int],
+    ambiguous_declarations: dict[str, int],
     precursor_gate_applied: bool,
 ) -> Provenance:
     """Build the provenance record for one search.
@@ -1426,9 +1439,18 @@ def _search_provenance(
             else "not applied: no query/reference precursor comparison"
         ),
         "query_context": context.to_dict(),
-        "eligibility_policy": "ms2_precursor_polarity_charge_adduct.v1",
+        "eligibility_policy": "ms2_precursor_polarity_charge_adduct.v2",
         "eligibility_counts": dict(eligibility_counts),
         "eligibility_exclusion_reasons": dict(exclusion_reasons),
+        **(
+            {
+                "library_ambiguous_declarations": dict(
+                    sorted(ambiguous_declarations.items())
+                )
+            }
+            if ambiguous_declarations
+            else {}
+        ),
         "fdr_threshold": profile.fdr_threshold,
         "small_library_threshold": profile.small_library_threshold,
         "instrument_defaults_provenance": profile.provenance,
