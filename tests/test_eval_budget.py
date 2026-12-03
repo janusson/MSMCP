@@ -12,7 +12,7 @@ from eval_budget import (
 )
 
 SHORT_ROOT = "/work/MSMCP"
-LONG_ROOT = "/private/tmp/some-scratch-area/nested/checkout-with-a-long-name/MSMCP"
+LONG_ROOT = "/srv/scratch-area/nested/checkout-with-a-long-name/MSMCP"
 
 
 def _payload(root: str) -> str:
@@ -48,8 +48,8 @@ def test_only_the_checkout_root_is_replaced() -> None:
 
 
 def test_windows_root_is_matched_in_json_escaped_form() -> None:
-    windows_root = "C:\\Users\\dev\\MSMCP"
-    posix_root = "/Users/dev/MSMCP"
+    windows_root = "C:\\checkouts\\MSMCP"
+    posix_root = "/checkouts/MSMCP"
 
     windows_text = _payload(windows_root)
     assert "\\\\" in windows_text  # JSON doubles the backslashes
@@ -60,11 +60,11 @@ def test_windows_root_is_matched_in_json_escaped_form() -> None:
 
 
 def test_forward_slash_form_of_a_windows_root_is_matched() -> None:
-    windows_root = "C:\\Users\\dev\\MSMCP"
-    text = json.dumps({"source": "C:/Users/dev/MSMCP/notebooks/a.mzML"})
+    windows_root = "C:\\checkouts\\MSMCP"
+    text = json.dumps({"source": "C:/checkouts/MSMCP/notebooks/a.mzML"})
 
     normalised = normalise_checkout_root(text, windows_root)
-    assert "C:/Users" not in normalised
+    assert "C:/checkouts" not in normalised
     assert CHECKOUT_PLACEHOLDER in normalised
 
 
