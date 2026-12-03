@@ -83,16 +83,21 @@ _HEADER_RE: Final[re.Pattern[str]] = re.compile(
 _QUOTED_RE: Final[re.Pattern[str]] = re.compile(r'"[^"]*"')
 
 # Normalised (letters/digits only, uppercased) header keys the reader interprets.
-_NAME_KEYS: Final[frozenset[str]] = frozenset({"NAME", "COMPOUND"})
-_FORMULA_KEYS: Final[frozenset[str]] = frozenset({"FORMULA", "MF", "MOLFORMULA"})
-_PRECURSOR_KEYS: Final[frozenset[str]] = frozenset({"PRECURSORMZ", "PMZ"})
-_NUM_PEAKS_KEYS: Final[frozenset[str]] = frozenset({"NUMPEAKS"})
-_ION_MODE_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "IONMODE",
-        "IONIZATIONMODE",
-        "POLARITY",
-    }
+#
+# They are ordered tuples, never sets: a record may state the same field under
+# two spellings (``Name:`` and ``Compound:``), and the first match wins.  Set
+# iteration is hash-ordered, so a set here would make the parsed value depend on
+# the process's ``PYTHONHASHSEED`` - the same library would report a different
+# compound name, formula or ion mode from one run to the next.  The order below
+# is the documented precedence.
+_NAME_KEYS: Final[tuple[str, ...]] = ("NAME", "COMPOUND")
+_FORMULA_KEYS: Final[tuple[str, ...]] = ("FORMULA", "MF", "MOLFORMULA")
+_PRECURSOR_KEYS: Final[tuple[str, ...]] = ("PRECURSORMZ", "PMZ")
+_NUM_PEAKS_KEYS: Final[tuple[str, ...]] = ("NUMPEAKS",)
+_ION_MODE_KEYS: Final[tuple[str, ...]] = (
+    "IONMODE",
+    "IONIZATIONMODE",
+    "POLARITY",
 )
 
 
@@ -172,6 +177,7 @@ class LibraryInfo:
     digest: str | None
     size_bytes: int | None
     n_records_without_peaks: int = 0
+    n_repeated_declarations: int = 0
 
 
 @dataclass(slots=True)
@@ -180,6 +186,8 @@ class MSPParseStats:
 
     spectra: int = 0
     records_without_peaks: int = 0
+    repeated_declarations: int = 0
+    """Header keys declared again within one record; the later value is kept."""
 
 
 # ---------------------------------------------------------------------------
@@ -348,12 +356,40 @@ def _build_spectrum(
     )
 
 
-def _first(fields: dict[str, str], keys: frozenset[str]) -> str | None:
-    """Return the first value whose normalised key is in *keys*."""
+def _first(fields: dict[str, str], keys: tuple[str, ...]) -> str | None:
+    """Return the value of the highest-precedence key that *fields* carries.
+
+    *keys* is the precedence order (see the module-level key tables), so the
+    chosen value never depends on dictionary or set iteration order.
+    """
     for key in keys:
         if key in fields:
             return fields[key]
     return None
+
+
+def _opens_record(
+    fields: dict[str, str], peaks: list[tuple[float, float]], key: str
+) -> bool:
+    """Whether a name-class header line starts a new spectrum.
+
+    A name-class key (``Name``, ``Compound``, ...) normally opens a record, and
+    a blank line also separates records.  Two spellings of the name in one
+    header block are aliases of one identity, so a second, *different* spelling
+    inside the header (no peak lines yet, no name-class key of that spelling yet)
+    belongs to the current record.  Every other case opens a new record:
+
+    - the record already has peak lines, so it is complete;
+    - the same spelling is repeated, which cannot be an alias of itself;
+    - the header has no name-class key yet, so the line starts the next record
+      written without a blank separator.
+
+    Repeated non-name keys such as ``Synon`` never open a record; they are
+    counted by :class:`MSPParseStats` instead.
+    """
+    if peaks or key in fields:
+        return True
+    return not any(existing in _NAME_KEYS for existing in fields)
 
 
 def iter_msp_spectra(
@@ -361,8 +397,11 @@ def iter_msp_spectra(
 ) -> Iterator[LibrarySpectrum]:
     """Stream :class:`LibrarySpectrum` objects from an MSP file.
 
-    Records are separated by a blank line or by the next ``Name:`` line.  The
-    reader raises on any malformed peak line or mismatched ``Num Peaks`` header,
+    Records are separated by a blank line, or by a name-class header line that
+    cannot be an alias of the current record's header (see :func:`_opens_record`).
+    A header key declared again within one record keeps its later value, and the
+    repetition is counted in *stats* as ``repeated_declarations``.  The reader
+    raises on any malformed peak line or mismatched ``Num Peaks`` header,
     so a corrupt record is never silently repaired; a record that holds no peaks
     at all is skipped, and counted in *stats* when one is supplied, rather than
     invented or treated as fatal.
@@ -406,11 +445,19 @@ def iter_msp_spectra(
                     continue
 
                 key = _normalise_key(match.group(1))
-                if key in _NAME_KEYS and have_content:
+                if (
+                    key in _NAME_KEYS
+                    and have_content
+                    and _opens_record(fields, peaks, key)
+                ):
                     # A new record without a separating blank line.
                     yield from _emit()
                     index += 1
                     fields, peaks = {}, []
+                if key in fields and stats is not None:
+                    # A repeated declaration keeps the later value, as before;
+                    # the count makes that loss observable.
+                    stats.repeated_declarations += 1
                 fields[key] = match.group(2).strip()
                 have_content = True
 
@@ -449,6 +496,7 @@ class MSPLibraryProvider(LibraryProvider):
             digest=file_digest(self._path),
             size_bytes=size,
             n_records_without_peaks=stats.records_without_peaks,
+            n_repeated_declarations=stats.repeated_declarations,
         )
 
     def iter_spectra(self, chunk_size: int = 2000) -> Iterator[list[LibrarySpectrum]]:

@@ -816,6 +816,298 @@ Num Peaks: 3
 """
 
 
+class TestHeaderKeyPrecedence:
+    """Two spellings of one header resolve to a documented value, every run.
+
+    ``_first`` used to iterate ``frozenset`` key tables, so which spelling won
+    depended on the process's string-hash order: one library could report a
+    different compound name - or a different ion mode, which the search uses to
+    exclude candidates - on two server runs.  The tables are now ordered tuples
+    and the first listed spelling wins.
+    """
+
+    def test_name_wins_over_compound(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_names.msp"
+        msp.write_text(
+            "Compound: Secondary\nName: Primary\nPrecursorMZ: 200.0\n"
+            "Num Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.compound_name == "Primary"
+
+    def test_formula_wins_over_mf_and_molformula(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_formulas.msp"
+        msp.write_text(
+            "Name: X\nMolFormula: C1\nMF: C2\nFormula: C3\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.formula == "C3"
+
+    def test_precursormz_wins_over_pmz(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_precursors.msp"
+        msp.write_text(
+            "Name: X\nPMZ: 100.0\nPrecursorMZ: 200.0\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.precursor_mz == pytest.approx(200.0)
+
+    def test_ionmode_wins_over_ionizationmode_and_polarity(
+        self, tmp_path: Path
+    ) -> None:
+        """Ion mode is not cosmetic: it decides whether a candidate is excluded."""
+        msp = tmp_path / "both_polarities.msp"
+        msp.write_text(
+            "Name: X\nPolarity: Negative\nIonizationMode: Negative\n"
+            "Ion_mode: Positive\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.polarity == "positive"
+
+    def test_one_spelling_behaves_as_before(self, tmp_path: Path) -> None:
+        msp = tmp_path / "one_spelling.msp"
+        msp.write_text(
+            "Compound: Only\nMF: C3\nPMZ: 200.0\nPolarity: Negative\n"
+            "Num Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.compound_name == "Only"
+        assert spectrum.formula == "C3"
+        assert spectrum.precursor_mz == pytest.approx(200.0)
+        assert spectrum.polarity == "negative"
+
+
+class TestRecordBoundaries:
+    """Record boundaries and metadata selection for MSP header aliases.
+
+    A name-class key may appear on its own line (``Name:``, ``Compound:``).
+    Two spellings of one name within a header are aliases of one record, so the
+    record boundary and the chosen name must not depend on which line comes
+    first.  These tests pin the boundary rules in ``_opens_record`` and record
+    that contradictory declarations are preserved, not resolved (see #125).
+    """
+
+    @staticmethod
+    def _read(path: Path):
+        from msmcp.library import iter_msp_spectra
+
+        return list(iter_msp_spectra(path))
+
+    @pytest.mark.parametrize(
+        "header",
+        [
+            "Name: Primary\nCompound: Secondary\n",
+            "Compound: Secondary\nName: Primary\n",
+        ],
+        ids=["name-first", "compound-first"],
+    )
+    def test_alias_pair_is_one_record_with_the_same_name_in_either_order(
+        self, tmp_path: Path, header: str
+    ) -> None:
+        msp = tmp_path / "aliases.msp"
+        msp.write_text(
+            header
+            + "Num Peaks: 1\n100.0 1.0\n\n"
+            + "Name: Next\nNum Peaks: 1\n200.0 2.0\n",
+            encoding="utf-8",
+        )
+
+        spectra = self._read(msp)
+        assert [s.compound_name for s in spectra] == ["Primary", "Next"]
+        assert [s.index for s in spectra] == [0, 1]
+        assert spectra[0].metadata["COMPOUND"] == "Secondary"  # not discarded
+        assert spectra[0].metadata["NAME"] == "Primary"
+
+    def test_equivalent_aliases_agree_on_polarity(self, tmp_path: Path) -> None:
+        msp = tmp_path / "equivalent.msp"
+        msp.write_text(
+            "Name: X\nIonmode: P\nPolarity: positive\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = self._read(msp)
+        assert spectrum.polarity == "positive"
+        assert spectrum.metadata["IONMODE"] == "P"
+        assert spectrum.metadata["POLARITY"] == "positive"
+
+    def test_contradictory_aliases_are_selected_by_precedence_and_preserved(
+        self, tmp_path: Path
+    ) -> None:
+        # Deterministic precedence (IONMODE over POLARITY).  This is not a
+        # scientific resolution of the contradiction: both declarations stay in
+        # metadata, and #125 owns the policy for contradictory metadata.
+        msp = tmp_path / "contradictory.msp"
+        msp.write_text(
+            "Name: X\nIonmode: P\nPolarity: N\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = self._read(msp)
+        assert spectrum.polarity == "positive"
+        assert spectrum.metadata["IONMODE"] == "P"
+        assert spectrum.metadata["POLARITY"] == "N"
+
+    def test_repeated_name_without_a_blank_line_starts_a_new_record(
+        self, tmp_path: Path
+    ) -> None:
+        msp = tmp_path / "repeated_name.msp"
+        msp.write_text(
+            "Name: A\nNum Peaks: 1\n100.0 1.0\nName: B\nNum Peaks: 1\n200.0 2.0\n",
+            encoding="utf-8",
+        )
+
+        spectra = self._read(msp)
+        assert [s.compound_name for s in spectra] == ["A", "B"]
+        assert [s.index for s in spectra] == [0, 1]
+        assert [s.peaks for s in spectra] == [((100.0, 1.0),), ((200.0, 2.0),)]
+
+    def test_repeated_synon_stays_in_one_record_and_is_counted(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.library import MSPParseStats, iter_msp_spectra
+
+        msp = tmp_path / "synonyms.msp"
+        msp.write_text(
+            "Name: A\nSynon: alpha\nSynon: beta\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        stats = MSPParseStats()
+        spectra = list(iter_msp_spectra(msp, stats))
+        assert len(spectra) == 1
+        assert spectra[0].compound_name == "A"
+        assert spectra[0].peaks == ((100.0, 1.0),)
+        assert stats.repeated_declarations == 1
+
+    def test_consecutive_records_keep_indices_and_their_own_peaks(
+        self, tmp_path: Path
+    ) -> None:
+        msp = tmp_path / "consecutive.msp"
+        msp.write_text(
+            "Name: R0\nNum Peaks: 1\n10.0 1.0\n"
+            "Name: R1\nNum Peaks: 2\n20.0 2.0\n21.0 3.0\n"
+            "Name: R2\nNum Peaks: 1\n30.0 4.0\n",
+            encoding="utf-8",
+        )
+
+        spectra = self._read(msp)
+        assert [s.index for s in spectra] == [0, 1, 2]
+        assert [s.compound_name for s in spectra] == ["R0", "R1", "R2"]
+        assert [len(s.peaks) for s in spectra] == [1, 2, 1]
+        assert spectra[1].peaks == ((20.0, 2.0), (21.0, 3.0))
+
+    def test_metadata_only_record_between_blank_separated_spectra_is_skipped(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.library import MSPParseStats, iter_msp_spectra
+
+        msp = tmp_path / "metadata_only.msp"
+        msp.write_text(
+            "Name: R0\nNum Peaks: 1\n10.0 1.0\n\n"
+            "Name: Meta\nFormula: C1\n\n"
+            "Name: R2\nNum Peaks: 1\n30.0 4.0\n",
+            encoding="utf-8",
+        )
+
+        stats = MSPParseStats()
+        spectra = list(iter_msp_spectra(msp, stats))
+        assert [s.compound_name for s in spectra] == ["R0", "R2"]
+        assert [s.index for s in spectra] == [0, 2]  # the skipped record counts
+        assert stats.records_without_peaks == 1
+
+    def test_metadata_without_a_blank_line_does_not_leak_into_the_next_record(
+        self, tmp_path: Path
+    ) -> None:
+        msp = tmp_path / "leak.msp"
+        msp.write_text(
+            "Formula: C9H9\nName: Next\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = self._read(msp)
+        assert spectrum.compound_name == "Next"
+        assert spectrum.formula is None
+        assert "FORMULA" not in spectrum.metadata
+
+    def test_declared_peaks_without_peak_lines_are_refused(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.errors import MalformedFileError
+
+        msp = tmp_path / "incomplete.msp"
+        msp.write_text("Name: X\nNum Peaks: 2\n100.0 1.0\n", encoding="utf-8")
+
+        with pytest.raises(MalformedFileError, match="declares Num Peaks: 2"):
+            self._read(msp)
+
+    def test_declared_zero_peaks_is_skipped_and_counted(self, tmp_path: Path) -> None:
+        from msmcp.library import MSPParseStats, iter_msp_spectra
+
+        msp = tmp_path / "zero.msp"
+        msp.write_text(
+            "Name: Z\nNum Peaks: 0\n\nName: Y\nNum Peaks: 1\n1.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        stats = MSPParseStats()
+        spectra = list(iter_msp_spectra(msp, stats))
+        assert [s.compound_name for s in spectra] == ["Y"]
+        assert stats.records_without_peaks == 1
+
+    def test_parsed_result_is_invariant_across_hash_seeds(self, tmp_path: Path) -> None:
+        import json
+        import os
+        import subprocess
+        import sys
+
+        msp = tmp_path / "seeds.msp"
+        msp.write_text(
+            "Name: Primary\nCompound: Secondary\nIonmode: P\nPolarity: N\n"
+            "Formula: C8H10N4O2\nMF: CH4\nNum Peaks: 1\n100.0 1.0\n\n"
+            "Compound: Second\nName: First\nNum Peaks: 1\n200.0 2.0\n",
+            encoding="utf-8",
+        )
+        probe = (
+            "import json, sys; from pathlib import Path\n"
+            "from msmcp.library import iter_msp_spectra\n"
+            "out = [[s.index, s.compound_name, s.formula, s.polarity, s.peaks]\n"
+            "       for s in iter_msp_spectra(Path(sys.argv[1]))]\n"
+            "print(json.dumps(out, sort_keys=True))\n"
+        )
+
+        outputs = set()
+        for seed in ("0", "1", "2", "3", "4", "5"):
+            env = {**os.environ, "PYTHONHASHSEED": seed}
+            done = subprocess.run(
+                [sys.executable, "-c", probe, str(msp)],
+                check=True,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            outputs.add(done.stdout)
+        assert len(outputs) == 1, outputs
+        parsed = json.loads(next(iter(outputs)))
+        assert [row[1] for row in parsed] == ["Primary", "First"]
+
+
+def _iter_only_spectrum(path: Path):
+    """Read the single MSP record in *path*."""
+    from msmcp.library import iter_msp_spectra
+
+    (spectrum,) = list(iter_msp_spectra(path))
+    return spectrum
+
+
 class TestMetadataOnlyRecords:
     """A record with no peaks is skipped, counted, and hides nothing."""
 

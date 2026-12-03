@@ -111,6 +111,21 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   the comparison. New tests pin all four states and the trap where a library
   written with `PEPMASS` instead of `PrecursorMZ` silently loses every
   precursor while the search still returns hits.
+- **MSP metadata selection is deterministic, and record boundaries are read
+  correctly for header aliases.** The MSP reader chose between duplicate
+  spellings of a field (`Name:`/`Compound:`, `Formula:`/`MF:`/`MolFormula:`,
+  `PrecursorMZ:`/`PMZ:`, `Ionmode:`/`IonizationMode:`/`Polarity:`) by iterating
+  a `frozenset`, whose order depends on `PYTHONHASHSEED`, so one file could
+  yield different names or ion modes between server runs. The selection now
+  follows a fixed, documented order. A second name-class line inside one
+  record's header (`Name:` then `Compound:`, or the reverse) no longer starts a
+  new spectrum, so the first declaration is not discarded and record indices
+  are correct. A header key repeated within one record keeps its later value,
+  as before, and the repetition is counted as `repeated_declarations` in the
+  library description and in the search provenance when it occurs. Selection
+  between declarations that disagree is a precedence rule, not a resolution:
+  every declaration is kept in the record's metadata, and the policy for
+  contradictory metadata is tracked in #125.
 
 
 ## [1.0.2] - 2026-11-09

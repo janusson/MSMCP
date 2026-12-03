@@ -1456,6 +1456,12 @@ def _search_provenance(
         parameters["library_records_without_peaks"] = (
             library_info.n_records_without_peaks
         )
+        if library_info.n_repeated_declarations:
+            # Only reported when the file repeats a header key, so ordinary
+            # libraries keep their provenance unchanged.
+            parameters["library_repeated_declarations"] = (
+                library_info.n_repeated_declarations
+            )
         sources.append(
             SourceRef.from_path(
                 library_info.path,
