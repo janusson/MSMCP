@@ -425,23 +425,39 @@ The release is complete when the repository demonstrates all of the following.
 This is the list a release is judged against; what the software is *for* is the
 scope section above.
 
-### Calibrated search significance (deferred; #12 / #72)
+### Calibrated search significance (explicitly deferred beyond v1.1; #12 / #51 / #72)
+
+**Scope decision:** calibrated statistical significance, identification
+confidence and false-discovery-rate estimation are deferred beyond v1.1. They
+are not release criteria for v1.1, and v1.1 makes no such claim. The deferral
+is a scope decision, not a judgement that these capabilities are unimportant:
+a v1.1 release must not imply them.
 
 Production search does **not** report calibrated significance. The fitted-null
-work in `msmcp.models.null_model` remains for offline research, but it is not
-used by `search_library`: a decoy distribution cannot establish wrong-compound
-null admissibility without independently confirmed identities and a prespecified
+work in `msmcp.models.null_model` remains for offline research (#12), and
+#51 tracks the design of a null floor for a bounded score. Neither feeds
+`search_library`: a decoy distribution cannot establish wrong-compound null
+admissibility without independently confirmed identities and a prespecified
 evaluation design. `VALIDATION_SIGNIFICANCE.md` records the withdrawal and the
 conditions for restoration.
+
+v1.1 criteria in this section:
 
 - [x] Production `search_library` reports similarity-ranked candidates with no
       p/q values, no significance filter and an explicit uncalibrated-status
       disclosure in its report, digest and provenance.
-- [ ] Restoring a confidence claim requires independently confirmed identities,
-      separate calibration/evaluation compounds and batches, a defined testing
-      family, and prespecified acceptance criteria with uncertainty.
-- [ ] Any restored calibration is validated on held-out data and its failure
-      modes are documented before a result is labelled a discovery.
+- [x] Similarity scores are reported as ranking scores. Neither the report, the
+      digest nor the provenance presents a score as an identification
+      probability, an error rate or a confidence level.
+
+Conditions for any future restoration of a confidence claim. These bind that
+future work; they are not v1.1 release criteria:
+
+- Independently confirmed identities, separate calibration and evaluation
+  compounds and batches, a defined testing family, and prespecified acceptance
+  criteria with uncertainty.
+- Any restored calibration is validated on held-out data, and its failure modes
+  are documented before a result is labelled a discovery.
 
 ### Library format coverage (#2)
 
