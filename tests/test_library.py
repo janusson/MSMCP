@@ -837,7 +837,9 @@ class TestHeaderKeyPrecedence:
         spectrum = _iter_only_spectrum(msp)
         assert spectrum.compound_name == "Primary"
 
-    def test_formula_wins_over_mf_and_molformula(self, tmp_path: Path) -> None:
+    def test_contradictory_formulas_are_ambiguous_and_kept(
+        self, tmp_path: Path
+    ) -> None:
         msp = tmp_path / "both_formulas.msp"
         msp.write_text(
             "Name: X\nMolFormula: C1\nMF: C2\nFormula: C3\nNum Peaks: 1\n100.0 1.0\n",
@@ -845,9 +847,27 @@ class TestHeaderKeyPrecedence:
         )
 
         spectrum = _iter_only_spectrum(msp)
-        assert spectrum.formula == "C3"
+        assert spectrum.formula is None  # no authoritative formula is selected
+        assert spectrum.metadata["MOLFORMULA"] == "C1"
+        assert spectrum.metadata["MF"] == "C2"
+        assert spectrum.metadata["FORMULA"] == "C3"
 
-    def test_precursormz_wins_over_pmz(self, tmp_path: Path) -> None:
+    def test_equivalent_formula_spellings_resolve_to_one_value(
+        self, tmp_path: Path
+    ) -> None:
+        msp = tmp_path / "equivalent_formulas.msp"
+        msp.write_text(
+            "Name: X\nFormula: C8H10N4O2\nMF: C8 H10 N4 O2\nMolFormula: N4C8H10O2\n"
+            "Num Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.formula == "C8H10N4O2"
+
+    def test_contradictory_precursors_are_ambiguous_and_kept(
+        self, tmp_path: Path
+    ) -> None:
         msp = tmp_path / "both_precursors.msp"
         msp.write_text(
             "Name: X\nPMZ: 100.0\nPrecursorMZ: 200.0\nNum Peaks: 1\n100.0 1.0\n",
@@ -855,9 +875,21 @@ class TestHeaderKeyPrecedence:
         )
 
         spectrum = _iter_only_spectrum(msp)
-        assert spectrum.precursor_mz == pytest.approx(200.0)
+        assert spectrum.precursor_mz is None  # no gate-usable value
+        assert spectrum.metadata["PMZ"] == "100.0"
+        assert spectrum.metadata["PRECURSORMZ"] == "200.0"
 
-    def test_ionmode_wins_over_ionizationmode_and_polarity(
+    def test_numerically_equal_precursors_resolve(self, tmp_path: Path) -> None:
+        msp = tmp_path / "equal_precursors.msp"
+        msp.write_text(
+            "Name: X\nPMZ: 300.100\nPrecursorMZ: 300.1\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.precursor_mz == pytest.approx(300.1)
+
+    def test_contradictory_ion_modes_are_ambiguous_and_kept(
         self, tmp_path: Path
     ) -> None:
         """Ion mode is not cosmetic: it decides whether a candidate is excluded."""
@@ -869,7 +901,9 @@ class TestHeaderKeyPrecedence:
         )
 
         spectrum = _iter_only_spectrum(msp)
-        assert spectrum.polarity == "positive"
+        assert spectrum.polarity is None  # never silently selected
+        assert spectrum.metadata["POLARITY"] == "Negative"
+        assert spectrum.metadata["IONMODE"] == "Positive"
 
     def test_one_spelling_behaves_as_before(self, tmp_path: Path) -> None:
         msp = tmp_path / "one_spelling.msp"
@@ -939,12 +973,11 @@ class TestRecordBoundaries:
         assert spectrum.metadata["IONMODE"] == "P"
         assert spectrum.metadata["POLARITY"] == "positive"
 
-    def test_contradictory_aliases_are_selected_by_precedence_and_preserved(
+    def test_contradictory_aliases_are_ambiguous_and_both_kept(
         self, tmp_path: Path
     ) -> None:
-        # Deterministic precedence (IONMODE over POLARITY).  This is not a
-        # scientific resolution of the contradiction: both declarations stay in
-        # metadata, and #125 owns the policy for contradictory metadata.
+        # Contradictory polarity is not resolved by precedence (#125): the scalar
+        # is withheld, and both declarations stay in metadata.
         msp = tmp_path / "contradictory.msp"
         msp.write_text(
             "Name: X\nIonmode: P\nPolarity: N\nNum Peaks: 1\n100.0 1.0\n",
@@ -952,7 +985,7 @@ class TestRecordBoundaries:
         )
 
         (spectrum,) = self._read(msp)
-        assert spectrum.polarity == "positive"
+        assert spectrum.polarity is None
         assert spectrum.metadata["IONMODE"] == "P"
         assert spectrum.metadata["POLARITY"] == "N"
 
