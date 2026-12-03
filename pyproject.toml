@@ -116,7 +116,7 @@ python_version = "3.13"
 files = ["src", "tests", "validation"]
 # The installed package is `msmcp` (src-layout); resolve `msmcp.*` imports
 # against the src/ tree.
-mypy_path = ["src"]
+mypy_path = ["src", "tests"]
 explicit_package_bases = true
 warn_redundant_casts = true
 
@@ -132,6 +132,8 @@ ignore_missing_imports = true
 # and the evaluation notebook all check clean at this setting.
 typeCheckingMode = "standard"
 pythonVersion = "3.13"
+# tests/eval_budget.py is imported by the eval notebook and by its own test.
+extraPaths = ["tests"]
 # The gitignored `drafts/` scratch directory is not part of the gate: it holds
 # audit probes and one-off scripts, including from concurrent work, and linting
 # it would fail the build on code that is never shipped.
