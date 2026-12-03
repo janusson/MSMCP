@@ -41,7 +41,7 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 
 ---
 
-## v1.1 — library format coverage, acquisition context, and confidence calibration
+## v1.1 — library format coverage and acquisition context
 
 ### Why this milestone exists
 
@@ -53,7 +53,12 @@ honest: LLMs must reason about evidence, not manufactured statistics.
 What v1.1 defines:
 1. Complete library format coverage (MSP, MGF, and documented SQLite peak stores — implemented).
 2. Acquisition context gating (MS level, precursor m/z, polarity, charge, isolation window — partially implemented).
-3. Prespecified, rigorous criteria required before any future error-rate or significance claim can be restored.
+3. Honest reporting of similarity scores as ranking scores, with explicit uncalibrated disclosure.
+
+Calibrated statistical significance, identification confidence and false-discovery-rate
+estimation are **deferred beyond v1.1** by scope decision. They are not v1.1 criteria. Their
+restoration conditions remain binding on any future work and are recorded in
+[`ARCHITECTURE.md`](../ARCHITECTURE.md#calibrated-search-significance-explicitly-deferred-beyond-v11-12--51--72).
 
 ### Acceptance criteria
 
@@ -67,6 +72,7 @@ and this repository has already been bitten by exactly that.
 |---|---|
 | `#17` acquisition-aware confidence | Depends on `#16` and on real acquisitions. Sequenced next, not now. |
 | `#18` calibration, alignment, comparability tools | Depends on `#17`. This is the "are two calibrations comparable" question, and it is a milestone of its own. |
+| `#12`, `#51` calibrated significance, identification confidence, FDR estimation | Deferred beyond v1.1 by explicit scope decision. Restoration needs independently confirmed identities and held-out validation; see `ARCHITECTURE.md`. Research questions, not release work. |
 | `#8` MS-Numpress mzML arrays | Documented limitation with an opt-in extra; no criterion references it. |
 | `#3` whole-slide imzML benchmark | Measurement, not capability. |
 | `#6` durable job execution | `ARCHITECTURE.md` files it under *Future extension (not v1.0)*; `JobExecutor` is the seam. |
