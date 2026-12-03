@@ -12,7 +12,9 @@ reader understands the subset of the format required for truthful summaries:
 - each ``<binaryDataArray>`` — base64-encoded m/z and intensity arrays
   (64- or 32-bit little-endian floats, optionally zlib-compressed).  Any
   additional per-peak array (ion mobility, charge, signal-to-noise, ...)
-  is conforming mzML and is ignored rather than refused.
+  is conforming mzML and is skipped rather than refused.  MSMCP does not
+  decode, interpret or report such arrays; this is compatibility, not
+  ion-mobility or charge analysis.
 
 Standard mzML needs no external dependency.  MS-Numpress-compressed arrays are
 detected and reported as :class:`~msmcp.errors.MissingDependencyError` because

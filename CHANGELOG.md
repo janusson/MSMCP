@@ -84,18 +84,20 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Fixed
 
 - **A conforming mzML with an extra per-peak array is read, not refused.**
-  The reader required every ``binaryDataArray`` to be *either* m/z or intensity
-  and raised ``MalformedFileError`` otherwise, but that also fires for an array
+  The reader required every `binaryDataArray` to be *either* m/z or intensity
+  and raised `MalformedFileError` otherwise, but that also fires for an array
   claiming *neither* — which mzML permits and producers routinely emit: ion
-  mobility (``MS:1002816`` mean / ``MS:1003154`` deconvoluted, standard in
-  timsTOF, DTIMS and FAIMS exports), charge (``MS:1000516``) and
-  signal-to-noise (``MS:1000517``).
+  mobility (`MS:1002816` mean / `MS:1003154` deconvoluted, standard in
+  timsTOF, DTIMS and FAIMS exports), charge (`MS:1000516`) and
+  signal-to-noise (`MS:1000517`).
   Such a file was reported as corrupt and every mzML-reading tool —
   `load_mzml_summary`, `list_spectra`, `load_spectrum`, `generate_qc_summary`,
   `extract_chromatograms` and `search_library`'s file query — was blocked by
   it. Unscored per-peak arrays are now skipped, while an array that claims
   *both* roles is still refused and a spectrum with no m/z or intensity array
-  still raises.
+  still raises. This is compatibility with such files only: those arrays are
+  not decoded, interpreted, scored or reported, and this entry does not add
+  ion-mobility, charge or signal-to-noise analysis.
 - **Say why the precursor gate did not run.** The search report printed "the
   query does not state a usable MS2 precursor m/z" whenever no candidate was
   precursor-checked — including when the query *did* state one and the library
