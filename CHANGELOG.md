@@ -36,6 +36,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **PEP 561 marker `py.typed` published in package distribution.** Added
+  `src/msmcp/py.typed` so downstream static type checkers (such as `mypy` and
+  `basedpyright`) recognize `msmcp` as a typed package and analyze its types
+  without requiring custom stubs or raising `import-untyped` errors.
 - **A reproducible workflow example, installation to interpretation.**
   `examples/workflow/` downloads the pinned MassBank `2026.03` release, verifies
   its SHA-256 before reading it, and derives a small deterministic subset with a
