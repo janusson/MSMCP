@@ -7,10 +7,14 @@ user already has on disk, in a format they already have it in.
 
 The readers include **MSP / NIST-style text**, the interchange format most
 commercial and public libraries ship as; MGF; and a read-only SQLite peak store.
-The text readers are deliberately strict: a peak line that does not parse raises
-:class:`~msmcp.errors.MalformedFileError` rather than being skipped, and a
-``Num Peaks`` header that disagrees with the peak lines read is an error, because
-silently dropping or inventing peaks would change the science.
+The readers are deliberately strict: a peak line that does not parse raises
+:class:`~msmcp.errors.MalformedFileError` rather than being skipped, a
+``Num Peaks`` header that disagrees with the peak lines read is an error, and a
+peak outside the scoring domain (non-finite or non-positive m/z, non-finite or
+negative intensity) is refused with the record named, because silently
+dropping, repairing or inventing peaks would change the science.  Acquisitions
+are not read through this module, so that strictness does not extend to them:
+ingestion still preserves what an acquisition file declares.
 
 Every path crosses the same :class:`~msmcp.security.SecurityPolicy` as
 acquisitions — allowed root (symlinks resolved), file-size limit — and is opened
@@ -29,10 +33,11 @@ readers can be added without touching the search pipeline.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -229,6 +234,48 @@ class LibraryProvider(ABC):
 
 
 # ---------------------------------------------------------------------------
+# Peak domain shared by every library reader
+# ---------------------------------------------------------------------------
+def _require_scorable_peaks(peaks: Iterable[Sequence[float]], where: str) -> None:
+    """Refuse library peaks the scoring domain does not admit, naming *where*.
+
+    A library record feeds a cosine scorer directly, and every scorer requires
+    finite positive m/z values with finite non-negative intensities
+    (:func:`msmcp.models.scoring._validate_peak_list`).  The query half of the
+    pipeline is refused at exactly that boundary before a job is dispatched;
+    a library record must be refused where it is read, so the failure names the
+    record that is unusable instead of aborting the dispatched scan with
+    ``ValueError: reference peak [0] has non-finite intensity`` — an internal
+    fault that identifies neither the library nor the record.
+
+    The check is on the *library* boundary only.  Acquisition ingestion keeps
+    preserving the arrays a file actually contains, because QC reports
+    non-finite and negative intensities rather than presenting a cleaned-up
+    file, so the text parsers themselves stay permissive.
+    """
+    for position, peak in enumerate(peaks, start=1):
+        try:
+            mz, intensity = float(peak[0]), float(peak[1])
+        except (TypeError, ValueError, IndexError) as exc:
+            # The declared type is not a guarantee here: a SQLite ``REAL``
+            # column is nullable, so a NULL arrives as ``None``.
+            raise MalformedFileError(
+                f"{where}, peak {position}, is not a numeric "
+                f"(m/z, intensity) pair: {peak!r}"
+            ) from exc
+        if not math.isfinite(mz) or mz <= 0.0:
+            raise MalformedFileError(
+                f"{where}, peak {position}, has a non-positive or non-finite "
+                f"m/z: {mz!r}"
+            )
+        if not math.isfinite(intensity) or intensity < 0.0:
+            raise MalformedFileError(
+                f"{where}, peak {position}, has a negative or non-finite "
+                f"intensity: {intensity!r}"
+            )
+
+
+# ---------------------------------------------------------------------------
 # MSP / NIST-style text
 # ---------------------------------------------------------------------------
 def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
@@ -251,6 +298,9 @@ def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
     never reinterpreted as something shorter than what it actually says.  An
     optional trailing annotation in double quotes is ignored, and a group that
     does not yield two numeric fields is a malformed line, not a peak to skip.
+    A pair that parses but is not a usable peak — a non-finite or non-positive
+    m/z, a non-finite or negative intensity — is refused by
+    :func:`_require_scorable_peaks` with the line number.
     """
     cleaned = _QUOTED_RE.sub(" ", line)
     pairs: list[tuple[float, float]] = []
@@ -278,6 +328,7 @@ def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
                 f"MSP peak line {line_number} is not '<m/z> <intensity>': {line!r}"
             )
         pairs.append(_pair(parts[0], parts[1], line, line_number))
+    _require_scorable_peaks(pairs, f"MSP peak line {line_number}")
     return pairs
 
 
@@ -497,6 +548,9 @@ class MGFLibraryProvider(LibraryProvider):
             peaks = list(
                 zip(spectrum.mz.tolist(), spectrum.intensity.tolist(), strict=True)
             )
+            _require_scorable_peaks(
+                peaks, f"MGF library spectrum #{spectrum.index or 0}"
+            )
 
             metadata: dict[str, str] = {}
             if spectrum.ms_level is not None:
@@ -708,6 +762,9 @@ class SQLiteLibraryProvider(LibraryProvider):
                                 )
                             metadata = cast(dict[str, str], decoded)
 
+                        _require_scorable_peaks(
+                            peaks_by_id[sid], f"SQLite spectrum {sid}"
+                        )
                         lib_spectrum = LibrarySpectrum(
                             index=sid,
                             compound_name=name or f"Spectrum {sid}",
