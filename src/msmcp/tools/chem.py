@@ -179,7 +179,17 @@ _ISOTOPES: dict[str, list[tuple[float, float, int]]] = {
         (81.916709500, 0.0873, 8),
     ],
 }
-"""Isotopes ordered by ascending mass; first entry = monoisotopic."""
+"""Isotopes ordered by ascending mass; first entry = the reference isotope.
+
+The first entry is the isotope the reported ``M`` row is built from, which is
+the **lightest stable isotope** of each element.  For every element tabulated
+here except Fe and Se that is also the most abundant isotope.  For Fe (⁵⁴Fe
+5.85 % vs ⁵⁶Fe 91.75 %) and Se (⁷⁴Se 0.89 % vs ⁸⁰Se 49.61 %) it is not, so for
+those elements the ``M`` row is not the most abundant isotopologue and the mass
+quoted from it is not the IUPAC monoisotopic mass, which uses the most abundant
+isotope.  :func:`_reference_isotope_note` states this in the report rather than
+leaving a reader to discover it against a reference mass.
+"""
 
 
 # ======================================================================
@@ -262,14 +272,17 @@ def _isotope_pattern(
     """Compute theoretical isotopologue masses and relative abundances.
 
     Returns ``[(mass_Da, rel_abundance), ...]`` for ``M, M+1, ...`` up to
-    ``max_isotopologue`` entries, normalised so the monoisotopic peak is 1.0.
+    ``max_isotopologue`` entries, normalised so the reference isotope is 1.0.
+    The reference is the lightest stable isotope of each element (see
+    ``_ISOTOPES``), which is the most abundant isotope for all tabulated
+    elements except Fe and Se.
 
     The envelope is the **exact multinomial expansion** of every element's
     isotope pattern, convolved across all atoms: the coefficient of ``x**k`` in
     ``\u220f_element (\u03a3_isotope a_i \u00b7 x**\u0394n_i)**count`` is the relative abundance of
     the ``M+k`` isotopologue.  Doing the expansion in full means an element's
     whole isotope ladder contributes, including the \u0394n \u2265 3 isotopes the earlier
-    \u0394n \u2264 2 shortcut dropped (\u2075\u2077Fe is \u0394n = 4, \u2078\u2070Se is \u0394n = 6).  Halogens are the
+    \u0394n \u2264 2 shortcut dropped (\u2075\u2078Fe is \u0394n = 4, \u2078\u2070Se is \u0394n = 6).  Halogens are the
     clearest case: Cl and Br have no \u0394n = 1 isotope, so a dibromo compound's
     envelope is M, M+2, **M+4** (\u2248 1 : 2 : 1 for Br\u2082), which no \u0394n \u2264 2 shortcut
     can express.  Raise ``max_isotopologue`` to see those higher isotopologues.
@@ -352,6 +365,46 @@ def _isotope_pattern(
         mean_shift = (shift_weight[k] / wk) if wk else 0.0
         pattern.append((mono_mass + mean_shift, abund))
     return pattern
+
+
+def _reference_isotope_note(composition: dict[str, int]) -> list[str]:
+    """Name the elements whose reference isotope is not the most abundant one.
+
+    The pattern is anchored on the lightest stable isotope of every element, so
+    ``M`` is the lightest isotopologue.  For Fe and Se that isotope is a minor
+    one, which makes the quoted monoisotopic mass differ from the IUPAC value by
+    about 2 Da and 6 Da respectively.  The convention is deliberate and pinned
+    by tests; naming the isotope each row is built from turns a silent
+    discrepancy into a stated one.  Returns an empty list for a formula that does
+    not contain such an element, so the common report is unchanged.
+    """
+    details: list[str] = []
+    for element in sorted(composition):
+        isotopes = _ISOTOPES[element]
+        lightest = isotopes[0]
+        most_abundant = max(isotopes, key=lambda isotope: isotope[1])
+        if most_abundant[0] == lightest[0]:
+            continue
+        details.append(
+            f"- {element}: M is the lightest stable isotope "
+            f"({round(lightest[0])}{element}, {lightest[0]:.4f} Da, "
+            f"{lightest[1] * 100:.2f} %); the most abundant is "
+            f"{round(most_abundant[0])}{element} ({most_abundant[0]:.4f} Da, "
+            f"{most_abundant[1] * 100:.2f} %, "
+            f"{most_abundant[0] - lightest[0]:+.4f} Da)."
+        )
+    if not details:
+        return []
+    return [
+        "",
+        "**Reference-isotope convention.** M is the lightest stable isotope of "
+        "each element and abundances are relative to it. For the element(s) "
+        "below that is not the most abundant isotope, so the monoisotopic mass "
+        "quoted above is not the IUPAC value (which uses the most abundant "
+        "isotope):",
+        "",
+        *details,
+    ]
 
 
 # ======================================================================
@@ -505,6 +558,12 @@ def register_tools(mcp: Any) -> None:
         concentrate it in M+1 and M+2.  Raise `isotopologues` to reveal the
         higher peaks a halogen-rich formula carries.
 
+        Each element's envelope is anchored on its lightest stable isotope, so
+        the M row is the lightest isotopologue.  For Fe- and Se-containing
+        formulas the response states that the most abundant isotope is heavier,
+        and that the quoted monoisotopic mass is therefore not the IUPAC value
+        built from the most abundant isotope.
+
         Pass a chemical formula as the identifier by default (for example
         'C6H12O6'); set is_smiles=True only when the identifier is a SMILES
         string.  SMILES resolution requires the optional RDKit dependency: if
@@ -565,6 +624,7 @@ def register_tools(mcp: Any) -> None:
             [
                 "",
                 "*Abundances are normalised to the monoisotopic peak (M = 1.0000).*",
+                *_reference_isotope_note(composition),
             ]
         )
 

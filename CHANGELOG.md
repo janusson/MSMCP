@@ -571,3 +571,15 @@ string rather than opening it, and every report says so.
   bound nested in an `anyOf` union as well as at the top level. An optional
   parameter (`X | None`) carries its keywords inside the union, so a
   top-level-only lookup would silently stop checking its bounds.
+- **The isotope report says which isotope its M row is built from.**
+  `annotate_isotopes` anchors each element's envelope on the lightest stable
+  isotope, which is also the most abundant one for every tabulated element
+  except Fe (⁵⁴Fe 5.85 % vs ⁵⁶Fe 91.75 %) and Se (⁷⁴Se 0.89 % vs ⁸⁰Se
+  49.61 %). For those formulas the quoted monoisotopic mass is therefore not
+  the IUPAC value — ferrocene reads 184.0179 Da against the IUPAC 186.0132 Da,
+  which the same table already prints as `M+2` — and a reader checking a
+  proposed formula against a reference mass had no way to know. The report now
+  states the convention and names the heavier, most abundant isotope; the
+  anchoring itself is unchanged, because showing the lighter isotopologues needs
+  rows below `M`, which is a separate decision. Relatedly, the docstring that
+  described ⁵⁷Fe as Δn = 4 now names ⁵⁸Fe, matching the table.
