@@ -137,7 +137,7 @@ class TestLoadSpectrumBudget:
                 return iter(())
 
         monkeypatch.setattr(
-            msmcp_io.ingest, "resolve_source", lambda _path, _policy: EmptySource()
+            ingest, "resolve_source", lambda _path, _policy: EmptySource()
         )
         hostile_path = "run\u0060\n# forged heading.mzML"
         with pytest.raises(SpectrumIndexError) as caught:

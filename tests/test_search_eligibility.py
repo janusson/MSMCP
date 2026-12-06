@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from msmcp import security
+from msmcp.errors import MsmcpError
 from msmcp.instruments import get_profile
 from msmcp.mgf import iter_spectra as iter_mgf_spectra
 from msmcp.security import SecurityPolicy
@@ -409,7 +410,7 @@ def test_invalid_scorer_result_aborts_search(
             return score
 
     monkeypatch.setattr(search, "_build_scorer", lambda *args: FakeScorer())
-    with pytest.raises(search.MsmcpError, match=r"(?i)invalid.*score.*\[0, 1\]"):
+    with pytest.raises(MsmcpError, match=r"(?i)invalid.*score.*\[0, 1\]"):
         _run(tmp_path, monkeypatch, QueryContext(ms_level=2, source="file"))
 
 
