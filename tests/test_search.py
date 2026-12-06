@@ -24,6 +24,8 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
+from msmcp import ingest, security
+from msmcp.errors import MsmcpError
 from msmcp.models.embeddings import DreaMSEmbedder, LSMMS2Embedder
 from msmcp.security import SecurityPolicy, SpectrumCountExceededError
 from msmcp.state import store as reference_store
@@ -78,7 +80,7 @@ class TestSearchComponents:
         self, valid_mzml: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         policy = SecurityPolicy(allowed_root=valid_mzml.parent, max_spectra=2)
-        monkeypatch.setattr(search.ingest, "DEFAULT_POLICY", policy)
+        monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
 
         with pytest.raises(SpectrumCountExceededError, match="max_spectra=2"):
             search._peaks_from_file(str(valid_mzml), spectrum_index=2)
@@ -107,7 +109,7 @@ class TestSearchComponents:
 
     def test_scan_requires_a_non_empty_query(self) -> None:
         """An empty query is a programming error, not a zero-score search."""
-        with pytest.raises(search.MsmcpError, match="no peaks"):
+        with pytest.raises(MsmcpError, match="no peaks"):
             _scan(peaks=[])
 
 
@@ -411,7 +413,7 @@ class TestSearchDispatcherAndPoller:
         """The real-library dispatch applies the same untrusted-text rule."""
         monkeypatch.delenv("MSMCP_LIBRARY_FALLBACK", raising=False)
         monkeypatch.setattr(
-            search.security,
+            security,
             "DEFAULT_POLICY",
             SecurityPolicy(allowed_root=query_mzml.parent),
         )

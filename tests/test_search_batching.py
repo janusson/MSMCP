@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from msmcp import library, security
-from msmcp.errors import MalformedFileError
+from msmcp.errors import MalformedFileError, MsmcpError
 from msmcp.instruments import get_profile
 from msmcp.models.scoring import (
     ClassicalScorer,
@@ -192,7 +192,7 @@ def test_wrong_batch_cardinality_fails(
 ) -> None:
     scorer = ClassicalScorer()
     monkeypatch.setattr(scorer, "score_many", lambda *args: [0.0] * count)
-    with pytest.raises(search.MsmcpError, match="incorrect batch score count"):
+    with pytest.raises(MsmcpError, match="incorrect batch score count"):
         run(monkeypatch, [entry(1), entry(2)], scorer)
 
 
@@ -214,7 +214,7 @@ def test_invalid_batch_scores_are_not_discarded(
     scorer = ClassicalScorer()
     # Even if scalar replay succeeds, the original batch error must survive.
     monkeypatch.setattr(scorer, "score_many", lambda *args: [score, 0.0])
-    with pytest.raises(search.MsmcpError, match="invalid similarity score"):
+    with pytest.raises(MsmcpError, match="invalid similarity score"):
         run(monkeypatch, [entry(1), entry(2)], scorer)
 
 
@@ -243,7 +243,7 @@ def test_earlier_invalid_score_wins_over_later_error(
         monkeypatch.setattr(search, "_assess_eligibility", assess)
     # score_many raises on the later record (or eligibility fails before it runs).
     # Scalar replay must still expose the earlier invalid score.
-    with pytest.raises(search.MsmcpError, match="invalid similarity score"):
+    with pytest.raises(MsmcpError, match="invalid similarity score"):
         run(monkeypatch, entries, scorer)
 
 
@@ -344,7 +344,7 @@ def test_embedding_execution_and_signed_score_policy_are_unchanged(
     monkeypatch.setattr(scorer, "score_many", forbidden)
     entries = [entry(1), entry(2)]
     if negative:
-        with pytest.raises(search.MsmcpError, match="invalid similarity score"):
+        with pytest.raises(MsmcpError, match="invalid similarity score"):
             run(monkeypatch, entries, scorer, method=method)
         assert len(calls) == 1  # Do not evaluate later embeddings after failure.
     else:
