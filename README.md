@@ -514,7 +514,7 @@ Every significant object MSMCP derives carries a structured, immutable provenanc
 }
 ```
 
-A search result can therefore answer, mechanically: which query reference, which file and which reader produced it, with which scoring method and parameters, under which software versions — and, for embedding-scored work, which model and checkpoint. Digests are computed for sources up to 64 MiB; larger files report `digest: null` rather than silently omitting the field. Optional distributions appear only when installed; a `massflow` version does not prove the imaging backend was imported or used. The per-source `backend` records the actual reader.
+A search result can therefore answer, mechanically: which query reference, which file and which reader produced it, with which scoring method and parameters, under which software versions — and, for embedding-scored work, which model and checkpoint. `load_spectrum` and `extract_chromatograms` authenticate sources up to the configured file-size policy (`MSMCP_MAX_FILE_SIZE_BYTES`, 500 MiB by default); other provenance capture uses a 64 MiB digest budget, and larger files report `digest: null` rather than silently omitting the field. Optional distributions appear only when installed; a `massflow` version does not prove the imaging backend was imported or used. The per-source `backend` records the actual reader.
 
 It is deliberately not a provenance framework: no graph, no query language, no storage. Records travel with the objects they describe.
 
