@@ -228,7 +228,7 @@ class TestLoadSpectrumSourceDigest:
                 handle.write("\n")
             return real(path, **kwargs)  # type: ignore[arg-type]
 
-        monkeypatch.setattr(msmcp_io.SourceRef, "from_path", change_then_hash)
+        monkeypatch.setattr(SourceRef, "from_path", change_then_hash)
 
         with pytest.raises(MsmcpError, match="Source changed while it was read"):
             io_tools["load_spectrum"](str(valid_mzml), spectrum_index=0)
