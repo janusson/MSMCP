@@ -128,11 +128,13 @@ class TestListSpectra:
 
 class TestLoadSpectrumBudget:
     def test_missing_spectrum_error_escapes_untrusted_path(
-        self, io_tools: IOTools, monkeypatch: pytest.MonkeyPatch
+        self, io_tools: IOTools, valid_mzml: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A hostile path cannot escape the tool-error Markdown code span."""
 
         class EmptySource:
+            path = valid_mzml
+
             def iter_spectra(self) -> Iterator[object]:
                 return iter(())
 
