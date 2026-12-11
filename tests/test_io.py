@@ -160,6 +160,80 @@ class TestLoadSpectrumBudget:
             io_tools["load_spectrum"](str(valid_mzml), spectrum_index=2)
 
 
+class TestLoadSpectrumSourceDigest:
+    """``load_spectrum`` digests every byte the size policy admits.
+
+    MassPilot and other callers authenticate a loaded spectrum by comparing the
+    provenance digest with their own SHA-256 of the file; a missing digest must
+    be treated as unauthenticated, so a readable source must not lose its digest
+    merely for exceeding a fixed provenance bound.
+    """
+
+    @staticmethod
+    def _sha256(path: Path) -> str:
+        import hashlib
+
+        return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+    @staticmethod
+    def _digests(result: object) -> list[object]:
+        payload = result.model_dump(mode="json")  # type: ignore[attr-defined]
+        return [s["digest"] for s in payload["provenance"]["sources"]]
+
+    def test_a_source_above_64_mib_keeps_its_complete_sha256(
+        self, io_tools: IOTools, valid_mzml: Path, data_root: Path
+    ) -> None:
+        from msmcp.provenance import DEFAULT_DIGEST_LIMIT_BYTES
+
+        # SYNTHETIC: trailing whitespace after the root element is legal XML and
+        # lies beyond the spectrum that is read, so only the file size changes.
+        with valid_mzml.open("a", encoding="utf-8") as handle:
+            handle.write(" " * (DEFAULT_DIGEST_LIMIT_BYTES + 1))
+        assert valid_mzml.stat().st_size > DEFAULT_DIGEST_LIMIT_BYTES
+
+        result = io_tools["load_spectrum"](str(valid_mzml), spectrum_index=1)
+
+        assert self._digests(result) == [self._sha256(valid_mzml)]
+
+    def test_a_source_exactly_at_the_policy_limit_is_digested(
+        self, io_tools: IOTools, valid_mzml: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        size = valid_mzml.stat().st_size
+        policy = SecurityPolicy(
+            allowed_root=valid_mzml.parent, max_file_size_bytes=size
+        )
+        monkeypatch.setattr(msmcp_io, "DEFAULT_POLICY", policy)
+        monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+
+        result = io_tools["load_spectrum"](str(valid_mzml), spectrum_index=0)
+
+        assert self._digests(result) == [self._sha256(valid_mzml)]
+
+    def test_a_source_changed_during_the_read_is_refused(
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        data_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from msmcp.errors import MsmcpError
+        from msmcp.provenance import SourceRef
+
+        real = SourceRef.from_path
+
+        def change_then_hash(path: object, **kwargs: object) -> SourceRef:
+            # The parsed bytes are gone by the time the file is hashed: the
+            # digest would describe a different file from the spectrum.
+            with valid_mzml.open("a", encoding="utf-8") as handle:
+                handle.write("\n")
+            return real(path, **kwargs)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(msmcp_io.SourceRef, "from_path", change_then_hash)
+
+        with pytest.raises(MsmcpError, match="Source changed while it was read"):
+            io_tools["load_spectrum"](str(valid_mzml), spectrum_index=0)
+
+
 class TestListSpectraInput:
     def test_rejects_a_row_cap_above_the_advertised_maximum(self) -> None:
         with pytest.raises(ValidationError):
