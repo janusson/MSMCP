@@ -11,6 +11,7 @@ it: find the MS2 candidates, then hand one index to ``load_spectrum``.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -169,10 +170,11 @@ class TestLoadSpectrumBudget:
 class TestLoadSpectrumSourceDigest:
     """``load_spectrum`` digests every byte the size policy admits.
 
-    MassPilot and other callers authenticate a loaded spectrum by comparing the
-    provenance digest with their own SHA-256 of the file; a missing digest must
-    be treated as unauthenticated, so a readable source must not lose its digest
-    merely for exceeding a fixed provenance bound.
+    MassPilot and other callers check a loaded spectrum's content identity by
+    comparing the provenance digest with their own SHA-256 of the file. A
+    missing digest cannot be checked, so a readable source must not lose its
+    digest merely for exceeding a fixed provenance bound. The digest binds
+    bytes, not the origin or authenticity of the file.
     """
 
     @staticmethod
@@ -187,7 +189,10 @@ class TestLoadSpectrumSourceDigest:
         return [s["digest"] for s in payload["provenance"]["sources"]]
 
     def test_a_source_above_64_mib_keeps_its_complete_sha256(
-        self, io_tools: IOTools, valid_mzml: Path, data_root: Path
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         from msmcp.provenance import DEFAULT_DIGEST_LIMIT_BYTES
 
@@ -197,9 +202,55 @@ class TestLoadSpectrumSourceDigest:
             handle.write(" " * (DEFAULT_DIGEST_LIMIT_BYTES + 1))
         assert valid_mzml.stat().st_size > DEFAULT_DIGEST_LIMIT_BYTES
 
+        # A non-default policy, not the shared 64 MiB provenance default,
+        # decides the digest budget for this tool.
+        size = valid_mzml.stat().st_size
+        policy = SecurityPolicy(
+            allowed_root=valid_mzml.parent, max_file_size_bytes=size
+        )
+        monkeypatch.setattr(msmcp_io, "DEFAULT_POLICY", policy)
+        monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+
         result = io_tools["load_spectrum"](str(valid_mzml), spectrum_index=1)
 
         assert self._digests(result) == [self._sha256(valid_mzml)]
+
+    def test_a_real_acquisition_is_digested_from_its_bytes(
+        self, io_tools: IOTools, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Integration check against pinned OpenMS data, not a synthetic file."""
+        acquisition = Path(__file__).parent / "data" / "acquisition" / "let7.mzML"
+        policy = SecurityPolicy(allowed_root=acquisition.parent)
+        monkeypatch.setattr(msmcp_io, "DEFAULT_POLICY", policy)
+        monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+
+        result = io_tools["load_spectrum"](str(acquisition), spectrum_index=0)
+
+        assert self._digests(result) == [
+            "sha256:77da1ed84210d5ef6fdec15304f1bb6ffbb4259117fba5e8c1e2a17326e8080a"
+        ]
+
+    def test_a_source_that_disappears_before_inspection_is_refused(
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        data_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from msmcp.errors import InaccessiblePathError
+        from msmcp.ingest import Source
+
+        missing = valid_mzml.parent / "gone.mzML"
+        monkeypatch.setattr(
+            ingest,
+            "resolve_source",
+            lambda _path, _policy: Source(
+                path=missing, format="mzML", backend="msmcp.mzml"
+            ),
+        )
+
+        with pytest.raises(InaccessiblePathError, match="could not be inspected"):
+            io_tools["load_spectrum"](str(valid_mzml), spectrum_index=0)
 
     def test_a_source_exactly_at_the_policy_limit_is_digested(
         self, io_tools: IOTools, valid_mzml: Path, monkeypatch: pytest.MonkeyPatch
@@ -215,12 +266,14 @@ class TestLoadSpectrumSourceDigest:
 
         assert self._digests(result) == [self._sha256(valid_mzml)]
 
+    @pytest.mark.parametrize("change", ["append", "truncate", "replace"])
     def test_a_source_changed_during_the_read_is_refused(
         self,
         io_tools: IOTools,
         valid_mzml: Path,
         data_root: Path,
         monkeypatch: pytest.MonkeyPatch,
+        change: str,
     ) -> None:
         from msmcp.errors import MsmcpError
         from msmcp.provenance import SourceRef
@@ -230,8 +283,15 @@ class TestLoadSpectrumSourceDigest:
         def change_then_hash(path: object, **kwargs: object) -> SourceRef:
             # The parsed bytes are gone by the time the file is hashed: the
             # digest would describe a different file from the spectrum.
-            with valid_mzml.open("a", encoding="utf-8") as handle:
-                handle.write("\n")
+            if change == "append":
+                with valid_mzml.open("a", encoding="utf-8") as handle:
+                    handle.write("\n")
+            elif change == "truncate":
+                valid_mzml.write_bytes(valid_mzml.read_bytes()[:64])
+            else:
+                replacement = valid_mzml.with_name(valid_mzml.name + ".new")
+                replacement.write_bytes(valid_mzml.read_bytes())
+                os.replace(replacement, valid_mzml)
             return real(path, **kwargs)  # type: ignore[arg-type]
 
         monkeypatch.setattr(SourceRef, "from_path", change_then_hash)
@@ -263,7 +323,7 @@ class TestLoadSpectrumSourceDigest:
 
         monkeypatch.setattr(SourceRef, "from_path", without_digest)
 
-        with pytest.raises(MsmcpError, match="Source authentication failed"):
+        with pytest.raises(MsmcpError, match="content digest could not be completed"):
             io_tools["load_spectrum"](str(valid_mzml), spectrum_index=0)
 
 

@@ -376,7 +376,7 @@ def test_tool_refuses_to_return_a_partial_acquisition(
         )
 
 
-def test_tool_authenticates_file_above_legacy_digest_ceiling(
+def test_tool_digests_file_above_legacy_digest_ceiling(
     chromatogram_tools, valid_mzml, monkeypatch
 ) -> None:
     import hashlib
@@ -532,7 +532,7 @@ def test_tool_rejects_malformed_acquisition(
         chromatogram_tools["extract_chromatograms"](file_path=str(valid_mzml))
 
 
-def test_tool_refuses_missing_authentication(
+def test_tool_refuses_missing_digest(
     chromatogram_tools, valid_mzml, monkeypatch
 ) -> None:
     from msmcp.errors import MsmcpError
@@ -546,7 +546,7 @@ def test_tool_refuses_missing_authentication(
     monkeypatch.setattr(
         SourceRef, "from_path", lambda *args, **kwargs: SourceRef(path=str(valid_mzml))
     )
-    with pytest.raises(MsmcpError, match="authentication failed"):
+    with pytest.raises(MsmcpError, match="content digest could not be completed"):
         chromatogram_tools["extract_chromatograms"](file_path=str(valid_mzml))
 
 

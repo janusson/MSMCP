@@ -137,9 +137,11 @@ def file_digest(
     """Return ``"sha256:<hex>"`` for *path*, or ``None`` if it is too large.
 
     Returns ``None`` rather than raising when the path cannot be read: a
-    provenance record is normally optional metadata. Callers requiring source
-    authentication must reject a null digest. Reads are bounded by limit_bytes
-    plus one look-ahead byte; detected changes during hashing return None.
+    provenance record is normally optional metadata. Callers requiring a
+    complete content digest must reject a null result. Reads are bounded by
+    limit_bytes plus one look-ahead byte; detected changes during hashing return
+    None. A digest proves content equality, not the source's origin or
+    authenticity.
     """
     resolved = Path(path)
     try:
