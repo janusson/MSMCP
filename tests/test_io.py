@@ -128,16 +128,22 @@ class TestListSpectra:
 
 class TestLoadSpectrumBudget:
     def test_missing_spectrum_error_escapes_untrusted_path(
-        self, io_tools: IOTools, monkeypatch: pytest.MonkeyPatch
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A hostile path cannot escape the tool-error Markdown code span."""
 
         class EmptySource:
+            def __init__(self, path: Path) -> None:
+                self.path = path
+
             def iter_spectra(self) -> Iterator[object]:
                 return iter(())
 
         monkeypatch.setattr(
-            ingest, "resolve_source", lambda _path, _policy: EmptySource()
+            ingest, "resolve_source", lambda _path, _policy: EmptySource(valid_mzml)
         )
         hostile_path = "run\u0060\n# forged heading.mzML"
         with pytest.raises(SpectrumIndexError) as caught:
@@ -228,9 +234,36 @@ class TestLoadSpectrumSourceDigest:
                 handle.write("\n")
             return real(path, **kwargs)  # type: ignore[arg-type]
 
-        monkeypatch.setattr(msmcp_io.SourceRef, "from_path", change_then_hash)
+        monkeypatch.setattr(SourceRef, "from_path", change_then_hash)
 
         with pytest.raises(MsmcpError, match="Source changed while it was read"):
+            io_tools["load_spectrum"](str(valid_mzml), spectrum_index=0)
+
+    def test_a_source_without_a_complete_digest_is_refused(
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        data_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from msmcp.errors import MsmcpError
+        from msmcp.provenance import SourceRef
+
+        real = SourceRef.from_path
+
+        def without_digest(path: object, **kwargs: object) -> SourceRef:
+            ref = real(path, **kwargs)  # type: ignore[arg-type]
+            return SourceRef(
+                path=ref.path,
+                format=ref.format,
+                backend=ref.backend,
+                size_bytes=ref.size_bytes,
+                digest=None,
+            )
+
+        monkeypatch.setattr(SourceRef, "from_path", without_digest)
+
+        with pytest.raises(MsmcpError, match="Source authentication failed"):
             io_tools["load_spectrum"](str(valid_mzml), spectrum_index=0)
 
 

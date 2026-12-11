@@ -568,6 +568,11 @@ def register_tools(mcp: Any) -> None:
             for key in ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
         ):
             raise MsmcpError("Source changed while it was read; no spectrum returned.")
+        if source_ref.digest is None:
+            raise MsmcpError(
+                "Source authentication failed within the configured file-size "
+                "budget; no spectrum returned."
+            )
         provenance = provenance_for(
             "load_spectrum",
             acquisition=spectrum.acquisition,
