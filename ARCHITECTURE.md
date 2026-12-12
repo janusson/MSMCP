@@ -250,9 +250,9 @@ imaging data can contain empty pixels but not an entirely empty run.
 
 `provenance.py` defines immutable, JSON-safe records. Every derived object a
 tool returns can answer: which operation, which parameters, which source files
-(with format, reader backend and — for files up to 64 MiB — a SHA-256 digest),
-which parent references, which software versions, and which model and
-checkpoint if a model ran.
+(with format, reader backend and — within the tool's digest budget — a SHA-256
+content digest), which parent references, which software versions, and which
+model and checkpoint if a model ran.
 
 It is deliberately not a provenance framework: no graph, no query language, no
 storage. A record travels with the result it describes and is embedded in the
@@ -335,8 +335,11 @@ during the v1.0 work:
   `UnsupportedFormatError`, `MissingDependencyError`).
 * Synthetic or incomplete results are labelled in the result itself, not only
   in documentation.
-* Absence is visible: an unhashed source file reports `digest: null` rather
-  than omitting the field; an unknown MS level is `null`, not a guess.
+* Absence is visible where a tool permits it: pass-through provenance reports
+  `digest: null` rather than omitting the field, while `load_spectrum` and
+  `extract_chromatograms` refuse a source whose complete content digest cannot
+  be computed. A digest establishes byte-level content identity, not who
+  produced the file; an unknown MS level is `null`, not a guess.
 
 ## Known limitations (v1.0)
 
