@@ -134,7 +134,7 @@ trace arrays are bounded by the scan limit.
    from the other.
 
 
-## Source authentication and compatibility
+## Source digest and compatibility
 
 Schema revision remains `"1.0"`. `native_scan_ids` is an additive parallel array;
 older 1.0 consumers may ignore the new field. Consumers requiring native IDs
@@ -147,14 +147,16 @@ warnings, and distinguish a valid empty selection from missing evidence.
 
 The output model retains its legacy nullable digest type for 1.0 compatibility,
 but successful tool calls always return a full SHA-256 digest. Unlike optional
-provenance on other tools, chromatogram source authentication is mandatory. The tool calls the existing `SourceRef.from_path` with the
-already configured file-size budget as its explicit digest budget. The shared
-helper's default remains 64 MiB for other operations. SHA-256 streams the
-**source bytes on disk**, in chunks of at most 1 MiB; for `.mzML.gz` this hashes
-the compressed file, not the decompressed XML. Actual reads stop at the budget
-plus one look-ahead byte, including file growth. Authentication failure yields
-an error and no chromatograms. No filename, size-only or prefix fingerprint
-replaces a complete digest.
+provenance on other tools, a complete chromatogram source digest is mandatory.
+The tool calls the existing `SourceRef.from_path` with the already configured
+file-size budget as its explicit digest budget. The shared helper's default
+remains 64 MiB for other operations. SHA-256 streams the **source bytes on
+disk**, in chunks of at most 1 MiB; for `.mzML.gz` this hashes the compressed
+file, not the decompressed XML. Actual reads stop at the budget plus one
+look-ahead byte, including file growth. A null digest yields an error and no
+chromatograms. No filename, size-only or prefix fingerprint replaces a complete
+digest. The digest establishes byte-level content identity; it is not a
+signature or an attestation of who produced the file.
 
 File identity, size and nanosecond modification/change times are checked during
 hashing and again after extraction. Detected changes fail; path/root/file-size
