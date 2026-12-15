@@ -29,6 +29,7 @@ generates its own input cannot tell you anything about real data.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import random
 import sqlite3
@@ -46,6 +47,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, model_validator
 
 from msmcp import ingest, library, security
+from msmcp.acquisition import SourceAcquisition, activation_summary
 from msmcp.errors import MsmcpError, SpectrumIndexError, UnsupportedFormatError
 from msmcp.execution import (
     JobStatusSnapshot,
@@ -152,10 +154,28 @@ class QueryContext:
     isolation_window: float | None = None
     source: Literal["file", "reference", "unknown"] = "unknown"
 
+    acquisition: SourceAcquisition | None = None
+
+    @property
+    def has_usable_precursor(self) -> bool:
+        """True when the query states a precursor m/z that can be compared.
+
+        A stated precursor is only comparable when it is a physical m/z: finite
+        and greater than zero.  A file that declares ``PEPMASS=0`` (or a
+        non-finite value such as ``nan``/``inf``) states nothing a candidate's
+        precursor can be measured against, so it is not used as a gate.  Using
+        it would not degrade gracefully: zero divides by zero in the ppm
+        calculation, and ``nan``/``inf`` makes the comparison false for every
+        candidate, which reads as "no library compound matches this precursor"
+        instead of "the query did not state a usable precursor".
+        """
+        mz = self.precursor_mz
+        return mz is not None and math.isfinite(mz) and mz > 0.0
+
     @property
     def usable_for_library_search(self) -> bool:
-        """True when the query is MS2 evidence with a stated precursor."""
-        return self.ms_level == 2 and self.precursor_mz is not None
+        """True when the query is MS2 evidence with a usable precursor."""
+        return self.ms_level == 2 and self.has_usable_precursor
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe record for provenance."""
@@ -558,6 +578,7 @@ def _context_from_spectrum(
         charge=getattr(spectrum, "charge", None),
         isolation_window=getattr(spectrum, "isolation_window", None),
         source=source,
+        acquisition=spectrum.acquisition,
     )
 
 
@@ -624,7 +645,8 @@ def _peaks_from_file(
         ]
         if not peaks:
             raise MsmcpError(
-                f"Spectrum #{spectrum_index} of '{file_path}' contains no peaks, "
+                f"Spectrum #{spectrum_index} of `{escape_inline(file_path)}` "
+                f"contains no peaks, "
                 f"so there is nothing to search.  Empty scans are ordinary in "
                 f"real acquisitions; call `load_mzml_summary` to find a "
                 f"populated one and pass its index."
@@ -636,9 +658,9 @@ def _peaks_from_file(
         )
 
     raise SpectrumIndexError(
-        f"'{file_path}' contains no spectrum at index {spectrum_index}.  The "
-        f"file was read successfully, so the index is out of range; check the "
-        f"file's spectrum count."
+        f"`{escape_inline(file_path)}` contains no spectrum at index "
+        f"{spectrum_index}.  The file was read successfully, so the index is "
+        f"out of range; check the file's spectrum count."
     )
 
 
@@ -885,6 +907,8 @@ def _assess_eligibility(
 
     if context.precursor_mz is None:
         unknown.append("query precursor m/z not stated")
+    elif not context.has_usable_precursor:
+        unknown.append("query precursor m/z unusable (not finite and positive)")
     else:
         candidate_mz = candidate.get("precursor_mz")
         if candidate_mz is None:
@@ -1151,15 +1175,18 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             lines.append("Query context: " + ", ".join(context_parts))
         else:
             lines.append(
-                "Query context: unavailable (direct peak list; fragment-only "
-                "exploratory ranking, not a context-aware library match)"
+                "Query context: unavailable for eligibility (fragment-only exploratory ranking)"
             )
+        lines.append(
+            "Query precursor activation: " + activation_summary(context.acquisition)
+        )
+        lines.append("Library activation comparability: unknown (not assessed).")
         lines.append(
             f"Scoring method: {_scoring_label(scoring_method, ms2_tolerance_da)}"
         )
         lines.append(
             f"Instrument class: {profile.instrument_class} "
-            f"(MS2 window ±{ms2_tolerance_da:g} Da)"
+            f"(configured MS2 window ±{ms2_tolerance_da:g} Da)"
         )
         lines.append("")
 
@@ -1401,6 +1428,12 @@ def _search_provenance(
         "query_is_real_data": True,
         "instrument_class": profile.instrument_class,
         "ms2_tolerance_da": profile.ms2_tolerance_da,
+        "ms2_tolerance_used_da": (
+            profile.ms2_tolerance_da
+            if request.scoring_method == "classical"
+            and eligibility_counts["matched"] + eligibility_counts["unknown"] > 0
+            else None
+        ),
         "declared_precursor_tolerance": profile.precursor_tolerance.to_dict(),
         "precursor_tolerance_applied": precursor_gate_applied,
         "precursor_tolerance_used": (
@@ -1409,7 +1442,7 @@ def _search_provenance(
         "precursor_tolerance_reason": (
             "applied to MS2 query with stated precursor"
             if precursor_gate_applied
-            else "not applied: query MS2 precursor context unavailable"
+            else "not applied: no query/reference precursor comparison"
         ),
         "query_context": context.to_dict(),
         "eligibility_policy": "ms2_precursor_polarity_charge_adduct.v1",
@@ -1442,6 +1475,12 @@ def _search_provenance(
         parameters["library_records_without_peaks"] = (
             library_info.n_records_without_peaks
         )
+        if library_info.n_repeated_declarations:
+            # Only reported when the file repeats a header key, so ordinary
+            # libraries keep their provenance unchanged.
+            parameters["library_repeated_declarations"] = (
+                library_info.n_repeated_declarations
+            )
         sources.append(
             SourceRef.from_path(
                 library_info.path,
@@ -1451,6 +1490,7 @@ def _search_provenance(
         )
     return provenance_for(
         "search_library",
+        acquisition=context.acquisition,
         parameters=parameters,
         sources=tuple(sources),
         parents=(request.spectrum_reference,) if request.spectrum_reference else (),
@@ -1535,10 +1575,7 @@ def _context_note(context: QueryContext) -> str:
     if context.isolation_window is not None:
         parts.append(f"isolation window {context.isolation_window:g} m/z")
     if not parts:
-        return (
-            "unavailable (direct peak list); the search is fragment-only "
-            "exploratory and not context-aware"
-        )
+        return "unavailable for eligibility (fragment-only exploratory ranking)"
     if not context.usable_for_library_search:
         return ", ".join(parts) + " (precursor gate unavailable)"
     return ", ".join(parts) + " (precursor gate enabled)"
@@ -1750,15 +1787,19 @@ def register_tools(mcp: Any) -> None:
         dispatched.  The chunked scan and similarity ranking use the selected
         library in every case.
 
-        When the query is MS2 and states a precursor m/z, the declared
-        instrument-class precursor tolerance is applied before ranking;
-        candidates whose stated polarity, charge or adduct conflicts with the
-        query are also excluded.  Candidates that omit a field remain ranked but
-        are labelled *unknown*, and a direct peak-list query (no acquisition
-        context) is reported as fragment-only exploratory.  The report and
-        provenance record the eligibility counts, exclusion reasons and only the
-        tolerances actually applied.  Significance is uncalibrated; no
-        statistical error-rate claim is made.
+        When the query is MS2 and states a usable precursor m/z (a finite value
+        greater than zero), the declared instrument-class precursor tolerance is
+        applied before ranking; candidates whose stated polarity, charge or
+        adduct conflicts with the query are also excluded.  A query that states
+        no precursor - or a non-physical one (0, negative, NaN or infinite) -
+        is reported with the gate not applied, as fragment-only exploratory
+        ranking, because such a value cannot be compared with a library
+        precursor.  Candidates that omit a field remain ranked but are labelled
+        *unknown*, and a direct peak-list query (no acquisition context) is
+        reported as fragment-only exploratory.  The report and provenance
+        record the eligibility counts, exclusion reasons and only the tolerances
+        actually applied.  Significance is uncalibrated; no statistical
+        error-rate claim is made.
 
         The MS2 m/z matching window comes from the named `instrument_class`
         (default 'generic'). The class and matching window are stated in the

@@ -460,6 +460,43 @@ class TestLibraryValidatedBeforeDispatch:
                 experimental_file=str(query), database_file=str(broken)
             )
 
+    async def test_a_library_peak_outside_the_scoring_domain_is_refused_before_dispatch(
+        self,
+        search_tools: dict[str, SearchTool],
+        ms2_query_mzml: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A record the scorer cannot use is refused, not dispatched and crashed.
+
+        The reader used to accept ``nan`` as a parsed float, so the search was
+        dispatched and then failed with
+        ``ValueError: reference peak [0] has non-finite intensity (nan)`` — an
+        internal fault that named no library and no record.
+        """
+        from msmcp import ingest, security
+        from msmcp.errors import MalformedFileError
+
+        root = tmp_path / "root"
+        root.mkdir()
+        query = root / "query.mzML"
+        query.write_text(ms2_query_mzml.read_text(encoding="utf-8"), encoding="utf-8")
+        bad = root / "scoring_invalid.msp"
+        bad.write_text(
+            "Name: Broken\nPrecursorMZ: 195.0877\nNum Peaks: 2\n"
+            "110.0713 nan\n163.0601 510.0\n",
+            encoding="utf-8",
+        )
+
+        policy = SecurityPolicy(allowed_root=root)
+        monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+        monkeypatch.setattr(security, "DEFAULT_POLICY", policy)
+
+        with pytest.raises(MalformedFileError, match="non-finite intensity"):
+            await search_tools["search_library"](
+                experimental_file=str(query), database_file=str(bad)
+            )
+
 
 # ---------------------------------------------------------------------------
 # Reader unit tests — MGF parsing
@@ -487,6 +524,22 @@ END IONS
 
 
 class TestMGFReader:
+    @pytest.mark.parametrize(
+        ("fields", "label"),
+        [
+            ("NAME=Reference compound\nTITLE=Scan 42\n", "Reference compound"),
+            ("TITLE=Scan 42\n", "Scan 42"),
+            ("NAME=  \n", "Spectrum 0"),
+        ],
+    )
+    def test_mgf_library_label(self, tmp_path: Path, fields: str, label: str) -> None:
+        from msmcp.library import get_library_provider
+
+        mgf = tmp_path / "library.mgf"
+        mgf.write_text(f"BEGIN IONS\n{fields}100.0 20.0\nEND IONS\n", encoding="utf-8")
+        provider = get_library_provider(str(mgf), SecurityPolicy(allowed_root=tmp_path))
+        assert next(provider.iter_spectra())[0].compound_name == label
+
     def test_provider_describes_the_library(self, tmp_path: Path) -> None:
         from msmcp.library import get_library_provider
 
@@ -514,7 +567,7 @@ class TestMGFReader:
         assert [len(c) for c in chunks] == [1, 1]
 
         s1 = chunks[0][0]
-        assert s1.compound_name == "Spectrum 0"
+        assert s1.compound_name == "Spectrum 1"
         assert s1.precursor_mz == 195.088
         assert len(s1.peaks) == 2
         assert s1.peaks[0] == (110.07, 100.0)
@@ -524,7 +577,7 @@ class TestMGFReader:
         assert s1.metadata["RTINMINUTES"] == "2.0"
 
         s2 = chunks[1][0]
-        assert s2.compound_name == "Spectrum 1"
+        assert s2.compound_name == "Spectrum 2"
         assert s2.precursor_mz == 200.0
         assert len(s2.peaks) == 1
         assert s2.peaks[0] == (150.0, 75.0)
@@ -798,6 +851,298 @@ Num Peaks: 3
 163.0601 510.0
 181.0720 8.0
 """
+
+
+class TestHeaderKeyPrecedence:
+    """Two spellings of one header resolve to a documented value, every run.
+
+    ``_first`` used to iterate ``frozenset`` key tables, so which spelling won
+    depended on the process's string-hash order: one library could report a
+    different compound name - or a different ion mode, which the search uses to
+    exclude candidates - on two server runs.  The tables are now ordered tuples
+    and the first listed spelling wins.
+    """
+
+    def test_name_wins_over_compound(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_names.msp"
+        msp.write_text(
+            "Compound: Secondary\nName: Primary\nPrecursorMZ: 200.0\n"
+            "Num Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.compound_name == "Primary"
+
+    def test_formula_wins_over_mf_and_molformula(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_formulas.msp"
+        msp.write_text(
+            "Name: X\nMolFormula: C1\nMF: C2\nFormula: C3\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.formula == "C3"
+
+    def test_precursormz_wins_over_pmz(self, tmp_path: Path) -> None:
+        msp = tmp_path / "both_precursors.msp"
+        msp.write_text(
+            "Name: X\nPMZ: 100.0\nPrecursorMZ: 200.0\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.precursor_mz == pytest.approx(200.0)
+
+    def test_ionmode_wins_over_ionizationmode_and_polarity(
+        self, tmp_path: Path
+    ) -> None:
+        """Ion mode is not cosmetic: it decides whether a candidate is excluded."""
+        msp = tmp_path / "both_polarities.msp"
+        msp.write_text(
+            "Name: X\nPolarity: Negative\nIonizationMode: Negative\n"
+            "Ion_mode: Positive\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.polarity == "positive"
+
+    def test_one_spelling_behaves_as_before(self, tmp_path: Path) -> None:
+        msp = tmp_path / "one_spelling.msp"
+        msp.write_text(
+            "Compound: Only\nMF: C3\nPMZ: 200.0\nPolarity: Negative\n"
+            "Num Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        spectrum = _iter_only_spectrum(msp)
+        assert spectrum.compound_name == "Only"
+        assert spectrum.formula == "C3"
+        assert spectrum.precursor_mz == pytest.approx(200.0)
+        assert spectrum.polarity == "negative"
+
+
+class TestRecordBoundaries:
+    """Record boundaries and metadata selection for MSP header aliases.
+
+    A name-class key may appear on its own line (``Name:``, ``Compound:``).
+    Two spellings of one name within a header are aliases of one record, so the
+    record boundary and the chosen name must not depend on which line comes
+    first.  These tests pin the boundary rules in ``_opens_record`` and record
+    that contradictory declarations are preserved, not resolved (see #125).
+    """
+
+    @staticmethod
+    def _read(path: Path):
+        from msmcp.library import iter_msp_spectra
+
+        return list(iter_msp_spectra(path))
+
+    @pytest.mark.parametrize(
+        "header",
+        [
+            "Name: Primary\nCompound: Secondary\n",
+            "Compound: Secondary\nName: Primary\n",
+        ],
+        ids=["name-first", "compound-first"],
+    )
+    def test_alias_pair_is_one_record_with_the_same_name_in_either_order(
+        self, tmp_path: Path, header: str
+    ) -> None:
+        msp = tmp_path / "aliases.msp"
+        msp.write_text(
+            header
+            + "Num Peaks: 1\n100.0 1.0\n\n"
+            + "Name: Next\nNum Peaks: 1\n200.0 2.0\n",
+            encoding="utf-8",
+        )
+
+        spectra = self._read(msp)
+        assert [s.compound_name for s in spectra] == ["Primary", "Next"]
+        assert [s.index for s in spectra] == [0, 1]
+        assert spectra[0].metadata["COMPOUND"] == "Secondary"  # not discarded
+        assert spectra[0].metadata["NAME"] == "Primary"
+
+    def test_equivalent_aliases_agree_on_polarity(self, tmp_path: Path) -> None:
+        msp = tmp_path / "equivalent.msp"
+        msp.write_text(
+            "Name: X\nIonmode: P\nPolarity: positive\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = self._read(msp)
+        assert spectrum.polarity == "positive"
+        assert spectrum.metadata["IONMODE"] == "P"
+        assert spectrum.metadata["POLARITY"] == "positive"
+
+    def test_contradictory_aliases_are_selected_by_precedence_and_preserved(
+        self, tmp_path: Path
+    ) -> None:
+        # Deterministic precedence (IONMODE over POLARITY).  This is not a
+        # scientific resolution of the contradiction: both declarations stay in
+        # metadata, and #125 owns the policy for contradictory metadata.
+        msp = tmp_path / "contradictory.msp"
+        msp.write_text(
+            "Name: X\nIonmode: P\nPolarity: N\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = self._read(msp)
+        assert spectrum.polarity == "positive"
+        assert spectrum.metadata["IONMODE"] == "P"
+        assert spectrum.metadata["POLARITY"] == "N"
+
+    def test_repeated_name_without_a_blank_line_starts_a_new_record(
+        self, tmp_path: Path
+    ) -> None:
+        msp = tmp_path / "repeated_name.msp"
+        msp.write_text(
+            "Name: A\nNum Peaks: 1\n100.0 1.0\nName: B\nNum Peaks: 1\n200.0 2.0\n",
+            encoding="utf-8",
+        )
+
+        spectra = self._read(msp)
+        assert [s.compound_name for s in spectra] == ["A", "B"]
+        assert [s.index for s in spectra] == [0, 1]
+        assert [s.peaks for s in spectra] == [((100.0, 1.0),), ((200.0, 2.0),)]
+
+    def test_repeated_synon_stays_in_one_record_and_is_counted(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.library import MSPParseStats, iter_msp_spectra
+
+        msp = tmp_path / "synonyms.msp"
+        msp.write_text(
+            "Name: A\nSynon: alpha\nSynon: beta\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        stats = MSPParseStats()
+        spectra = list(iter_msp_spectra(msp, stats))
+        assert len(spectra) == 1
+        assert spectra[0].compound_name == "A"
+        assert spectra[0].peaks == ((100.0, 1.0),)
+        assert stats.repeated_declarations == 1
+
+    def test_consecutive_records_keep_indices_and_their_own_peaks(
+        self, tmp_path: Path
+    ) -> None:
+        msp = tmp_path / "consecutive.msp"
+        msp.write_text(
+            "Name: R0\nNum Peaks: 1\n10.0 1.0\n"
+            "Name: R1\nNum Peaks: 2\n20.0 2.0\n21.0 3.0\n"
+            "Name: R2\nNum Peaks: 1\n30.0 4.0\n",
+            encoding="utf-8",
+        )
+
+        spectra = self._read(msp)
+        assert [s.index for s in spectra] == [0, 1, 2]
+        assert [s.compound_name for s in spectra] == ["R0", "R1", "R2"]
+        assert [len(s.peaks) for s in spectra] == [1, 2, 1]
+        assert spectra[1].peaks == ((20.0, 2.0), (21.0, 3.0))
+
+    def test_metadata_only_record_between_blank_separated_spectra_is_skipped(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.library import MSPParseStats, iter_msp_spectra
+
+        msp = tmp_path / "metadata_only.msp"
+        msp.write_text(
+            "Name: R0\nNum Peaks: 1\n10.0 1.0\n\n"
+            "Name: Meta\nFormula: C1\n\n"
+            "Name: R2\nNum Peaks: 1\n30.0 4.0\n",
+            encoding="utf-8",
+        )
+
+        stats = MSPParseStats()
+        spectra = list(iter_msp_spectra(msp, stats))
+        assert [s.compound_name for s in spectra] == ["R0", "R2"]
+        assert [s.index for s in spectra] == [0, 2]  # the skipped record counts
+        assert stats.records_without_peaks == 1
+
+    def test_metadata_without_a_blank_line_does_not_leak_into_the_next_record(
+        self, tmp_path: Path
+    ) -> None:
+        msp = tmp_path / "leak.msp"
+        msp.write_text(
+            "Formula: C9H9\nName: Next\nNum Peaks: 1\n100.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = self._read(msp)
+        assert spectrum.compound_name == "Next"
+        assert spectrum.formula is None
+        assert "FORMULA" not in spectrum.metadata
+
+    def test_declared_peaks_without_peak_lines_are_refused(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.errors import MalformedFileError
+
+        msp = tmp_path / "incomplete.msp"
+        msp.write_text("Name: X\nNum Peaks: 2\n100.0 1.0\n", encoding="utf-8")
+
+        with pytest.raises(MalformedFileError, match="declares Num Peaks: 2"):
+            self._read(msp)
+
+    def test_declared_zero_peaks_is_skipped_and_counted(self, tmp_path: Path) -> None:
+        from msmcp.library import MSPParseStats, iter_msp_spectra
+
+        msp = tmp_path / "zero.msp"
+        msp.write_text(
+            "Name: Z\nNum Peaks: 0\n\nName: Y\nNum Peaks: 1\n1.0 1.0\n",
+            encoding="utf-8",
+        )
+
+        stats = MSPParseStats()
+        spectra = list(iter_msp_spectra(msp, stats))
+        assert [s.compound_name for s in spectra] == ["Y"]
+        assert stats.records_without_peaks == 1
+
+    def test_parsed_result_is_invariant_across_hash_seeds(self, tmp_path: Path) -> None:
+        import json
+        import os
+        import subprocess
+        import sys
+
+        msp = tmp_path / "seeds.msp"
+        msp.write_text(
+            "Name: Primary\nCompound: Secondary\nIonmode: P\nPolarity: N\n"
+            "Formula: C8H10N4O2\nMF: CH4\nNum Peaks: 1\n100.0 1.0\n\n"
+            "Compound: Second\nName: First\nNum Peaks: 1\n200.0 2.0\n",
+            encoding="utf-8",
+        )
+        probe = (
+            "import json, sys; from pathlib import Path\n"
+            "from msmcp.library import iter_msp_spectra\n"
+            "out = [[s.index, s.compound_name, s.formula, s.polarity, s.peaks]\n"
+            "       for s in iter_msp_spectra(Path(sys.argv[1]))]\n"
+            "print(json.dumps(out, sort_keys=True))\n"
+        )
+
+        outputs = set()
+        for seed in ("0", "1", "2", "3", "4", "5"):
+            env = {**os.environ, "PYTHONHASHSEED": seed}
+            done = subprocess.run(
+                [sys.executable, "-c", probe, str(msp)],
+                check=True,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            outputs.add(done.stdout)
+        assert len(outputs) == 1, outputs
+        parsed = json.loads(next(iter(outputs)))
+        assert [row[1] for row in parsed] == ["Primary", "First"]
+
+
+def _iter_only_spectrum(path: Path):
+    """Read the single MSP record in *path*."""
+    from msmcp.library import iter_msp_spectra
+
+    (spectrum,) = list(iter_msp_spectra(path))
+    return spectrum
 
 
 class TestMetadataOnlyRecords:
@@ -1164,6 +1509,172 @@ class TestSQLiteLibraryProvider:
 
         spectra = [s for chunk in provider.iter_spectra(chunk_size=1000) for s in chunk]
         assert len(spectra) == 3
+
+
+# ---------------------------------------------------------------------------
+# Library peak-domain boundary
+# ---------------------------------------------------------------------------
+class TestLibraryPeakDomain:
+    """A library record must be scorable, and refused where it is read.
+
+    The cosine scorers require finite positive m/z values and finite
+    non-negative intensities (``msmcp.models.scoring``).  The query half of the
+    pipeline is refused at that boundary before a job is dispatched; a library
+    record used to be accepted by every reader and only fail inside the
+    dispatched scan, as ``ValueError: reference peak [0] has non-finite
+    intensity`` — an internal fault that named neither the library nor the
+    record.  These tests pin the refusal to the reader, where the record is
+    known.
+
+    Ingestion of an *acquisition* keeps preserving what the source declared
+    (QC reports non-finite and negative intensities rather than inventing a
+    clean file), so the asymmetry is deliberate and pinned below.
+    """
+
+    @staticmethod
+    def _msp_with_peak_line(tmp_path: Path, peak_line: str) -> Path:
+        """An MSP record whose declared peak count matches its two peak lines."""
+        path = tmp_path / "bad_peak.msp"
+        path.write_text(
+            "Name: Broken\nPrecursorMZ: 195.0877\nNum Peaks: 2\n"
+            f"{peak_line}\n163.0601 510.0\n",
+            encoding="utf-8",
+        )
+        return path
+
+    @pytest.mark.parametrize(
+        ("peak_line", "match"),
+        [
+            ("110.0713 nan", "non-finite intensity"),
+            ("110.0713 inf", "non-finite intensity"),
+            ("110.0713 -5.0", "negative or non-finite intensity"),
+            ("nan 40.0", "non-positive or non-finite m/z"),
+            ("inf 40.0", "non-positive or non-finite m/z"),
+            ("0 40.0", "non-positive or non-finite m/z"),
+            ("-110.0713 40.0", "non-positive or non-finite m/z"),
+        ],
+    )
+    def test_msp_peak_outside_the_scoring_domain_is_refused(
+        self, tmp_path: Path, peak_line: str, match: str
+    ) -> None:
+        from msmcp.errors import MalformedFileError
+        from msmcp.library import get_library_provider
+
+        path = self._msp_with_peak_line(tmp_path, peak_line)
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+
+        with pytest.raises(MalformedFileError, match=match) as excinfo:
+            list(provider.iter_spectra(10))
+        # The refusal names the line, so the record is findable in the file.
+        assert "MSP peak line 4" in str(excinfo.value)
+
+    def test_msp_zero_intensity_is_still_a_peak(self, tmp_path: Path) -> None:
+        """Zero is inside the domain (non-negative); only negatives are not."""
+        from msmcp.library import get_library_provider
+
+        path = self._msp_with_peak_line(tmp_path, "110.0713 0.0")
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+
+        (spectrum,) = [s for chunk in provider.iter_spectra(10) for s in chunk]
+        assert spectrum.peaks == ((110.0713, 0.0), (163.0601, 510.0))
+
+    def test_mgf_library_peak_outside_the_scoring_domain_is_refused(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.errors import MalformedFileError
+        from msmcp.library import get_library_provider
+
+        path = tmp_path / "lib.mgf"
+        path.write_text(
+            "BEGIN IONS\nTITLE=Bad\nMSLEVEL=2\n110.0713 nan\n"
+            "120.0808 100.0\nEND IONS\n",
+            encoding="utf-8",
+        )
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+
+        with pytest.raises(MalformedFileError, match="non-finite intensity"):
+            list(provider.iter_spectra(10))
+
+    def test_mgf_acquisition_reader_still_preserves_what_the_file_says(
+        self, tmp_path: Path
+    ) -> None:
+        """An acquisition is described, never repaired, by the library rule.
+
+        QC reports non-finite and negative intensities rather than presenting a
+        cleaned-up file, so the text parser keeps preserving them; only the
+        library boundary refuses them.
+        """
+        import math
+
+        from msmcp.mgf import iter_spectra
+
+        path = tmp_path / "acquisition.mgf"
+        path.write_text(
+            "BEGIN IONS\nMSLEVEL=2\n110.0713 nan\n120.0808 100.0\nEND IONS\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = list(iter_spectra(path))
+        assert math.isnan(float(spectrum.intensity[0]))
+
+    @pytest.mark.parametrize(
+        ("mz_value", "intensity_value", "match"),
+        [
+            (float("inf"), 1.0, "non-finite m/z"),
+            (0.0, 1.0, "non-positive or non-finite m/z"),
+            (100.0, float("inf"), "non-finite intensity"),
+            (100.0, -2.0, "negative or non-finite intensity"),
+            (None, 1.0, "not a numeric"),
+            (100.0, None, "not a numeric"),
+        ],
+    )
+    def test_sqlite_library_peak_outside_the_scoring_domain_is_refused(
+        self,
+        tmp_path: Path,
+        mz_value: float | None,
+        intensity_value: float | None,
+        match: str,
+    ) -> None:
+        """A stored peak the scorer cannot use refuses the record, by id.
+
+        A `REAL` column is nullable and SQLite has no NaN (a bound NaN is stored
+        as NULL), so the `None` cases are what a store written by another tool
+        can actually hold.
+        """
+        import sqlite3
+
+        from msmcp.errors import MalformedFileError
+        from msmcp.library import get_library_provider
+
+        path = tmp_path / "lib.sqlite"
+        conn = sqlite3.connect(str(path))
+        conn.execute(
+            "CREATE TABLE spectra (id INTEGER PRIMARY KEY, compound_name TEXT, "
+            "precursor_mz REAL, formula TEXT, polarity INTEGER, metadata JSON)"
+        )
+        conn.execute(
+            "CREATE TABLE peaks (spectrum_id INTEGER, mz REAL, intensity REAL)"
+        )
+        conn.execute("INSERT INTO spectra (id, compound_name) VALUES (7, 'Bad')")
+        conn.execute(
+            "INSERT INTO peaks (spectrum_id, mz, intensity) VALUES (7, ?, ?)",
+            (mz_value, intensity_value),
+        )
+        conn.commit()
+        conn.close()
+
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+
+        with pytest.raises(MalformedFileError, match=f"SQLite spectrum 7.*{match}"):
+            list(provider.iter_spectra(10))
 
 
 def test_only_the_documented_header_becomes_a_precursor(tmp_path: Path) -> None:
