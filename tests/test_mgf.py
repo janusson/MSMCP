@@ -127,6 +127,63 @@ class TestMalformedInput:
         with pytest.raises(MalformedFileError, match="no peak lines"):
             list(iter_spectra(path))
 
+    @pytest.mark.parametrize(
+        ("field", "value", "match"),
+        [
+            ("PEPMASS", "0", "finite positive m/z"),
+            ("PEPMASS", "-1", "finite positive m/z"),
+            ("PEPMASS", "inf", "finite positive m/z"),
+            ("PEPMASS", "-inf", "finite positive m/z"),
+            ("PEPMASS", "nan", "finite positive m/z"),
+            ("PEPMASS", "not-a-number", "finite positive m/z"),
+            ("RTINSECONDS", "inf", "RTINSECONDS"),
+            ("RTINSECONDS", "nan", "RTINSECONDS"),
+            ("RTINSECONDS", "abc", "RTINSECONDS"),
+            ("RTINMINUTES", "inf", "RTINMINUTES"),
+            ("RTINMINUTES", "n/a", "RTINMINUTES"),
+        ],
+    )
+    def test_a_declared_scalar_must_be_usable(
+        self, tmp_path: Path, field: str, value: str, match: str
+    ) -> None:
+        """A declared value the parser cannot use is malformed, not absent.
+
+        Reporting ``None`` would hide the corrupt declaration; reporting
+        ``inf``/``nan`` would present it as a measurement to every downstream
+        tool.  A *missing* field is still ``None`` - only a declared one is
+        checked (see ``test_absent_scalars_stay_none``).
+        """
+        path = tmp_path / "bad_scalar.mgf"
+        path.write_text(
+            f"BEGIN IONS\n{field}={value}\n120.0 1.0\nEND IONS\n",
+            encoding="utf-8",
+        )
+
+        with pytest.raises(MalformedFileError, match=match):
+            list(iter_spectra(path))
+
+    def test_absent_scalars_stay_none(self, tmp_path: Path) -> None:
+        """An absent declaration is unknown, never an error and never guessed."""
+        path = tmp_path / "no_scalars.mgf"
+        path.write_text("BEGIN IONS\n120.0 1.0\nEND IONS\n", encoding="utf-8")
+
+        (spectrum,) = list(iter_spectra(path))
+        assert spectrum.retention_time is None
+        assert spectrum.precursor_mz is None
+
+    def test_precursor_intensity_after_the_mz_is_still_accepted(
+        self, tmp_path: Path
+    ) -> None:
+        """``PEPMASS=<mz> <intensity>`` keeps its m/z; the extra field is legal."""
+        path = tmp_path / "pepmass_intensity.mgf"
+        path.write_text(
+            "BEGIN IONS\nPEPMASS=445.34 1234.5\n120.0 1.0\nEND IONS\n",
+            encoding="utf-8",
+        )
+
+        (spectrum,) = list(iter_spectra(path))
+        assert spectrum.precursor_mz == pytest.approx(445.34)
+
     def test_non_utf8_bytes_are_reported_not_raised_raw(self, tmp_path: Path) -> None:
         """A Latin-1 title must not escape as UnicodeDecodeError.
 
