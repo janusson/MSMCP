@@ -2,14 +2,16 @@
 
 **A Model Context Protocol server that turns mass spectrometry into a first-class tool for agentic AI workflows — without ever stuffing spectral data into a context window.**
 
-> **Status.** `1.0.0` released; `make check` runs the same gate as CI. The metadata
-> design is still a proposal.
+> **Status.** `1.0.2` released and published on PyPI; `make lint`, `make test` and
+> `make eval` run the same gate as CI. The metadata design is still a proposal.
 >
 > **Read this before trusting a number.** Search returns ranked similarity candidates
 > and computes no production p/q values. The omission is deliberate: permuted spectra
 > cannot establish wrong-compound calibration. Restoration conditions are in
 > [`VALIDATION_SIGNIFICANCE.md`](VALIDATION_SIGNIFICANCE.md), and
 > `tests/test_significance_safety.py` fails CI if the old behaviour is reintroduced.
+> For score meaning, QC interpretation and provenance, see
+> [`docs/evidence-and-interpretation.md`](docs/evidence-and-interpretation.md).
 >
 > **Boundary.** Local, offline, self-contained. Ships no library data, downloads none,
 > contacts no hosted service.
@@ -283,8 +285,8 @@ When using the worked example above with this container, ask MSMCP to load
 `/data`, not at the checkout's `examples/` path.
 
 This image is a reproducible container starting point, not a published release
-or registry entry. Package publication, registry metadata, and release signing
-remain separate work under issue #19.
+or registry entry. Registry metadata (`server.json`), container publication, and
+release signing remain separate work under issue #19.
 
 ## Scientific validation
 
@@ -295,7 +297,7 @@ MSMCP keeps its *scientific* claims, its software tests and its identification c
 
 `make validate-similarity` runs that experiment **opt-in**: it needs the external dataset (`MSMCP_VALIDATION_DATA`) and supplies `matchms` for the one command, so neither the runtime nor the fast test suite depends on it. With no dataset it skips cleanly and downloads nothing.
 
-For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. This project does not currently claim a published PyPI distribution.
+For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the current release is `1.0.2` (`uv pip install msmcp==1.0.2`).
 
 ## Connecting an LLM client
 
@@ -361,7 +363,7 @@ Agent:   "The top hit is caffeine, but the precursor mass error (13.91 ppm)
 
 The agent carries references, job IDs and verdicts — never spectra.
 
-> **Note on this walkthrough:** the *query* spectrum is genuinely read from `experiment.mzML`. The **library** depends on the path: an MSP/NIST-style text library (`.msp`, `.msp.gz`), an MGF library (`.mgf`, `.mgf.gz`), or a SQLite peak store (`.sqlite`, `.db`) is read from disk through the same security boundary as the query, while a path with no reader (such as the `metabolomics.library` string above) falls back to a synthetic library of 500–5,000 spectra seeded from that path's *file name*, so the same fixture yields the same library wherever the repository is checked out. Either way the dispatch reply and the final report carry a banner naming which library actually answered the query, ahead of any hit table. Treat the hits as scoring results, never as identifications. See *Known limitations & roadmap*.
+> **Note on this walkthrough:** the *query* spectrum is genuinely read from `experiment.mzML`. The **library** depends on the path: an MSP/NIST-style text library (`.msp`, `.msp.gz`), an MGF library (`.mgf`, `.mgf.gz`), or a SQLite peak store (`.sqlite`, `.db`) is read from disk through the same security boundary as the query. A path in any other format is **refused** — MSMCP will not answer a real search from a fabricated library, because a plausible hit table is worse than an error. To run the deterministic demonstration library on purpose, set `MSMCP_LIBRARY_FALLBACK=synthetic`; the report and provenance then say so, seeded from the path's *file name* so the same fixture yields the same library in every checkout. Either way the dispatch reply and the final report carry a banner naming which library answered the query, ahead of any hit table. Treat the hits as scoring results, never as identifications. See *Known limitations & roadmap*.
 
 ## Tool reference
 
@@ -381,9 +383,23 @@ Fifteen tools are exposed to the model: compact Markdown (or a single sentence) 
 | `validate_precursor` | `tools/similarity.py` | Mass-error gate at the instrument class's precursor tolerance (5.0 ppm for the default `generic` class) |
 | `compute_cosine` | `tools/similarity.py` | Classical or real-embedding spectral similarity; each side may be inline peaks or a server-side reference (embeddings require real inference). Peak coordinates must be finite positive m/z and intensities finite non-negative values. The matching window comes from `ms2_tolerance`, or the instrument class when it is unset |
 | `generate_qc_summary` | `tools/qc.py` | Truthful QC metrics (TIC, spectrum counts, peak density, estimated SNR) from a real file, using the instrument class's diagnostic-ion window and SNR bands |
-| `search_library` | `tools/search.py` | Asynchronous similarity-ranked library search (job executor; classical or real-embedding scoring). MSP/NIST text and MGF libraries are read from disk through the security boundary; unsupported formats use a labelled synthetic fallback. The **query** is always real data. MS1/non-MS2 queries are refused; for MS2 queries the stated precursor, polarity, charge and adduct are checked before ranking, and only the tolerance actually applied is recorded. Candidates missing a field stay ranked but are labelled *unknown*. Statistical significance is uncalibrated: production search applies no significance filter and reports no p-values or q-values.
+| `search_library` | `tools/search.py` | Asynchronous similarity-ranked library search (job executor; classical or real-embedding scoring). MSP/NIST text and MGF libraries are read from disk through the security boundary; an unsupported format is refused unless `MSMCP_LIBRARY_FALLBACK=synthetic` opts into the labelled demonstration library. The **query** is always real data. MS1/non-MS2 queries are refused; for MS2 queries the stated precursor, polarity, charge and adduct are checked before ranking, and only the tolerance actually applied is recorded. Candidates missing a field stay ranked but are labelled *unknown*. Statistical significance is uncalibrated: production search applies no significance filter and reports no p-values or q-values.
 | `check_search_status` | `tools/search.py` | Poll a dispatched search by job ID. The report is delivered once; later polls return a short digest, and `full_report=True` re-requests it |
 | `cancel_search` | `tools/search.py` | Cancel a pending or running search job |
+
+**Library-search score failures:** Search requires every scorer result to be a finite
+number in `[0, 1]`. A NaN, infinity, or out-of-range score fails the search
+before a ranking, report, or search provenance can be returned; it is never
+clamped, treated as a mismatch, or silently omitted. Valid scores of `0.0` and
+`1.0` remain accepted.
+
+**Signed learned embeddings:** Real embedding backends can produce signed vectors,
+whose cosine can legitimately be negative. That raw cosine is not a valid
+`[0, 1]` *library-search* score under the current contract. A negative cosine for
+any eligible candidate fails the entire job, even if other candidates score
+positively; it is not remapped or evidence of an analytical mismatch. The frequency
+of this failure for real encoders and libraries has not been measured. A policy
+for signed-model cosine scores requires [separate scientific review](https://github.com/janusson/MSMCP/issues/103).
 
 Only `cancel_search` and `release_reference` mutate server state, and both advertise that on the wire.
 
@@ -472,7 +488,7 @@ jargon.
 | **M, M+1, M+2, …** | The isotope envelope: peaks one, two, … neutrons heavier than M. Annotated to M+2 by default; a halogen-rich formula carries its signal in M+2 and M+4. |
 | **ppm error** | Mass error in parts per million; MSMCP's default precursor gate is 5.0 ppm (class-dependent). |
 | **Cosine similarity** | A 0–1 score for how well two spectra's matched peaks agree; 1.0 means the matched peaks account for all intensity in both. |
-| **Spectral library** | A collection of reference spectra to search against; MSMCP reads MSP/NIST-style text (`.msp`, `.msp.gz`). |
+| **Spectral library** | A collection of reference spectra to search against; MSMCP reads MSP/NIST-style text (`.msp`, `.msp.gz`), MGF (`.mgf`, `.mgf.gz`), and SQLite peak stores (`.sqlite`, `.db`). |
 | **MSP / NIST text** | The plain-text interchange format most public libraries ship as. |
 | **imzML** | An open format for mass-spectrometry **imaging** data; MSMCP reads it with the optional imaging `massflow` extra. |
 | **p-value / q-value / FDR** | Statistical significance and false-discovery-rate concepts. MSMCP does not currently report calibrated search significance. |
@@ -498,7 +514,7 @@ Every significant object MSMCP derives carries a structured, immutable provenanc
 }
 ```
 
-A search result can therefore answer, mechanically: which query reference, which file and which reader produced it, with which scoring method and parameters, under which software versions — and, for embedding-scored work, which model and checkpoint. Digests are computed for sources up to 64 MiB; larger files report `digest: null` rather than silently omitting the field. Optional distributions appear only when installed; a `massflow` version does not prove the imaging backend was imported or used. The per-source `backend` records the actual reader.
+A search result can therefore answer, mechanically: which query reference, which file and which reader produced it, with which scoring method and parameters, under which software versions — and, for embedding-scored work, which model and checkpoint. `load_spectrum` and `extract_chromatograms` require a complete SHA-256 content digest of sources up to the configured file-size policy (`MSMCP_MAX_FILE_SIZE_BYTES`, 500 MiB by default); other provenance capture uses a 64 MiB digest budget, and larger files report `digest: null` rather than silently omitting the field. A digest establishes byte-level content identity; it is not a cryptographic attestation of who produced the file. Optional distributions appear only when installed; a `massflow` version does not prove the imaging backend was imported or used. The per-source `backend` records the actual reader.
 
 It is deliberately not a provenance framework: no graph, no query language, no storage. Records travel with the objects they describe.
 
@@ -560,14 +576,13 @@ user- and agent-facing story.
 
 ## Known limitations & roadmap
 
-**Forward focus: local MS database connectivity.** Reading spectral libraries the user already has is under way: **MSP/NIST-style text and MGF** libraries are read from disk now, behind a `LibraryProvider` interface, alongside the acquisition readers. Still to come: a local SQLite peak store, so `search_library` covers the formats libraries ship as. MSMCP remains local, offline and self-contained: it ships no library data, downloads none, and never talks to a hosted service. See [ARCHITECTURE.md](ARCHITECTURE.md) → *Direction*.
+**Forward focus: local MS database connectivity.** Reading spectral libraries the user already has is supported across **MSP/NIST-style text, MGF, and local SQLite peak stores** (`.sqlite`, `.db`), read from disk behind a `LibraryProvider` interface alongside the acquisition readers. MSMCP remains local, offline and self-contained: it ships no library data, downloads none, and never talks to a hosted service. See [ARCHITECTURE.md](ARCHITECTURE.md) → *Direction*.
 
-- **Search names which library answered it**: the **query** spectrum is genuine data, read from disk through the ingestion layer or dereferenced from the store, so a missing or malformed query fails loudly before dispatch. A library path in a readable format (MSP/NIST text or MGF, `.msp`/`.msp.gz`/`.mgf`/`.mgf.gz`) is read from disk through the same `SecurityPolicy` as acquisitions — allowed root, size limit, read-only — and is refused with `PathEscapeError` if it resolves outside the allowed root. A path with no reader still falls back to a synthetic library, and the report says which path was used, in a banner ahead of any hit table. Still to come is the local SQLite peak store.
+- **Search names which library answered it**: the **query** spectrum is genuine data, read from disk through the ingestion layer or dereferenced from the store, so a missing or malformed query fails loudly before dispatch. A library path in a readable format (MSP/NIST text, MGF, or SQLite peak store: `.msp`/`.msp.gz`/`.mgf`/`.mgf.gz`/`.sqlite`/`.db`) is read from disk through the same `SecurityPolicy` as acquisitions — allowed root, size limit, read-only — and is refused with `PathEscapeError` if it resolves outside the allowed root. A path with no reader is refused before a job is dispatched; the synthetic library is a demonstration reachable only with `MSMCP_LIBRARY_FALLBACK=synthetic`, and the report then says so in a banner ahead of any hit table.
 - **In-process job state**: jobs live in server memory and do not survive a restart; the poller reports a lost job as failed rather than pending. A durable executor is a drop-in `JobExecutor` implementation.
 - **MCP Tasks are not implemented by MSMCP**: the MCP Python SDK supports generic extension request handlers, but MSMCP has not registered the Tasks extension methods. It exposes local job state through `check_search_status`; representing a job snapshot with the MCP `Task` fields does not make it a Tasks-protocol implementation. See [ARCHITECTURE.md](ARCHITECTURE.md) for the tested SDK version and details.
 - **Readers MSMCP owns**: `.mzML`/`.mzML.gz` and `.mgf`/`.mgf.gz` are parsed by MSMCP itself without MassFlow. `.imzML` requires the optional imaging extra. Vendor formats are refused with conversion guidance.
 - **Model adapters — DreaMS real, LSM-MS2 blocked upstream**: `DreaMSInferenceEmbedder` runs real transformer inference behind the `SpectralEmbedder` interface (install the `dreams` package from source; weights auto-download). LSM-MS2 awaits a public weights release; its adapter activates via `MSMCP_LSM_MS2_CKPT`. Backend resolution is governed by `MSMCP_EMBEDDING_BACKEND` (`real` / `mock`). Neither is required for core MSMCP to run or to be tested.
-(`real` / `mock`). Neither is required for core MSMCP to run or to be tested.
 - **Whole-slide images**: MassFlow materialises one placeholder per pixel when loading an imzML acquisition, so very large images are bounded by MassFlow's own behaviour.
 - **MS-Numpress-compressed mzML arrays** need the optional `pynumpress` package and report a missing-dependency error without it.
 - **Hardware control is out of scope for this repository, not just for v1.0.** Direct instrument control, actuation and the safety interlock layer that must precede them belong to a **different project**. MSMCP is a data and computation interface; the MCP application layer must never be the only barrier between a model and physical hardware. There is no instrument-control code here and none will be added.
@@ -577,6 +592,8 @@ See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the full limitations list and the
 ## Security notes
 
 MSMCP is a **local, single-user server**: the MCP host spawns it as a child process with your credentials, so anything the server can do, a misused agent can do too. Keep these boundaries in mind:
+
+To report a vulnerability, use GitHub's private vulnerability reporting for this repository — [SECURITY.md](SECURITY.md) has the scope and the process.
 
 - **Trust boundary** — anyone who can drive the LLM client can drive the server. Run it only on machines you own; it speaks stdio by design and must never be exposed as a network service.
 - **File access** — every file-reading tool (`load_mzml_summary`, `load_spectrum`, `generate_qc_summary`, and both `search_library`'s query and its `database_file` library path) is confined to a single allowed root directory (`src/msmcp/security.py`). The default root is the server's working directory, override it with `MSMCP_ALLOWED_ROOT`. Paths that resolve outside that root — including symlinks that point outside it — are rejected with `PathEscapeError`, and for imzML the paired `.ibd` payload is checked against the same root. Files are also capped by a size limit (`MSMCP_MAX_FILE_SIZE_BYTES`, default 500 MiB) and a per-request spectrum-count limit (`MSMCP_MAX_SPECTRA`); for compressed input — a `.gz` file or a zlib-compressed mzML binary array — the size limit is enforced against the **inflated** bytes as they are read (`bounded_stream` in `src/msmcp/security.py`), so a small compressed file cannot expand past the budget. Access failures are reported truthfully and distinctly (`InaccessiblePathError` for missing/unreadable paths, `MalformedFileError` for unparseable data, `UnsupportedFormatError` for vendor formats, `MissingDependencyError` when an optional decoder is absent) rather than as a generic failure.
@@ -597,6 +614,7 @@ MSMCP is a **local, single-user server**: the MCP host spawns it as a child proc
 | `MSMCP_MAX_TOTAL_BYTES` | 512 MiB | Summed payload size held by the reference store |
 | `MSMCP_REFERENCE_TTL_SECONDS` | 3600 | Reference lifetime (`0` disables expiry) |
 | `MSMCP_EMBEDDING_BACKEND` | `real` | `real` requires real inference; `mock` selects the test/dev-only stand-ins |
+| `MSMCP_LIBRARY_FALLBACK` | `refuse` | `refuse` fails a search whose library is in an unsupported format; the exact value `synthetic` runs the labelled demonstration library instead. Any other value refuses |
 | `MSMCP_LSM_MS2_CKPT` | unset | Path to a bring-your-own LSM-MS2 checkpoint |
 | `MSMCP_LSM_MS2_ALLOW_UNSAFE` | unset | `1` opts into full-pickle checkpoint loading (unsafe) |
 

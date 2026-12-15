@@ -229,7 +229,8 @@ def register_tools(mcp: Any) -> None:
         )
         if source_ref.digest is None:
             raise MsmcpError(
-                "Source authentication failed within the configured file-size budget; no chromatogram returned."
+                "Source content digest could not be completed within the configured "
+                "file-size budget; no chromatogram returned."
             )
         declared_count = source.declared_spectrum_count()
         if declared_count < 0:
@@ -255,7 +256,7 @@ def register_tools(mcp: Any) -> None:
                 "Declared spectrum count disagrees with the scanned acquisition; no partial result returned."
             )
         # Recheck both the policy boundary and identity after reading. A local
-        # source must stay immutable throughout authentication and extraction.
+        # source must stay immutable throughout digesting and extraction.
         ingest.resolve_source(validated.file_path, DEFAULT_POLICY)
         after = source.path.stat()
         if any(

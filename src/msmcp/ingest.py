@@ -31,7 +31,13 @@ from msmcp.mgf import resolve_mgf_path
 from msmcp.mzml import Spectrum
 from msmcp.security import DEFAULT_POLICY, SecurityPolicy
 
-__all__ = ["SUPPORTED_FORMATS", "VENDOR_FORMATS", "Source", "resolve_source"]
+__all__ = [
+    "DEFAULT_POLICY",
+    "SUPPORTED_FORMATS",
+    "VENDOR_FORMATS",
+    "Source",
+    "resolve_source",
+]
 
 SUPPORTED_FORMATS: Final[tuple[str, ...]] = ("mzML", "MGF", "imzML")
 """Recognised input formats; imzML reading requires the ``imaging`` extra."""

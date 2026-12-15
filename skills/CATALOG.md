@@ -13,6 +13,7 @@ Budget: the entries below must stay under 3,000 tokens.
 | [data-references](data-references/SKILL.md) | data | 1.0.0 | Moving large spectra between tools without crossing MCP/JSON |
 | [instrument-class-defaults](instrument-class-defaults/SKILL.md) | data | 1.0.0 | Touching an experimental threshold or its provenance |
 | [quality-gate](quality-gate/SKILL.md) | workflow | 1.0.0 | Before declaring any task complete |
+| [untrusted-report-text](untrusted-report-text/SKILL.md) | security | 1.0.0 | Rendering caller- or file-supplied untrusted text into tool reports |
 
 ## Conventions
 

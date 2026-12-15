@@ -13,10 +13,12 @@ The **library** side is real whenever ``database_file`` names a format MSMCP can
 read: an MSP/NIST-style text or MGF library is resolved through the same
 :class:`~msmcp.security.SecurityPolicy` as acquisitions (allowed root, size
 limit, read-only) and searched for real — see :mod:`msmcp.library`.  A path with
-no reader falls back to a deterministic in-memory library seeded from the path
-string, and the report says *that* too: the banner always names which of the two
-paths produced the hits, because a plausible-looking hit table is the single
-most dangerous thing this server could emit.
+no reader is refused: a plausible-looking hit table from fabricated spectra is
+the single most dangerous thing this server could emit.  The deterministic
+in-memory library, seeded from the file name, is a demonstration reachable only
+through the exact opt-in ``MSMCP_LIBRARY_FALLBACK=synthetic``, and the report
+says *that* too: the banner always names which of the two paths produced the
+hits.
 
 The **query** spectrum is always real data: either read from disk through the
 ingestion layer, or dereferenced from the server-side reference store.  There
@@ -27,6 +29,7 @@ generates its own input cannot tell you anything about real data.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import random
 import sqlite3
@@ -39,11 +42,13 @@ from pathlib import Path
 from typing import Annotated, Any, Final, Literal
 
 import numpy as np
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, model_validator
 
 from msmcp import ingest, library, security
-from msmcp.errors import MsmcpError, SpectrumIndexError
+from msmcp.acquisition import SourceAcquisition, activation_summary
+from msmcp.errors import MsmcpError, SpectrumIndexError, UnsupportedFormatError
 from msmcp.execution import (
     JobStatusSnapshot,
     LocalAsyncExecutor,
@@ -149,10 +154,28 @@ class QueryContext:
     isolation_window: float | None = None
     source: Literal["file", "reference", "unknown"] = "unknown"
 
+    acquisition: SourceAcquisition | None = None
+
+    @property
+    def has_usable_precursor(self) -> bool:
+        """True when the query states a precursor m/z that can be compared.
+
+        A stated precursor is only comparable when it is a physical m/z: finite
+        and greater than zero.  A file that declares ``PEPMASS=0`` (or a
+        non-finite value such as ``nan``/``inf``) states nothing a candidate's
+        precursor can be measured against, so it is not used as a gate.  Using
+        it would not degrade gracefully: zero divides by zero in the ppm
+        calculation, and ``nan``/``inf`` makes the comparison false for every
+        candidate, which reads as "no library compound matches this precursor"
+        instead of "the query did not state a usable precursor".
+        """
+        mz = self.precursor_mz
+        return mz is not None and math.isfinite(mz) and mz > 0.0
+
     @property
     def usable_for_library_search(self) -> bool:
-        """True when the query is MS2 evidence with a stated precursor."""
-        return self.ms_level == 2 and self.precursor_mz is not None
+        """True when the query is MS2 evidence with a usable precursor."""
+        return self.ms_level == 2 and self.has_usable_precursor
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe record for provenance."""
@@ -555,6 +578,7 @@ def _context_from_spectrum(
         charge=getattr(spectrum, "charge", None),
         isolation_window=getattr(spectrum, "isolation_window", None),
         source=source,
+        acquisition=spectrum.acquisition,
     )
 
 
@@ -621,7 +645,8 @@ def _peaks_from_file(
         ]
         if not peaks:
             raise MsmcpError(
-                f"Spectrum #{spectrum_index} of '{file_path}' contains no peaks, "
+                f"Spectrum #{spectrum_index} of `{escape_inline(file_path)}` "
+                f"contains no peaks, "
                 f"so there is nothing to search.  Empty scans are ordinary in "
                 f"real acquisitions; call `load_mzml_summary` to find a "
                 f"populated one and pass its index."
@@ -633,9 +658,9 @@ def _peaks_from_file(
         )
 
     raise SpectrumIndexError(
-        f"'{file_path}' contains no spectrum at index {spectrum_index}.  The "
-        f"file was read successfully, so the index is out of range; check the "
-        f"file's spectrum count."
+        f"`{escape_inline(file_path)}` contains no spectrum at index "
+        f"{spectrum_index}.  The file was read successfully, so the index is "
+        f"out of range; check the file's spectrum count."
     )
 
 
@@ -716,14 +741,66 @@ def _library_spec(database_file: str) -> tuple[int, int]:
     return rng.randint(500, 5000), rng.randint(0, 2**31)
 
 
+ENV_LIBRARY_FALLBACK: Final = "MSMCP_LIBRARY_FALLBACK"
+"""Environment variable selecting what an unreadable library path does.
+
+``refuse`` (the default) fails closed.  ``synthetic`` enables the labelled
+demonstration library, exactly as ``MSMCP_EMBEDDING_BACKEND=mock`` enables the
+mock embedders: a fabricated library that answers a real search is a scientific
+hazard, so it is never reached by accident.  Like that flag, the value is
+compared exactly — no case folding, no whitespace stripping — so anything
+other than the literal ``synthetic`` refuses.
+"""
+
+LIBRARY_FALLBACK_REFUSE: Final = "refuse"
+LIBRARY_FALLBACK_SYNTHETIC: Final = "synthetic"
+
+
+def synthetic_library_allowed() -> bool:
+    """Whether an unsupported library path may use the synthetic demo library.
+
+    True only for the exact value ``synthetic``.  A near-miss (``Synthetic``,
+    ``synthetic `` with a trailing space, ``synth``) is not normalised into the
+    flag: a typo must never be able to enable a fabrication.
+    """
+    return os.environ.get(ENV_LIBRARY_FALLBACK) == LIBRARY_FALLBACK_SYNTHETIC
+
+
+def _refuse_unsupported_library(database_file: str) -> None:
+    """Raise unless the caller opted into the synthetic demonstration library.
+
+    The message is surfaced verbatim to the host (see the ``ToolError`` at the
+    tool boundary), so the quoted file name is rendered as inert text.
+    """
+    if synthetic_library_allowed():
+        return
+    selected = os.environ.get(ENV_LIBRARY_FALLBACK, "")
+    # Set, but to something that is neither the default nor the flag: say so,
+    # or the reader who typed ``Synthetic`` is told only to set what they set.
+    not_honoured = (
+        f" {ENV_LIBRARY_FALLBACK} is set, but not to that exact value "
+        "(lowercase, no surrounding whitespace), so it was not honoured."
+        if selected not in ("", LIBRARY_FALLBACK_REFUSE)
+        else ""
+    )
+    raise UnsupportedFormatError(
+        f"'{escape_inline(Path(database_file).name)}' is not a spectral library "
+        "MSMCP can read, so the search was not run. MSMCP reads MSP/NIST text "
+        "(.msp, .msp.gz), MGF (.mgf, .mgf.gz) and SQLite (.sqlite, .db); a path "
+        "in any other format is refused rather than answered from a fabricated "
+        "library. To run the labelled demonstration library on purpose, set "
+        f"{ENV_LIBRARY_FALLBACK}={LIBRARY_FALLBACK_SYNTHETIC}.{not_honoured}"
+    )
+
+
 def _library_provider_for(database_file: str) -> LibraryProvider | None:
     """Return a real provider for *database_file*, or ``None`` for the fallback.
 
     A path whose suffix names a supported library format is resolved through the
     security boundary — allowed root (symlinks resolved), size limit, read-only
     — and any failure propagates rather than being papered over.  A path no
-    reader understands returns ``None``, and the scan uses the labelled synthetic
-    library instead.
+    reader understands returns ``None``; the caller then refuses it, or uses the
+    labelled synthetic library when that demonstration was opted into.
 
     The policy is looked up at call time (``security.DEFAULT_POLICY``) so a test
     or embedder can substitute one, matching how ingestion resolves its paths.
@@ -830,6 +907,8 @@ def _assess_eligibility(
 
     if context.precursor_mz is None:
         unknown.append("query precursor m/z not stated")
+    elif not context.has_usable_precursor:
+        unknown.append("query precursor m/z unusable (not finite and positive)")
     else:
         candidate_mz = candidate.get("precursor_mz")
         if candidate_mz is None:
@@ -877,6 +956,57 @@ def _assess_eligibility(
     }
 
 
+def _validate_similarity_score(score: float, scoring_method: str) -> None:
+    if not 0.0 <= score <= 1.0:
+        raise MsmcpError(
+            f"{scoring_method} scorer returned invalid similarity score "
+            f"{score!r}; expected a finite value in [0, 1]. "
+            "Check the scoring backend and input spectra before retrying."
+        )
+
+
+def _classical_chunk_scores(
+    scorer: ClassicalScorer,
+    query: list[tuple[float, float]],
+    chunk: list[dict[str, Any]],
+    context: QueryContext,
+    profile: InstrumentProfile,
+) -> tuple[list[dict[str, Any]], list[float]]:
+    """Batch pure classical work, preserving the original first failure.
+
+    Eligibility and eager scoring can encounter a later error before an earlier
+    score is checked. On failure only, replay the original per-candidate order.
+    This is safe only for the built-in, stateless ClassicalScorer; a failed batch
+    never becomes a successful search, even if replay itself finds no error.
+    """
+    try:
+        assessments = [_assess_eligibility(context, spec, profile) for spec in chunk]
+        eligible = [
+            spec["peaks"]
+            for spec, assessment in zip(chunk, assessments, strict=True)
+            if assessment["status"] != "excluded"
+        ]
+        scores = scorer.score_many(query, eligible) if eligible else []
+        if len(scores) != len(eligible):
+            raise MsmcpError(
+                "classical scorer returned an incorrect batch score count: "
+                f"expected {len(eligible)}, got {len(scores)}."
+            )
+        for score in scores:
+            _validate_similarity_score(score, "classical")
+        return assessments, scores
+    except Exception:
+        # Do not mask an earlier invalid score/record with a later batch error.
+        # Both operations are pure; counters and output are updated by the caller.
+        for spec in chunk:
+            assessment = _assess_eligibility(context, spec, profile)
+            if assessment["status"] != "excluded":
+                _validate_similarity_score(
+                    scorer.score(query, spec["peaks"]), "classical"
+                )
+        raise
+
+
 def _run_scan(request: SearchRequest) -> SearchOutcome:
     """Run the full library search and return the report with its provenance.
 
@@ -920,8 +1050,11 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
 
     scorer = _build_scorer(scoring_method, ms2_tolerance_da)
     # A real library (MSP/NIST text or MGF) is read through the security boundary; a
-    # path with no reader falls back to the labelled synthetic library.
+    # path with no reader is refused unless the synthetic demonstration library
+    # was opted into.
     provider = _library_provider_for(database_file)
+    if provider is None:
+        _refuse_unsupported_library(database_file)
     library_info: LibraryInfo | None = None
     conn: sqlite3.Connection | None = None
     if provider is not None:
@@ -963,10 +1096,23 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                 yield from _iter_spectra_chunked(conn, chunk_size)
 
         for chunk_id, chunk in _chunks():
-            for spec in chunk:
+            if type(scorer) is ClassicalScorer:
+                assessments, scores = _classical_chunk_scores(
+                    scorer, exp_peaks, chunk, context, profile
+                )
+                batch_scores = iter(scores)
+            else:
+                # Embeddings and alternative scorers keep their original path.
+                assessments = []
+                batch_scores = None
+            for index, spec in enumerate(chunk):
                 if spec["precursor_mz"] is not None:
                     references_stating_precursor += 1
-                assessment = _assess_eligibility(context, spec, profile)
+                assessment = (
+                    assessments[index]
+                    if batch_scores is not None
+                    else _assess_eligibility(context, spec, profile)
+                )
                 status = str(assessment["status"])
                 eligibility_counts[status] += 1
                 precursor_gate_applied = precursor_gate_applied or bool(
@@ -976,7 +1122,12 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                     reason = str(assessment["reason"])
                     exclusion_reasons[reason] = exclusion_reasons.get(reason, 0) + 1
                     continue
-                score = scorer.score(exp_peaks, spec["peaks"])
+                score = (
+                    next(batch_scores)
+                    if batch_scores is not None
+                    else scorer.score(exp_peaks, spec["peaks"])
+                )
+                _validate_similarity_score(score, scoring_method)
                 target_meta.append(
                     {
                         "id": spec["id"],
@@ -1024,15 +1175,18 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             lines.append("Query context: " + ", ".join(context_parts))
         else:
             lines.append(
-                "Query context: unavailable (direct peak list; fragment-only "
-                "exploratory ranking, not a context-aware library match)"
+                "Query context: unavailable for eligibility (fragment-only exploratory ranking)"
             )
+        lines.append(
+            "Query precursor activation: " + activation_summary(context.acquisition)
+        )
+        lines.append("Library activation comparability: unknown (not assessed).")
         lines.append(
             f"Scoring method: {_scoring_label(scoring_method, ms2_tolerance_da)}"
         )
         lines.append(
             f"Instrument class: {profile.instrument_class} "
-            f"(MS2 window ±{ms2_tolerance_da:g} Da)"
+            f"(configured MS2 window ±{ms2_tolerance_da:g} Da)"
         )
         lines.append("")
 
@@ -1274,6 +1428,12 @@ def _search_provenance(
         "query_is_real_data": True,
         "instrument_class": profile.instrument_class,
         "ms2_tolerance_da": profile.ms2_tolerance_da,
+        "ms2_tolerance_used_da": (
+            profile.ms2_tolerance_da
+            if request.scoring_method == "classical"
+            and eligibility_counts["matched"] + eligibility_counts["unknown"] > 0
+            else None
+        ),
         "declared_precursor_tolerance": profile.precursor_tolerance.to_dict(),
         "precursor_tolerance_applied": precursor_gate_applied,
         "precursor_tolerance_used": (
@@ -1282,7 +1442,7 @@ def _search_provenance(
         "precursor_tolerance_reason": (
             "applied to MS2 query with stated precursor"
             if precursor_gate_applied
-            else "not applied: query MS2 precursor context unavailable"
+            else "not applied: no query/reference precursor comparison"
         ),
         "query_context": context.to_dict(),
         "eligibility_policy": "ms2_precursor_polarity_charge_adduct.v1",
@@ -1324,6 +1484,7 @@ def _search_provenance(
         )
     return provenance_for(
         "search_library",
+        acquisition=context.acquisition,
         parameters=parameters,
         sources=tuple(sources),
         parents=(request.spectrum_reference,) if request.spectrum_reference else (),
@@ -1408,10 +1569,7 @@ def _context_note(context: QueryContext) -> str:
     if context.isolation_window is not None:
         parts.append(f"isolation window {context.isolation_window:g} m/z")
     if not parts:
-        return (
-            "unavailable (direct peak list); the search is fragment-only "
-            "exploratory and not context-aware"
-        )
+        return "unavailable for eligibility (fragment-only exploratory ranking)"
     if not context.usable_for_library_search:
         return ", ".join(parts) + " (precursor gate unavailable)"
     return ", ".join(parts) + " (precursor gate enabled)"
@@ -1467,8 +1625,11 @@ def _digest_lines(job_id: str, summary: SearchSummary) -> str:
             f"✅ **Completed** — search job `{job_id}` finished; its report was "
             f"already returned.",
             "",
+            UNTRUSTED_DATA_NOTE,
+            "",
             library_line,
-            f"- Query: {summary.query_peaks} real peaks from `{summary.query_source}`",
+            f"- Query: {summary.query_peaks} real peaks from "
+            f"`{escape_inline(summary.query_source)}`",
             f"- {summary.mode}: {summary.n_hits} candidate(s)",
             f"- Context: {summary.n_context_matched} matched, "
             f"{summary.n_context_unknown} unknown, "
@@ -1532,8 +1693,9 @@ def register_tools(mcp: Any) -> None:
                 min_length=1,
                 description="Path to the spectral library.  MSP/NIST-style "
                 "text (.msp, .msp.gz) and MGF (.mgf, .mgf.gz) are read from disk through the security "
-                "boundary; any other path falls back to a labelled synthetic "
-                "library.",
+                "boundary; a path in an unsupported format is refused unless "
+                "the server runs with MSMCP_LIBRARY_FALLBACK=synthetic, which "
+                "substitutes a labelled synthetic demonstration library.",
             ),
         ],
         experimental_file: Annotated[
@@ -1603,9 +1765,11 @@ def register_tools(mcp: Any) -> None:
         resolved through the same security boundary as acquisitions — allowed
         root, size limit, read-only — so a library outside the allowed root, a
         missing file or an unsupported format is refused before a job is
-        dispatched.  A path with no reader falls back to a deterministic
-        synthetic library, and the report says which path was used; never treat
-        a synthetic-library hit as a compound identification.
+        dispatched.  A path with no reader is refused for the same reason: a
+        fabricated library that answers a real search would be a scientific
+        hazard.  Setting ``MSMCP_LIBRARY_FALLBACK=synthetic`` opts into the
+        deterministic demonstration library instead, and the report then says
+        so; never treat a synthetic-library hit as a compound identification.
 
         The **query** spectrum can be real: pass `spectrum_reference` from
         `load_spectrum` (peaks already server-side), or `experimental_file` with
@@ -1617,15 +1781,19 @@ def register_tools(mcp: Any) -> None:
         dispatched.  The chunked scan and similarity ranking use the selected
         library in every case.
 
-        When the query is MS2 and states a precursor m/z, the declared
-        instrument-class precursor tolerance is applied before ranking;
-        candidates whose stated polarity, charge or adduct conflicts with the
-        query are also excluded.  Candidates that omit a field remain ranked but
-        are labelled *unknown*, and a direct peak-list query (no acquisition
-        context) is reported as fragment-only exploratory.  The report and
-        provenance record the eligibility counts, exclusion reasons and only the
-        tolerances actually applied.  Significance is uncalibrated; no
-        statistical error-rate claim is made.
+        When the query is MS2 and states a usable precursor m/z (a finite value
+        greater than zero), the declared instrument-class precursor tolerance is
+        applied before ranking; candidates whose stated polarity, charge or
+        adduct conflicts with the query are also excluded.  A query that states
+        no precursor - or a non-physical one (0, negative, NaN or infinite) -
+        is reported with the gate not applied, as fragment-only exploratory
+        ranking, because such a value cannot be compared with a library
+        precursor.  Candidates that omit a field remain ranked but are labelled
+        *unknown*, and a direct peak-list query (no acquisition context) is
+        reported as fragment-only exploratory.  The report and provenance
+        record the eligibility counts, exclusion reasons and only the tolerances
+        actually applied.  Significance is uncalibrated; no statistical
+        error-rate claim is made.
 
         The MS2 m/z matching window comes from the named `instrument_class`
         (default 'generic'). The class and matching window are stated in the
@@ -1650,6 +1818,17 @@ def register_tools(mcp: Any) -> None:
             spectrum_index=spectrum_index,
         )
 
+        # An unreadable library is refused before a job is dispatched, and the
+        # reason is raised as a *deliberate* tool error rather than a crash: the
+        # SDK replaces a crashing exception's text with a generic message, and
+        # "set MSMCP_LIBRARY_FALLBACK=synthetic to run the demo library" is the
+        # one thing the caller needs to read.
+        if not library.is_supported_library_path(validated.database_file):
+            try:
+                _refuse_unsupported_library(validated.database_file)
+            except UnsupportedFormatError as exc:
+                raise ToolError(str(exc)) from exc
+
         # Resolve real query data *before* dispatch, so a bad reference or an
         # unreadable file fails here and now rather than inside a job.
         exp_peaks: tuple[tuple[float, float], ...] = ()
@@ -1660,7 +1839,8 @@ def register_tools(mcp: Any) -> None:
             exp_peaks = tuple(_peaks_from_reference(validated.spectrum_reference))
             query_context = _reference_context(validated.spectrum_reference)
             query_label = (
-                f"`{validated.spectrum_reference}` ({len(exp_peaks)} real peaks, "
+                f"`{escape_inline(validated.spectrum_reference)}` "
+                f"({len(exp_peaks)} real peaks, "
                 f"read from the server-side store)"
             )
         elif validated.experimental_file is not None:
@@ -1676,7 +1856,9 @@ def register_tools(mcp: Any) -> None:
                 validated.experimental_file, query_spectrum_index
             )
             exp_peaks = tuple(placed_peaks)
-            query_label = f"`{validated.experimental_file}` {description}"
+            query_label = (
+                f"`{escape_inline(validated.experimental_file)}` {description}"
+            )
 
         if query_context.ms_level == 1:
             raise MsmcpError(
@@ -1700,8 +1882,8 @@ def register_tools(mcp: Any) -> None:
         # library an immediate tool error; the bounded parse probe does the same
         # for a file that is not the format its suffix claims, matching the
         # query path, which also reads its first spectrum here rather than
-        # inside the job.  A path with no reader returns None and the scan uses
-        # the labelled synthetic fallback.
+        # inside the job.  A path with no reader returns None; it was refused
+        # above unless the synthetic demonstration library was opted into.
         library_provider = _library_provider_for(validated.database_file)
         if library_provider is not None:
             library_provider.validate()
@@ -1741,15 +1923,16 @@ def register_tools(mcp: Any) -> None:
             len(exp_peaks),
         )
 
+        database_label = escape_inline(validated.database_file)
         if library_provider is not None:
             library_note = (
-                f"✅ Library `{validated.database_file}` will be read from disk "
+                f"✅ Library `{database_label}` will be read from disk "
                 f"({library_provider.format}) through the security boundary and "
                 f"searched for real."
             )
         else:
             library_note = (
-                f"⚠️  `{validated.database_file}` is not a supported library "
+                f"⚠️  `{database_label}` is not a supported library "
                 f"format, so nothing is opened: a **synthetic** library is "
                 f"substituted.  The final report repeats this warning — do not "
                 f"treat its hits as compound identifications."
@@ -1758,6 +1941,7 @@ def register_tools(mcp: Any) -> None:
         context_note = _context_note(query_context)
         return (
             f"## Search Dispatched\n\n"
+            f"{UNTRUSTED_DATA_NOTE}\n\n"
             f"**Job ID:** `{handle.job_id}`\n\n"
             f"**Query:** {query_label}\n\n"
             f"**Query context:** {context_note}\n\n"

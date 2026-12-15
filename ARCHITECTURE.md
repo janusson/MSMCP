@@ -4,7 +4,7 @@ This document describes what MSMCP is, what it is not, and how the pieces fit
 together. It is the reference for deciding whether a change belongs in the
 released version, in an optional capability, or outside the project for now.
 
-`1.0.0` is released and its acceptance criteria are met below. `v1.1` is the
+`1.0.2` is the current release (published on PyPI). The `1.0.0` acceptance criteria are met below. `v1.1` is the
 next milestone: its criteria are at the end of this document, and its narrative —
 why the milestone exists and what is deliberately excluded — is in
 [`docs/roadmap.md`](docs/roadmap.md).
@@ -88,11 +88,11 @@ def get_library_provider(path, policy) -> LibraryProvider  # registry, like get_
 `policy` is required, not defaulted: a library cannot be opened without crossing
 the same `SecurityPolicy` as an acquisition.
 
-Planned implementations, in order: **MGF** (reusing `mgf.py`), **MSP** (the
-NIST text interchange format most libraries ship as), then a local **SQLite**
-peak store.  **MSP is implemented** (`msmcp.library`); MGF and SQLite are still
-planned.  Each is selected from `search_library`'s `database_file` argument,
-and `provenance.SourceRef` records which library, format and version answered a
+Supported implementations in `msmcp.library`: **MSP** (the NIST text
+interchange format most libraries ship as), **MGF** (reusing `mgf.py`), and a
+local **SQLite** peak store (see [`docs/sqlite_schema.md`](docs/sqlite_schema.md)).
+Each is selected from `search_library`'s `database_file` argument, and
+`provenance.SourceRef` records which library, format and version answered a
 query — the reproducibility requirement that a hit table be traceable.
 
 Constraints that follow from the offline posture:
@@ -106,20 +106,20 @@ Constraints that follow from the offline posture:
 
 ### Core capabilities
 
-The table below describes the current core of the server. Two of its entries —
-the spectral library reader (`library.py`) and the instrument-class defaults
-(`instruments.py`) — are merged to `main` but are **not** in the `1.0.0` tag:
-they are the first v1.1 deliverables (see [`docs/roadmap.md`](docs/roadmap.md)).
-Everything else is present in the released version.
+The table below describes the current core of the server. Everything it lists —
+including the spectral library reader (`library.py`) and the instrument-class
+defaults (`instruments.py`) — is present in the released `1.0.2`; both arrived after
+`1.0.0`. What v1.1 still owes is the reader's format coverage and acquisition
+context, not the reader itself (see [`docs/roadmap.md`](docs/roadmap.md)).
 
 | Capability | Where | Notes |
 |---|---|---|
 | Optional imaging ingestion | `massflow_io.py`, `ingest.py` | imzML via lowercase `massflow`; requires the `imaging` extra |
 | MSMCP-owned readers | `mzml.py`, `mgf.py` | core mzML/MGF; independent of MassFlow |
-| Spectral library reader | `library.py` | `LibraryProvider`; MSP/NIST text libraries, behind the same security boundary as acquisitions (on `main`, unreleased) |
+| Spectral library reader | `library.py` | `LibraryProvider`; MSP/NIST text libraries, behind the same security boundary as acquisitions (shipped in `1.0.2`) |
 | Core scientific tools | `tools/chem.py`, `tools/similarity.py`, `tools/qc.py`, `tools/io.py`, `tools/chromatograms.py` | exact mass, isotopes, ppm validation, cosine, QC and bounded scan-level TIC/BPC/XIC |
 | Spectral scoring contract | `models/scoring.py` | `SpectrumScorer`; classical (in-house, reference implementation) and embedding scorers behind one interface |
-| Instrument-class defaults | `instruments.py` | every experimental threshold, its default per instrument class, and the provenance of each default (on `main`, unreleased) |
+| Instrument-class defaults | `instruments.py` | every experimental threshold, its default per instrument class, and the provenance of each default (in `1.0.2`) |
 | Server-side data references | `state/pointers.py`, `state/store.py` | payloads never cross MCP/JSON |
 | Provenance / reproducibility | `provenance.py` | structured, immutable, JSON-safe |
 | Asynchronous execution | `execution/executor.py`, `tools/search.py` | pluggable; local asyncio implementation |
@@ -250,9 +250,9 @@ imaging data can contain empty pixels but not an entirely empty run.
 
 `provenance.py` defines immutable, JSON-safe records. Every derived object a
 tool returns can answer: which operation, which parameters, which source files
-(with format, reader backend and — for files up to 64 MiB — a SHA-256 digest),
-which parent references, which software versions, and which model and
-checkpoint if a model ran.
+(with format, reader backend and — within the tool's digest budget — a SHA-256
+content digest), which parent references, which software versions, and which
+model and checkpoint if a model ran.
 
 It is deliberately not a provenance framework: no graph, no query language, no
 storage. A record travels with the result it describes and is embedded in the
@@ -297,9 +297,9 @@ Statuses use the MCP vocabulary (`mcp.types.TaskStatus`), and
 `Task` (`task_id`, `status`, `status_message`, `created_at`,
 `last_updated_at`, `ttl`, `poll_interval`).
 
-The candidate lock resolves `mcp` 2.3.0, which is also the SDK version used by
+The committed lock resolves `mcp` 2.3.0, which is also the SDK version used by
 the recorded installed-client qualification; package metadata declares the
-broader lower bound `mcp[cli]>=2.0.0`. SDK 2.x supports generic extension request
+lower bound `mcp[cli]>=2.2.0`. SDK 2.x supports generic extension request
 registration and capability advertisement, but MSMCP has not registered the
 Tasks extension methods. It exposes job semantics through its own polling tool
 (`check_search_status`) and keeps the wire representation aligned with the MCP
@@ -335,8 +335,11 @@ during the v1.0 work:
   `UnsupportedFormatError`, `MissingDependencyError`).
 * Synthetic or incomplete results are labelled in the result itself, not only
   in documentation.
-* Absence is visible: an unhashed source file reports `digest: null` rather
-  than omitting the field; an unknown MS level is `null`, not a guess.
+* Absence is visible where a tool permits it: pass-through provenance reports
+  `digest: null` rather than omitting the field, while `load_spectrum` and
+  `extract_chromatograms` refuse a source whose complete content digest cannot
+  be computed. A digest establishes byte-level content identity, not who
+  produced the file; an unknown MS level is `null`, not a guess.
 
 ## Known limitations (v1.0)
 
@@ -345,10 +348,14 @@ during the v1.0 work:
    from disk through the same `SecurityPolicy` as acquisitions
    (`msmcp.library.LibraryProvider`) and searches it for real; the query and the
    library are both genuine data, and the report names the file it opened.
-   A path with no reader — an MGF library or a local SQLite peak store, both
-   still planned — falls back to a deterministic synthetic library, and the
-   report says so. This is the repository's stated forward focus — see
-   *Direction: local MS database connectivity*.
+   An MGF library (`.mgf`, `.mgf.gz`) and a local SQLite peak store are read
+   too. A path in any other format is **refused**, not answered from a
+   fabricated library: a synthetic hit table is still a fabricated hit table,
+   and a real library in an unsupported format is the likeliest way to meet
+   one. The deterministic demonstration library is reachable only by opting in
+   (`MSMCP_LIBRARY_FALLBACK=synthetic`, default `refuse`), the same rule as
+   `MSMCP_EMBEDDING_BACKEND=mock` for the mock embedders, and when it is used
+   both the report banner and the provenance record it.
 2. **Job state is in-process.** It does not survive a restart; the poller
    reports a lost job as failed rather than pending, so a client can never spin
    forever.
@@ -364,11 +371,11 @@ during the v1.0 work:
    most recent deliveries. A job polled again after 1024 later searches re-sends
    its report once before digesting; a durable executor would keep this record
    beside the job instead.
-8. **Distribution is prepared but not published.** The repository's
-   `Dockerfile` is a local, stdio-only packaging starting point and builds from
-   the committed `uv.lock`. There is no registry manifest, published package,
-   signed image, or hosted runtime yet; those require release decisions beyond
-   this source-tree change.
+8. **PyPI distribution is published; registry and container distribution are not.**
+   `msmcp` 1.0.2 is on PyPI. The repository's `Dockerfile` is a local, stdio-only
+   packaging starting point and builds from the committed `uv.lock`. There is no
+   registry manifest (`server.json`), published image, signed artifact, or hosted
+   runtime yet; those require release decisions beyond this source-tree change.
 
 ## Scientific validation
 
@@ -421,23 +428,39 @@ The release is complete when the repository demonstrates all of the following.
 This is the list a release is judged against; what the software is *for* is the
 scope section above.
 
-### Calibrated search significance (deferred; #12 / #72)
+### Calibrated search significance (explicitly deferred beyond v1.1; #12 / #51 / #72)
+
+**Scope decision:** calibrated statistical significance, identification
+confidence and false-discovery-rate estimation are deferred beyond v1.1. They
+are not release criteria for v1.1, and v1.1 makes no such claim. The deferral
+is a scope decision, not a judgement that these capabilities are unimportant:
+a v1.1 release must not imply them.
 
 Production search does **not** report calibrated significance. The fitted-null
-work in `msmcp.models.null_model` remains for offline research, but it is not
-used by `search_library`: a decoy distribution cannot establish wrong-compound
-null admissibility without independently confirmed identities and a prespecified
+work in `msmcp.models.null_model` remains for offline research (#12), and
+#51 tracks the design of a null floor for a bounded score. Neither feeds
+`search_library`: a decoy distribution cannot establish wrong-compound null
+admissibility without independently confirmed identities and a prespecified
 evaluation design. `VALIDATION_SIGNIFICANCE.md` records the withdrawal and the
 conditions for restoration.
+
+v1.1 criteria in this section:
 
 - [x] Production `search_library` reports similarity-ranked candidates with no
       p/q values, no significance filter and an explicit uncalibrated-status
       disclosure in its report, digest and provenance.
-- [ ] Restoring a confidence claim requires independently confirmed identities,
-      separate calibration/evaluation compounds and batches, a defined testing
-      family, and prespecified acceptance criteria with uncertainty.
-- [ ] Any restored calibration is validated on held-out data and its failure
-      modes are documented before a result is labelled a discovery.
+- [x] Similarity scores are reported as ranking scores. Neither the report, the
+      digest nor the provenance presents a score as an identification
+      probability, an error rate or a confidence level.
+
+Conditions for any future restoration of a confidence claim. These bind that
+future work; they are not v1.1 release criteria:
+
+- Independently confirmed identities, separate calibration and evaluation
+  compounds and batches, a defined testing family, and prespecified acceptance
+  criteria with uncertainty.
+- Any restored calibration is validated on held-out data, and its failure modes
+  are documented before a result is labelled a discovery.
 
 ### Library format coverage (#2)
 
@@ -460,8 +483,10 @@ conditions for restoration.
 
 *Partially implemented (#79).* Search now carries MS level, precursor m/z,
 polarity, charge and isolation window from mzML/MGF and gates library
-candidates on them. Collision energy, analyser type, resolution and source
-conditions remain unparsed and are not claimed.
+candidates using the existing eligibility policy. The [acquisition context
+record](docs/acquisition-context.md) also preserves scoped PSI-MS declarations
+for activation, isolation, scan and instrument configuration. The linked table
+maps the criteria below to their current evidence and remaining gaps.
 
 Preserving *how* a spectrum was acquired matters as much as the spectrum itself:
 source settings can be manipulated to produce wildly different results against a
