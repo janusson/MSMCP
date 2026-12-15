@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from msmcp import security
-from msmcp.errors import MsmcpError
+from msmcp.errors import MalformedFileError, MsmcpError
 from msmcp.instruments import get_profile
 from msmcp.mgf import iter_spectra as iter_mgf_spectra
 from msmcp.security import SecurityPolicy
@@ -32,7 +32,6 @@ from msmcp.tools.search import (
     QueryContext,
     SearchRequest,
     _assess_eligibility,
-    _context_from_spectrum,
     _run_scan,
 )
 
@@ -325,8 +324,8 @@ class TestUnusableQueryPrecursor:
         assert isinstance(recorded_context, dict)
         assert recorded_context["usable_for_library_search"] is False
 
-    def test_an_mgf_zero_precursor_reaches_the_scan_as_unusable(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    def test_an_mgf_zero_precursor_is_refused_at_the_reader(
+        self, tmp_path: Path
     ) -> None:
         query = tmp_path / "query.mgf"
         query.write_text(
@@ -334,14 +333,9 @@ class TestUnusableQueryPrecursor:
             "END IONS\n",
             encoding="utf-8",
         )
-        (spectrum,) = list(iter_mgf_spectra(query))
-        context = _context_from_spectrum(spectrum, "file")
 
-        assert context.precursor_mz == 0.0
-        assert context.usable_for_library_search is False
-        report, parameters = _run(tmp_path, monkeypatch, context)
-        assert "Context gate: not applied" in report
-        assert parameters["precursor_tolerance_applied"] is False
+        with pytest.raises(MalformedFileError, match="finite positive"):
+            list(iter_mgf_spectra(query))
 
 
 class TestAdductAndCharge:
