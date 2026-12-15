@@ -29,6 +29,7 @@ generates its own input cannot tell you anything about real data.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import random
 import sqlite3
@@ -46,6 +47,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, model_validator
 
 from msmcp import ingest, library, security
+from msmcp.acquisition import SourceAcquisition, activation_summary
 from msmcp.errors import (
     EmptySpectrumError,
     MsmcpError,
@@ -65,7 +67,13 @@ from msmcp.instruments import (
     InstrumentProfile,
     get_profile,
 )
-from msmcp.library import LibraryInfo, LibraryProvider
+from msmcp.library import (
+    LibraryInfo,
+    LibraryProvider,
+    Resolution,
+    normalise_adduct,
+    resolve_declarations,
+)
 from msmcp.models import get_embedder
 from msmcp.models.backends import LSM_MS2_CKPT_ENV
 from msmcp.models.scoring import (
@@ -158,10 +166,28 @@ class QueryContext:
     isolation_window: float | None = None
     source: Literal["file", "reference", "unknown"] = "unknown"
 
+    acquisition: SourceAcquisition | None = None
+
+    @property
+    def has_usable_precursor(self) -> bool:
+        """True when the query states a precursor m/z that can be compared.
+
+        A stated precursor is only comparable when it is a physical m/z: finite
+        and greater than zero.  A file that declares ``PEPMASS=0`` (or a
+        non-finite value such as ``nan``/``inf``) states nothing a candidate's
+        precursor can be measured against, so it is not used as a gate.  Using
+        it would not degrade gracefully: zero divides by zero in the ppm
+        calculation, and ``nan``/``inf`` makes the comparison false for every
+        candidate, which reads as "no library compound matches this precursor"
+        instead of "the query did not state a usable precursor".
+        """
+        mz = self.precursor_mz
+        return mz is not None and math.isfinite(mz) and mz > 0.0
+
     @property
     def usable_for_library_search(self) -> bool:
-        """True when the query is MS2 evidence with a stated precursor."""
-        return self.ms_level == 2 and self.precursor_mz is not None
+        """True when the query is MS2 evidence with a usable precursor."""
+        return self.ms_level == 2 and self.has_usable_precursor
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe record for provenance."""
@@ -564,6 +590,7 @@ def _context_from_spectrum(
         charge=getattr(spectrum, "charge", None),
         isolation_window=getattr(spectrum, "isolation_window", None),
         source=source,
+        acquisition=spectrum.acquisition,
     )
 
 
@@ -630,7 +657,7 @@ def _peaks_from_file(
         ]
         if not peaks:
             raise EmptySpectrumError(
-                f"Spectrum #{spectrum_index} of '{escape_inline(file_path)}' "
+                f"Spectrum #{spectrum_index} of `{escape_inline(file_path)}` "
                 f"contains no peaks, "
                 f"so there is nothing to search.  Empty scans are ordinary in "
                 f"real acquisitions; call `load_mzml_summary` to find a "
@@ -643,10 +670,9 @@ def _peaks_from_file(
         )
 
     raise SpectrumIndexError(
-        f"'{escape_inline(file_path)}' contains no spectrum at index "
-        f"{spectrum_index}.  The "
-        f"file was read successfully, so the index is out of range; check the "
-        f"file's spectrum count."
+        f"`{escape_inline(file_path)}` contains no spectrum at index "
+        f"{spectrum_index}.  The file was read successfully, so the index is "
+        f"out of range; check the file's spectrum count."
     )
 
 
@@ -808,49 +834,6 @@ def _library_scan_dict(spectrum: library.LibrarySpectrum) -> dict[str, Any]:
     }
 
 
-_ADDUCT_KEYS: Final[frozenset[str]] = frozenset(
-    {"ADDUCT", "PRECURSORTYPE", "PRECURSORIONTYPE", "IONTYPE"}
-)
-_CHARGE_KEYS: Final[frozenset[str]] = frozenset(
-    {"CHARGE", "PRECURSORCHARGE", "IONCHARGE", "Z"}
-)
-
-
-def _normalised_metadata_key(raw: str) -> str:
-    """Collapse a library metadata key to uppercase alphanumerics."""
-    return "".join(character for character in raw.upper() if character.isalnum())
-
-
-def _metadata_value(metadata: dict[str, str], keys: frozenset[str]) -> str | None:
-    """Return the first metadata value whose normalised key is in *keys*."""
-    for key, value in metadata.items():
-        if _normalised_metadata_key(key) in keys and value.strip():
-            return value.strip()
-    return None
-
-
-def _library_charge(metadata: dict[str, str]) -> int | None:
-    """Charge magnitude declared by a library record, if any."""
-    raw = _metadata_value(metadata, _CHARGE_KEYS)
-    if raw is None:
-        return None
-    try:
-        charge = abs(int(raw.rstrip("+-")))
-    except ValueError:
-        return None
-    return charge or None
-
-
-def _library_adduct(metadata: dict[str, str]) -> str | None:
-    """Adduct/ion type declared by a library record, if any."""
-    return _metadata_value(metadata, _ADDUCT_KEYS)
-
-
-def _normalise_adduct(value: str) -> str:
-    """Compare adducts without depending on spaces or bracket style."""
-    return "".join(character for character in value.upper() if character.isalnum())
-
-
 def _precursor_delta(
     query_mz: float,
     candidate_mz: float,
@@ -862,6 +845,27 @@ def _precursor_delta(
     else:
         delta = candidate_mz - query_mz
     return abs(delta) <= tolerance.value, delta
+
+
+def _declared_value(
+    resolution: Resolution, fallback: Any, label: str
+) -> tuple[Any, str | None]:
+    """The value a field may supply to a gate, or the reason it cannot.
+
+    A declared or equivalent field supplies its value.  An ambiguous or
+    uninterpretable field supplies nothing, whatever a scalar fallback says, so a
+    contradiction can neither satisfy nor fail a gate.  An absent field uses the
+    scalar the reader supplied, when there is one.
+    """
+    if resolution.status in ("declared", "equivalent"):
+        return resolution.value, None
+    if resolution.status == "ambiguous":
+        return None, f"reference {label} ambiguous"
+    if resolution.status == "invalid":
+        return None, f"reference {label} not interpretable"
+    if fallback is None:
+        return None, f"reference {label} not stated"
+    return fallback, None
 
 
 def _assess_eligibility(
@@ -876,7 +880,10 @@ def _assess_eligibility(
     precursor is outside the profile window, or whose stated polarity, charge
     or adduct conflicts with the query, is excluded before ranking.  A candidate
     that simply does not state one of those fields stays in the ranking but is
-    labelled ``unknown``, never promoted to a context-matched identification.
+    labelled ``unknown``, never promoted to a context-matched identification.  The
+    same holds for a field whose declarations contradict each other or cannot be
+    interpreted: such a field supplies no value to a gate (see
+    :func:`msmcp.library.resolve_declarations`), and the reason names the field.
     """
     if context.ms_level == 1 or context.ms_level not in (None, 2):
         return {
@@ -889,13 +896,23 @@ def _assess_eligibility(
     excluded: list[str] = []
     precursor_applied = False
     precursor_delta: float | None = None
+    resolved = resolve_declarations(candidate.get("metadata") or {})
+    ambiguous_fields = tuple(
+        name
+        for name, resolution in resolved.items()
+        if resolution.status == "ambiguous"
+    )
 
     if context.precursor_mz is None:
         unknown.append("query precursor m/z not stated")
+    elif not context.has_usable_precursor:
+        unknown.append("query precursor m/z unusable (not finite and positive)")
     else:
-        candidate_mz = candidate.get("precursor_mz")
-        if candidate_mz is None:
-            unknown.append("reference precursor m/z not stated")
+        candidate_mz, reason = _declared_value(
+            resolved["precursor_mz"], candidate.get("precursor_mz"), "precursor m/z"
+        )
+        if reason is not None:
+            unknown.append(reason)
         else:
             precursor_applied = True
             within, precursor_delta = _precursor_delta(
@@ -905,24 +922,26 @@ def _assess_eligibility(
                 excluded.append("precursor outside declared tolerance")
 
     if context.polarity is not None:
-        candidate_polarity = candidate.get("polarity")
-        if candidate_polarity is None:
-            unknown.append("reference polarity not stated")
+        candidate_polarity, reason = _declared_value(
+            resolved["polarity"], candidate.get("polarity"), "polarity"
+        )
+        if reason is not None:
+            unknown.append(reason)
         elif candidate_polarity != context.polarity:
             excluded.append("polarity mismatch")
 
     if context.charge is not None:
-        candidate_charge = _library_charge(candidate.get("metadata") or {})
-        if candidate_charge is None:
-            unknown.append("reference charge not stated")
-        elif candidate_charge != context.charge:
+        signed_charge, reason = _declared_value(resolved["charge"], None, "charge")
+        if reason is not None:
+            unknown.append(reason)
+        elif abs(int(signed_charge)) != context.charge:
             excluded.append("charge mismatch")
 
     if context.adduct is not None:
-        candidate_adduct = _library_adduct(candidate.get("metadata") or {})
-        if candidate_adduct is None:
-            unknown.append("reference adduct not stated")
-        elif _normalise_adduct(candidate_adduct) != _normalise_adduct(context.adduct):
+        candidate_adduct, reason = _declared_value(resolved["adduct"], None, "adduct")
+        if reason is not None:
+            unknown.append(reason)
+        elif candidate_adduct != normalise_adduct(context.adduct):
             excluded.append("adduct mismatch")
 
     if excluded:
@@ -936,6 +955,7 @@ def _assess_eligibility(
         "reason": "; ".join(excluded or unknown) or None,
         "precursor_applied": precursor_applied,
         "precursor_delta": precursor_delta,
+        "ambiguous_fields": ambiguous_fields,
     }
 
 
@@ -1066,6 +1086,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             "excluded": 0,
         }
         exclusion_reasons: dict[str, int] = {}
+        ambiguous_declarations: dict[str, int] = {}
         precursor_gate_applied = False
         references_stating_precursor = 0
         logger.info("Scanning %d spectra in chunks of %d", n_spectra, chunk_size)
@@ -1098,6 +1119,10 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                 )
                 status = str(assessment["status"])
                 eligibility_counts[status] += 1
+                for ambiguous_field in assessment.get("ambiguous_fields", ()):
+                    ambiguous_declarations[ambiguous_field] = (
+                        ambiguous_declarations.get(ambiguous_field, 0) + 1
+                    )
                 precursor_gate_applied = precursor_gate_applied or bool(
                     assessment["precursor_applied"]
                 )
@@ -1158,15 +1183,18 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             lines.append("Query context: " + ", ".join(context_parts))
         else:
             lines.append(
-                "Query context: unavailable (direct peak list; fragment-only "
-                "exploratory ranking, not a context-aware library match)"
+                "Query context: unavailable for eligibility (fragment-only exploratory ranking)"
             )
+        lines.append(
+            "Query precursor activation: " + activation_summary(context.acquisition)
+        )
+        lines.append("Library activation comparability: unknown (not assessed).")
         lines.append(
             f"Scoring method: {_scoring_label(scoring_method, ms2_tolerance_da)}"
         )
         lines.append(
             f"Instrument class: {profile.instrument_class} "
-            f"(MS2 window ±{ms2_tolerance_da:g} Da)"
+            f"(configured MS2 window ±{ms2_tolerance_da:g} Da)"
         )
         lines.append("")
 
@@ -1214,6 +1242,14 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             f"{eligibility_counts['excluded']} excluded before ranking "
             f"(reasons: {reason_text})."
         )
+        if ambiguous_declarations:
+            contradictory = ", ".join(sorted(ambiguous_declarations))
+            lines.append(
+                "Contradictory library declarations are not resolved and no value "
+                f"is taken from them for gates: {contradictory}. The affected "
+                "candidates stay in their own status, and every spelling is kept in "
+                "the record's metadata."
+            )
         lines.append("")
 
         if not hits:
@@ -1261,6 +1297,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             context=context,
             eligibility_counts=eligibility_counts,
             exclusion_reasons=exclusion_reasons,
+            ambiguous_declarations=ambiguous_declarations,
             precursor_gate_applied=precursor_gate_applied,
         )
         lines.append("")
@@ -1383,6 +1420,7 @@ def _search_provenance(
     context: QueryContext,
     eligibility_counts: dict[str, int],
     exclusion_reasons: dict[str, int],
+    ambiguous_declarations: dict[str, int],
     precursor_gate_applied: bool,
 ) -> Provenance:
     """Build the provenance record for one search.
@@ -1408,6 +1446,12 @@ def _search_provenance(
         "query_is_real_data": True,
         "instrument_class": profile.instrument_class,
         "ms2_tolerance_da": profile.ms2_tolerance_da,
+        "ms2_tolerance_used_da": (
+            profile.ms2_tolerance_da
+            if request.scoring_method == "classical"
+            and eligibility_counts["matched"] + eligibility_counts["unknown"] > 0
+            else None
+        ),
         "declared_precursor_tolerance": profile.precursor_tolerance.to_dict(),
         "precursor_tolerance_applied": precursor_gate_applied,
         "precursor_tolerance_used": (
@@ -1416,12 +1460,21 @@ def _search_provenance(
         "precursor_tolerance_reason": (
             "applied to MS2 query with stated precursor"
             if precursor_gate_applied
-            else "not applied: query MS2 precursor context unavailable"
+            else "not applied: no query/reference precursor comparison"
         ),
         "query_context": context.to_dict(),
-        "eligibility_policy": "ms2_precursor_polarity_charge_adduct.v1",
+        "eligibility_policy": "ms2_precursor_polarity_charge_adduct.v2",
         "eligibility_counts": dict(eligibility_counts),
         "eligibility_exclusion_reasons": dict(exclusion_reasons),
+        **(
+            {
+                "library_ambiguous_declarations": dict(
+                    sorted(ambiguous_declarations.items())
+                )
+            }
+            if ambiguous_declarations
+            else {}
+        ),
         "fdr_threshold": profile.fdr_threshold,
         "small_library_threshold": profile.small_library_threshold,
         "instrument_defaults_provenance": profile.provenance,
@@ -1449,6 +1502,12 @@ def _search_provenance(
         parameters["library_records_without_peaks"] = (
             library_info.n_records_without_peaks
         )
+        if library_info.n_repeated_declarations:
+            # Only reported when the file repeats a header key, so ordinary
+            # libraries keep their provenance unchanged.
+            parameters["library_repeated_declarations"] = (
+                library_info.n_repeated_declarations
+            )
         sources.append(
             SourceRef.from_path(
                 library_info.path,
@@ -1458,6 +1517,7 @@ def _search_provenance(
         )
     return provenance_for(
         "search_library",
+        acquisition=context.acquisition,
         parameters=parameters,
         sources=tuple(sources),
         parents=(request.spectrum_reference,) if request.spectrum_reference else (),
@@ -1542,10 +1602,7 @@ def _context_note(context: QueryContext) -> str:
     if context.isolation_window is not None:
         parts.append(f"isolation window {context.isolation_window:g} m/z")
     if not parts:
-        return (
-            "unavailable (direct peak list); the search is fragment-only "
-            "exploratory and not context-aware"
-        )
+        return "unavailable for eligibility (fragment-only exploratory ranking)"
     if not context.usable_for_library_search:
         return ", ".join(parts) + " (precursor gate unavailable)"
     return ", ".join(parts) + " (precursor gate enabled)"
@@ -1758,15 +1815,19 @@ def register_tools(mcp: Any) -> None:
         dispatched.  The chunked scan and similarity ranking use the selected
         library in every case.
 
-        When the query is MS2 and states a precursor m/z, the declared
-        instrument-class precursor tolerance is applied before ranking;
-        candidates whose stated polarity, charge or adduct conflicts with the
-        query are also excluded.  Candidates that omit a field remain ranked but
-        are labelled *unknown*, and a direct peak-list query (no acquisition
-        context) is reported as fragment-only exploratory.  The report and
-        provenance record the eligibility counts, exclusion reasons and only the
-        tolerances actually applied.  Significance is uncalibrated; no
-        statistical error-rate claim is made.
+        When the query is MS2 and states a usable precursor m/z (a finite value
+        greater than zero), the declared instrument-class precursor tolerance is
+        applied before ranking; candidates whose stated polarity, charge or
+        adduct conflicts with the query are also excluded.  A query that states
+        no precursor - or a non-physical one (0, negative, NaN or infinite) -
+        is reported with the gate not applied, as fragment-only exploratory
+        ranking, because such a value cannot be compared with a library
+        precursor.  Candidates that omit a field remain ranked but are labelled
+        *unknown*, and a direct peak-list query (no acquisition context) is
+        reported as fragment-only exploratory.  The report and provenance
+        record the eligibility counts, exclusion reasons and only the tolerances
+        actually applied.  Significance is uncalibrated; no statistical
+        error-rate claim is made.
 
         The MS2 m/z matching window comes from the named `instrument_class`
         (default 'generic'). The class and matching window are stated in the

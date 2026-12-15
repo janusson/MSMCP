@@ -11,8 +11,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - MCP tools return actionable recovery guidance for expected input failures
   while keeping internal diagnostics in server logs.
-- MGF library records retain source TITLE and NAME metadata. NAME is a
-  source-supplied label and a record with only a TITLE keeps its index label.
+- MGF library records retain source NAME and TITLE metadata. The display label
+  uses NAME, then TITLE, then the record index.
 - Wheel and source distributions include the PEP 561 type marker.
 
 ### Security
@@ -51,6 +51,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **PEP 561 marker `py.typed` published in package distribution.** Added
+  `src/msmcp/py.typed` so downstream static type checkers (such as `mypy` and
+  `basedpyright`) recognize `msmcp` as a typed package and analyze its types
+  without requiring custom stubs or raising `import-untyped` errors.
 - **A reproducible workflow example, installation to interpretation.**
   `examples/workflow/` downloads the pinned MassBank `2026.03` release, verifies
   its SHA-256 before reading it, and derives a small deterministic subset with a
@@ -61,6 +65,19 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   never committed; the derived files are gitignored.
 
 ### Changed
+
+- **A library record the scorer cannot use is refused where it is read, not
+  inside the search job.** Every reader accepted a peak whose value merely
+  *parsed*: `110.0713 nan` became a peak, the library probe passed, the search
+  was dispatched, and the scan then died with
+  `ValueError: reference peak [0] has non-finite intensity (nan)` — an internal
+  fault naming neither the library nor the record. Library peaks now cross the
+  same domain the scorers require (finite positive m/z, finite non-negative
+  intensity) at the reader, so MSP reports the line, MGF the library spectrum
+  index and SQLite the spectrum id, and a bad first record refuses the call
+  before dispatch like every other malformed library. Acquisition ingestion is
+  unchanged: it still preserves what the file declares, because QC reports
+  non-finite and negative intensities instead of presenting a cleaned-up file.
 
 - **An unreadable library path is refused, not answered from a fabricated
   library.** `search_library` substituted a deterministic synthetic library
@@ -76,6 +93,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   library is used, the report banner and the provenance both record it.
   **Behaviour change:** a path in an unsupported format that previously returned
   a report now fails.
+- **The workflow example documents where it reads and writes.**
+  `examples/workflow/README.md` now lists `--data`, `--out` and `--server`,
+  separates the gitignored in-checkout defaults from data prepared elsewhere,
+  and states what a successful run prints so a reader can tell a working
+  checkout from a broken one. `run_workflow.py` creates the report's parent
+  directory and carries help text for both paths.
 - **Seed the placeholder library from the file name, not the checkout path.**
   `_library_spec` now derives its `(n_spectra, seed)` from
   `Path(database_file).name`. The synthetic fallback never opens the file, so
@@ -95,9 +118,46 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   advertised tool surface, the reported version against the installed
   distribution, and a clean shutdown on stdin EOF. `tests/test_search.py` pins
   the placeholder-library seed against the checkout path.
+- **`compute_cosine` and library search are pinned to the same score.** The
+  greedy matcher exists twice — `msmcp.tools.similarity._match_peaks` for the
+  tool, `msmcp.models.scoring.ClassicalScorer` for a library scan — and nothing
+  compared them, so a change to either tie-break, window edge or normalisation
+  could have made the same pair of spectra score differently in the two tools.
+  `tests/test_scorer_parity.py` now asserts one score for randomised, tie-heavy,
+  all-zero and window-edge inputs at four tolerances. It fails if either the
+  inclusive window edge or the all-peaks normalisation drifts.
 
 ### Fixed
 
+- **`load_spectrum` no longer returns a spectrum with a null source digest.**
+  The tool captured provenance with the shared 64 MiB digest default even
+  though its input policy admits files up to `MSMCP_MAX_FILE_SIZE_BYTES`
+  (500 MiB by default), so any readable source between those bounds was
+  returned with `digest: null`. The content digest now uses the same explicit
+  file-size budget as `extract_chromatograms`, the source identity is checked
+  before parsing and after hashing, and a source whose complete SHA-256 cannot
+  be established is refused instead of returned unverifiable. The digest binds
+  exact bytes, not who produced the file. Documentation and error text now say
+  "content digest" rather than "authentication".
+- **A conforming mzML with an extra per-peak array is read, not refused.**
+  The reader required every `binaryDataArray` to be *either* m/z or intensity
+  and raised `MalformedFileError` otherwise, but that also fires for an array
+  claiming *neither* — which mzML permits and producers routinely emit: ion
+  mobility (`MS:1002816` mean / `MS:1003154` deconvoluted, standard in
+  timsTOF, DTIMS and FAIMS exports), charge (`MS:1000516`) and
+  signal-to-noise (`MS:1000517`).
+  Such a file was reported as corrupt and every mzML-reading tool —
+  `load_mzml_summary`, `list_spectra`, `load_spectrum`, `generate_qc_summary`,
+  `extract_chromatograms` and `search_library`'s file query — was blocked by
+  it. Unscored per-peak arrays are now skipped, while an array that claims
+  *both* roles is still refused and a spectrum with no m/z or intensity array
+  still raises. This is compatibility with such files only. A skipped array is
+  not decoded, length- or encoding-checked, interpreted, scored or reported, so
+  analyses that depend on its values are not supported. Skipping is not
+  scientifically neutral in general: it is appropriate only when the retained
+  peaks do not depend on the skipped array. Compatibility with native
+  ion-mobility acquisitions is not verified, and this entry does not add
+  ion-mobility, charge or signal-to-noise analysis.
 - **Say why the precursor gate did not run.** The search report printed "the
   query does not state a usable MS2 precursor m/z" whenever no candidate was
   precursor-checked — including when the query *did* state one and the library
@@ -107,6 +167,59 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   the comparison. New tests pin all four states and the trap where a library
   written with `PEPMASS` instead of `PrecursorMZ` silently loses every
   precursor while the search still returns hits.
+- **A non-physical query precursor is no longer used as a context gate.** A
+  query spectrum declaring `PEPMASS=0` crashed the scan with
+  `ZeroDivisionError`, and a declared `nan`/`inf` precursor excluded every
+  library candidate, so the report read as "no candidate matches this
+  precursor". A declared precursor is now usable only when it is finite and
+  positive; otherwise the gate is not applied, the ranking is reported as
+  fragment-only exploratory, and every candidate stays ranked as *unknown*.
+  New tests pin the rule on `QueryContext`, on the eligibility decision, and
+  end to end from an MGF file.
+- **MSP metadata selection is deterministic, and record boundaries are read
+  correctly for header aliases.** The MSP reader chose between duplicate
+  spellings of a field (`Name:`/`Compound:`, `Formula:`/`MF:`/`MolFormula:`,
+  `PrecursorMZ:`/`PMZ:`, `Ionmode:`/`IonizationMode:`/`Polarity:`) by iterating
+  a `frozenset`, whose order depends on `PYTHONHASHSEED`, so one file could
+  yield different names or ion modes between server runs. The selection now
+  follows a fixed, documented order. A second name-class line inside one
+  record's header (`Name:` then `Compound:`, or the reverse) no longer starts a
+  new spectrum, so the first declaration is not discarded and record indices
+  are correct. A header key repeated within one record keeps its later value,
+  as before, and the repetition is counted as `repeated_declarations` in the
+  library description and in the search provenance when it occurs. Where the
+  spellings of a name disagree, the display name follows the fixed precedence and
+  every spelling is kept in the record's metadata. Contradictory scientific
+  declarations are handled by the next entry.
+- **Contradictory library declarations no longer select a value for gates.**
+  When a record's polarity, precursor m/z, formula, charge or adduct is declared
+  more than once with different values, the reader now reports the field as
+  *ambiguous* and supplies no scalar value for it, instead of taking the first
+  spelling in a fixed order. Equivalent declarations (for example `P` and
+  `positive`, `2+` and `+2`, `C8H10N4O2` and `C8 H10 N4 O2`, or precursor values
+  that are numerically equal) still resolve to one value. A declaration that
+  cannot be interpreted is reported as *invalid*, which also supplies no value:
+  formulas with isotope labels or unknown symbols, zero element counts, and
+  non-finite or non-positive precursor m/z. Eligibility labels an ambiguous or
+  invalid candidate as *unknown*, with a reason that names the field, so it is
+  neither matched nor excluded on that field. The search policy identifier moves
+  from `ms2_precursor_polarity_charge_adduct.v1` to `.v2` because candidates
+  that a fixed precedence used to exclude on a silently chosen value are now
+  unknown. Results generated under `.v1` are not reinterpreted. Every declaration
+  stays in metadata, and the report and provenance state when contradictions were
+  found.
+- **A declared scalar must be a usable value, or the file is malformed.**
+  `msmcp.mgf` reported `RTINSECONDS=1e309` as `retention_time=inf` and
+  `PEPMASS=inf`/`0`/`nan` as a precursor, while `msmcp.mzml` already refused a
+  non-finite `scan start time`. Both readers now apply one rule at the
+  boundary: a *declared* retention time must be finite, and a *declared*
+  selected-ion m/z must be finite and greater than zero. Anything else raises
+  `MalformedFileError` naming the field (and, for mzML, the spectrum) instead
+  of being reported as `None` — which would hide the corrupt value — or as
+  `inf`/`nan`, which would present it as a measurement to `list_spectra`, QC and
+  the search's precursor gate. An *absent* field still yields `None`, so no
+  value is invented. The optional MassFlow/imzML reader is unchanged: its
+  scalars come from the backend, not from mzML cvParams.
 
 
 ## [1.0.2] - 2026-11-09
@@ -567,3 +680,15 @@ string rather than opening it, and every report says so.
   bound nested in an `anyOf` union as well as at the top level. An optional
   parameter (`X | None`) carries its keywords inside the union, so a
   top-level-only lookup would silently stop checking its bounds.
+- **The isotope report says which isotope its M row is built from.**
+  `annotate_isotopes` anchors each element's envelope on the lightest stable
+  isotope, which is also the most abundant one for every tabulated element
+  except Fe (⁵⁴Fe 5.85 % vs ⁵⁶Fe 91.75 %) and Se (⁷⁴Se 0.89 % vs ⁸⁰Se
+  49.61 %). For those formulas the quoted monoisotopic mass is therefore not
+  the IUPAC value — ferrocene reads 184.0179 Da against the IUPAC 186.0132 Da,
+  which the same table already prints as `M+2` — and a reader checking a
+  proposed formula against a reference mass had no way to know. The report now
+  states the convention and names the heavier, most abundant isotope; the
+  anchoring itself is unchanged, because showing the lighter isotopologues needs
+  rows below `M`, which is a separate decision. Relatedly, the docstring that
+  described ⁵⁷Fe as Δn = 4 now names ⁵⁸Fe, matching the table.

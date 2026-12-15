@@ -40,12 +40,9 @@ change when the worker exits.  ``forget`` and ``shutdown`` follow the same
 rule.  Nothing here terminates a thread: a callable that never returns holds
 its slot for the life of the process.
 
-Residual limitation: the slot is held only when cancellation goes through
-:meth:`LocalAsyncExecutor.cancel`, ``forget`` or ``shutdown``.  If the job's
-internal asyncio task is cancelled from outside the executor, for example when
-the event loop is torn down, the slot is released while the thread may still be
-running.  At loop teardown the slot no longer matters, and the loop still waits
-for its worker threads.
+The slot is also held if the job's internal asyncio task is cancelled from
+outside the executor: the cancelled task drains its shielded worker before the
+semaphore is released.
 """
 
 from __future__ import annotations
@@ -210,6 +207,7 @@ class _Record:
     deadline: float | None = None
     task: asyncio.Task[None] | None = None
     cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
+    expiry_scheduled: bool = False
 
 
 def _iso(timestamp: float) -> str:
@@ -412,7 +410,30 @@ class LocalAsyncExecutor(JobExecutor):
                 record.phase = "running"
                 record.status_message = "running"
                 record.updated_at = self._clock()
-                value = await asyncio.to_thread(fn)
+                worker = asyncio.create_task(asyncio.to_thread(fn))
+                try:
+                    value = await asyncio.shield(worker)
+                except asyncio.CancelledError:
+                    # Cancelling the job task cannot interrupt to_thread.
+                    # Keep the semaphore while the underlying thread finishes,
+                    # including if cancellation is requested repeatedly.
+                    while not worker.done():
+                        try:
+                            await asyncio.shield(worker)
+                        except asyncio.CancelledError:
+                            continue
+                        except Exception as exc:
+                            # A late worker failure must not change the already
+                            # cancelled result or release the slot prematurely.
+                            logger.debug(
+                                "Discarded late %s from cancelled job %s",
+                                type(exc).__name__,
+                                record.job_id,
+                            )
+                            break
+                    if not worker.cancelled():
+                        worker.exception()  # Retrieve a possible late error.
+                    raise
                 if record.cancel_event.is_set():
                     return
                 record.value = value
@@ -463,8 +484,11 @@ class LocalAsyncExecutor(JobExecutor):
         afterwards it is removed so a long-running server never accumulates
         unbounded state.
         """
-        if record.ttl_seconds is None:
+        if record.ttl_seconds is None or self._records.get(record.job_id) is not record:
             return
+        if record.expiry_scheduled:
+            return
+        record.expiry_scheduled = True
         task = asyncio.create_task(
             self._expire_later(record.job_id, record.ttl_seconds)
         )

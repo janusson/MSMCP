@@ -7,10 +7,14 @@ user already has on disk, in a format they already have it in.
 
 The readers include **MSP / NIST-style text**, the interchange format most
 commercial and public libraries ship as; MGF; and a read-only SQLite peak store.
-The text readers are deliberately strict: a peak line that does not parse raises
-:class:`~msmcp.errors.MalformedFileError` rather than being skipped, and a
-``Num Peaks`` header that disagrees with the peak lines read is an error, because
-silently dropping or inventing peaks would change the science.
+The readers are deliberately strict: a peak line that does not parse raises
+:class:`~msmcp.errors.MalformedFileError` rather than being skipped, a
+``Num Peaks`` header that disagrees with the peak lines read is an error, and a
+peak outside the scoring domain (non-finite or non-positive m/z, non-finite or
+negative intensity) is refused with the record named, because silently
+dropping, repairing or inventing peaks would change the science.  Acquisitions
+are not read through this module, so that strictness does not extend to them:
+ingestion still preserves what an acquisition file declares.
 
 Every path crosses the same :class:`~msmcp.security.SecurityPolicy` as
 acquisitions — allowed root (symlinks resolved), file-size limit — and is opened
@@ -29,10 +33,11 @@ readers can be added without touching the search pipeline.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -83,16 +88,21 @@ _HEADER_RE: Final[re.Pattern[str]] = re.compile(
 _QUOTED_RE: Final[re.Pattern[str]] = re.compile(r'"[^"]*"')
 
 # Normalised (letters/digits only, uppercased) header keys the reader interprets.
-_NAME_KEYS: Final[frozenset[str]] = frozenset({"NAME", "COMPOUND"})
-_FORMULA_KEYS: Final[frozenset[str]] = frozenset({"FORMULA", "MF", "MOLFORMULA"})
-_PRECURSOR_KEYS: Final[frozenset[str]] = frozenset({"PRECURSORMZ", "PMZ"})
-_NUM_PEAKS_KEYS: Final[frozenset[str]] = frozenset({"NUMPEAKS"})
-_ION_MODE_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "IONMODE",
-        "IONIZATIONMODE",
-        "POLARITY",
-    }
+#
+# They are ordered tuples, never sets: a record may state the same field under
+# two spellings (``Name:`` and ``Compound:``), and the first match wins.  Set
+# iteration is hash-ordered, so a set here would make the parsed value depend on
+# the process's ``PYTHONHASHSEED`` - the same library would report a different
+# compound name, formula or ion mode from one run to the next.  The order below
+# is the documented precedence.
+_NAME_KEYS: Final[tuple[str, ...]] = ("NAME", "COMPOUND")
+_FORMULA_KEYS: Final[tuple[str, ...]] = ("FORMULA", "MF", "MOLFORMULA")
+_PRECURSOR_KEYS: Final[tuple[str, ...]] = ("PRECURSORMZ", "PMZ")
+_NUM_PEAKS_KEYS: Final[tuple[str, ...]] = ("NUMPEAKS",)
+_ION_MODE_KEYS: Final[tuple[str, ...]] = (
+    "IONMODE",
+    "IONIZATIONMODE",
+    "POLARITY",
 )
 
 
@@ -172,6 +182,7 @@ class LibraryInfo:
     digest: str | None
     size_bytes: int | None
     n_records_without_peaks: int = 0
+    n_repeated_declarations: int = 0
 
 
 @dataclass(slots=True)
@@ -180,6 +191,8 @@ class MSPParseStats:
 
     spectra: int = 0
     records_without_peaks: int = 0
+    repeated_declarations: int = 0
+    """Header keys declared again within one record; the later value is kept."""
 
 
 # ---------------------------------------------------------------------------
@@ -229,6 +242,48 @@ class LibraryProvider(ABC):
 
 
 # ---------------------------------------------------------------------------
+# Peak domain shared by every library reader
+# ---------------------------------------------------------------------------
+def _require_scorable_peaks(peaks: Iterable[Sequence[float]], where: str) -> None:
+    """Refuse library peaks the scoring domain does not admit, naming *where*.
+
+    A library record feeds a cosine scorer directly, and every scorer requires
+    finite positive m/z values with finite non-negative intensities
+    (:func:`msmcp.models.scoring._validate_peak_list`).  The query half of the
+    pipeline is refused at exactly that boundary before a job is dispatched;
+    a library record must be refused where it is read, so the failure names the
+    record that is unusable instead of aborting the dispatched scan with
+    ``ValueError: reference peak [0] has non-finite intensity`` — an internal
+    fault that identifies neither the library nor the record.
+
+    The check is on the *library* boundary only.  Acquisition ingestion keeps
+    preserving the arrays a file actually contains, because QC reports
+    non-finite and negative intensities rather than presenting a cleaned-up
+    file, so the text parsers themselves stay permissive.
+    """
+    for position, peak in enumerate(peaks, start=1):
+        try:
+            mz, intensity = float(peak[0]), float(peak[1])
+        except (TypeError, ValueError, IndexError) as exc:
+            # The declared type is not a guarantee here: a SQLite ``REAL``
+            # column is nullable, so a NULL arrives as ``None``.
+            raise MalformedFileError(
+                f"{where}, peak {position}, is not a numeric "
+                f"(m/z, intensity) pair: {peak!r}"
+            ) from exc
+        if not math.isfinite(mz) or mz <= 0.0:
+            raise MalformedFileError(
+                f"{where}, peak {position}, has a non-positive or non-finite "
+                f"m/z: {mz!r}"
+            )
+        if not math.isfinite(intensity) or intensity < 0.0:
+            raise MalformedFileError(
+                f"{where}, peak {position}, has a negative or non-finite "
+                f"intensity: {intensity!r}"
+            )
+
+
+# ---------------------------------------------------------------------------
 # MSP / NIST-style text
 # ---------------------------------------------------------------------------
 def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
@@ -251,6 +306,9 @@ def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
     never reinterpreted as something shorter than what it actually says.  An
     optional trailing annotation in double quotes is ignored, and a group that
     does not yield two numeric fields is a malformed line, not a peak to skip.
+    A pair that parses but is not a usable peak — a non-finite or non-positive
+    m/z, a non-finite or negative intensity — is refused by
+    :func:`_require_scorable_peaks` with the line number.
     """
     cleaned = _QUOTED_RE.sub(" ", line)
     pairs: list[tuple[float, float]] = []
@@ -278,6 +336,7 @@ def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
                 f"MSP peak line {line_number} is not '<m/z> <intensity>': {line!r}"
             )
         pairs.append(_pair(parts[0], parts[1], line, line_number))
+    _require_scorable_peaks(pairs, f"MSP peak line {line_number}")
     return pairs
 
 
@@ -291,6 +350,363 @@ def _pair(
         raise MalformedFileError(
             f"MSP peak line {line_number} has a non-numeric value: {line!r}"
         ) from exc
+
+
+# ---------------------------------------------------------------------------
+# Declared-value resolution (#125)
+# ---------------------------------------------------------------------------
+# A record may declare one field under several spellings (``Formula:`` and
+# ``MF:``), or repeat a key.  Every declaration stays in ``metadata``.  What those
+# declarations establish is decided here, one order-independent rule per field:
+#
+#   absent      no declaration of the field is present
+#   declared    one distinct usable value
+#   equivalent  several declarations that agree under the field's equivalence rule
+#   ambiguous   two or more distinct usable values: no value is selected
+#   invalid     declarations are present, but none is interpretable
+#
+# Only ``declared`` and ``equivalent`` yield a value.  An ambiguous or invalid
+# field yields none, so a contradiction is never read as evidence for or against
+# a compatibility gate.  The name is a display label, not a gate: an ambiguous
+# name keeps a deterministic display spelling (the first in precedence order),
+# and every spelling stays in ``metadata``.
+
+ELEMENT_SYMBOLS: Final[frozenset[str]] = frozenset(
+    [
+        "H",
+        "He",
+        "Li",
+        "Be",
+        "B",
+        "C",
+        "N",
+        "O",
+        "F",
+        "Ne",
+        "Na",
+        "Mg",
+        "Al",
+        "Si",
+        "P",
+        "S",
+        "Cl",
+        "Ar",
+        "K",
+        "Ca",
+        "Sc",
+        "Ti",
+        "V",
+        "Cr",
+        "Mn",
+        "Fe",
+        "Co",
+        "Ni",
+        "Cu",
+        "Zn",
+        "Ga",
+        "Ge",
+        "As",
+        "Se",
+        "Br",
+        "Kr",
+        "Rb",
+        "Sr",
+        "Y",
+        "Zr",
+        "Nb",
+        "Mo",
+        "Tc",
+        "Ru",
+        "Rh",
+        "Pd",
+        "Ag",
+        "Cd",
+        "In",
+        "Sn",
+        "Sb",
+        "Te",
+        "I",
+        "Xe",
+        "Cs",
+        "Ba",
+        "La",
+        "Ce",
+        "Pr",
+        "Nd",
+        "Pm",
+        "Sm",
+        "Eu",
+        "Gd",
+        "Tb",
+        "Dy",
+        "Ho",
+        "Er",
+        "Tm",
+        "Yb",
+        "Lu",
+        "Hf",
+        "Ta",
+        "W",
+        "Re",
+        "Os",
+        "Ir",
+        "Pt",
+        "Au",
+        "Hg",
+        "Tl",
+        "Pb",
+        "Bi",
+        "Po",
+        "At",
+        "Rn",
+        "Fr",
+        "Ra",
+        "Ac",
+        "Th",
+        "Pa",
+        "U",
+        "Np",
+        "Pu",
+        "Am",
+        "Cm",
+        "Bk",
+        "Cf",
+        "Es",
+        "Fm",
+        "Md",
+        "No",
+        "Lr",
+        "Rf",
+        "Db",
+        "Sg",
+        "Bh",
+        "Hs",
+        "Mt",
+        "Ds",
+        "Rg",
+        "Cn",
+        "Nh",
+        "Fl",
+        "Mc",
+        "Lv",
+        "Ts",
+        "Og",
+    ]
+)
+_CHARGE_KEYS: Final[tuple[str, ...]] = ("CHARGE", "PRECURSORCHARGE", "IONCHARGE", "Z")
+_ADDUCT_KEYS: Final[tuple[str, ...]] = (
+    "ADDUCT",
+    "PRECURSORTYPE",
+    "PRECURSORIONTYPE",
+    "IONTYPE",
+)
+_FORMULA_SYNTAX: Final = re.compile(r"(?:[A-Z][a-z]?\d*)+")
+_FORMULA_TERM: Final = re.compile(r"([A-Z][a-z]?)(\d*)")
+_SIGNED_CHARGE: Final = re.compile(r"([+-]?)(\d+)([+-]?)")
+_USABLE_STATUSES: Final[frozenset[str]] = frozenset({"declared", "equivalent"})
+
+
+@dataclass(frozen=True, slots=True)
+class Resolution:
+    """What the declarations of one field establish.
+
+    ``value`` is set only for ``declared`` and ``equivalent``.  ``declarations``
+    keeps every ``(key, raw value)`` pair in source order.  ``unusable`` counts
+    declarations that were present but not interpretable, whatever the status.
+    """
+
+    status: str
+    value: str | float | int | None
+    declarations: tuple[tuple[str, str], ...] = ()
+    unusable: int = 0
+
+
+def _declarations(
+    metadata: Mapping[str, str], keys: tuple[str, ...]
+) -> tuple[tuple[str, str], ...]:
+    """The non-empty declarations of one field, in source order."""
+    wanted = frozenset(keys)
+    return tuple(
+        (key, value.strip())
+        for key, value in metadata.items()
+        if _normalise_key(key) in wanted and value.strip()
+    )
+
+
+def _precedence(
+    declarations: tuple[tuple[str, str], ...], keys: tuple[str, ...]
+) -> str:
+    """The raw value of the declaration whose key ranks highest in *keys*."""
+    return min(declarations, key=lambda kv: keys.index(_normalise_key(kv[0])))[1]
+
+
+def _parse_formula(raw: str) -> tuple[tuple[str, int], ...] | None:
+    """Element counts of a plain formula, or ``None`` if it is not one.
+
+    Only plain element-count syntax is interpreted.  Isotope labels, charges,
+    parentheses, hydrates, zero counts and unknown symbols are not, because
+    collapsing them would invent a chemical identity.
+    """
+    compact = "".join(raw.split())
+    if _FORMULA_SYNTAX.fullmatch(compact) is None:
+        return None
+    counts: dict[str, int] = {}
+    for symbol, digits in _FORMULA_TERM.findall(compact):
+        if symbol not in ELEMENT_SYMBOLS:
+            return None
+        count = int(digits) if digits else 1
+        if count == 0:
+            return None
+        counts[symbol] = counts.get(symbol, 0) + count
+    return tuple(sorted(counts.items()))
+
+
+def _parse_signed_charge(raw: str) -> int | None:
+    """A signed charge such as ``2+``, ``+2``, ``-2`` or ``2``; ``None`` if invalid."""
+    match = _SIGNED_CHARGE.fullmatch("".join(raw.split()))
+    if match is None:
+        return None
+    lead, digits, trail = match.groups()
+    if (lead and trail) or int(digits) == 0:
+        return None
+    magnitude = int(digits)
+    return -magnitude if "-" in (lead, trail) else magnitude
+
+
+def _resolve_name(metadata: Mapping[str, str]) -> Resolution:
+    decls = _declarations(metadata, _NAME_KEYS)
+    if not decls:
+        return Resolution("absent", None)
+    spellings = {" ".join(raw.casefold().split()) for _, raw in decls}
+    display = _precedence(decls, _NAME_KEYS)
+    if len(spellings) > 1:
+        return Resolution("ambiguous", display, decls)
+    return Resolution("declared" if len(decls) == 1 else "equivalent", display, decls)
+
+
+def _resolve_formula(metadata: Mapping[str, str]) -> Resolution:
+    decls = _declarations(metadata, _FORMULA_KEYS)
+    if not decls:
+        return Resolution("absent", None)
+    identities: set[tuple[str, object]] = set()
+    unusable = 0
+    for _, raw in decls:
+        counts = _parse_formula(raw)
+        if counts is None:
+            unusable += 1
+            identities.add(("raw", "".join(raw.split())))
+        else:
+            identities.add(("counts", counts))
+    if len(identities) > 1:
+        return Resolution("ambiguous", None, decls, unusable)
+    if unusable == len(decls):
+        return Resolution("invalid", None, decls, unusable)
+    status = "declared" if len(decls) - unusable == 1 else "equivalent"
+    return Resolution(status, _precedence(decls, _FORMULA_KEYS), decls, unusable)
+
+
+def _resolve_polarity(metadata: Mapping[str, str]) -> Resolution:
+    decls = _declarations(metadata, _ION_MODE_KEYS)
+    if not decls:
+        return Resolution("absent", None)
+    usable = {_polarity_from_ion_mode(raw) for _, raw in decls} - {None}
+    unusable = sum(1 for _, raw in decls if _polarity_from_ion_mode(raw) is None)
+    if not usable:
+        return Resolution("invalid", None, decls, unusable)
+    if len(usable) > 1:
+        return Resolution("ambiguous", None, decls, unusable)
+    status = "declared" if len(decls) - unusable == 1 else "equivalent"
+    return Resolution(status, usable.pop(), decls, unusable)
+
+
+def _resolve_precursor(metadata: Mapping[str, str]) -> Resolution:
+    decls = _declarations(metadata, _PRECURSOR_KEYS)
+    if not decls:
+        return Resolution("absent", None)
+    numbers: list[float] = []
+    unusable = 0
+    for _, raw in decls:
+        number = _to_float_or_none(raw)
+        if number is None or not math.isfinite(number) or number <= 0.0:
+            unusable += 1
+        else:
+            numbers.append(number)
+    if not numbers:
+        return Resolution("invalid", None, decls, unusable)
+    if len(set(numbers)) > 1:
+        return Resolution("ambiguous", None, decls, unusable)
+    status = "declared" if len(decls) - unusable == 1 else "equivalent"
+    return Resolution(status, numbers[0], decls, unusable)
+
+
+def _resolve_charge(metadata: Mapping[str, str]) -> Resolution:
+    decls = _declarations(metadata, _CHARGE_KEYS)
+    if not decls:
+        return Resolution("absent", None)
+    charges: list[int] = []
+    unusable = 0
+    for _, raw in decls:
+        charge = _parse_signed_charge(raw)
+        if charge is None:
+            unusable += 1
+        else:
+            charges.append(charge)
+    if not charges:
+        return Resolution("invalid", None, decls, unusable)
+    if len(set(charges)) > 1:
+        return Resolution("ambiguous", None, decls, unusable)
+    status = "declared" if len(decls) - unusable == 1 else "equivalent"
+    return Resolution(status, charges[0], decls, unusable)
+
+
+def _resolve_adduct(metadata: Mapping[str, str]) -> Resolution:
+    decls = _declarations(metadata, _ADDUCT_KEYS)
+    if not decls:
+        return Resolution("absent", None)
+    forms = {normalise_adduct(raw) for _, raw in decls} - {""}
+    unusable = sum(1 for _, raw in decls if not normalise_adduct(raw))
+    if not forms:
+        return Resolution("invalid", None, decls, unusable)
+    if len(forms) > 1:
+        return Resolution("ambiguous", None, decls, unusable)
+    status = "declared" if len(decls) - unusable == 1 else "equivalent"
+    return Resolution(status, forms.pop(), decls, unusable)
+
+
+def normalise_adduct(value: str) -> str:
+    """Compare adducts without depending on spaces or bracket style."""
+    return "".join(character for character in value.upper() if character.isalnum())
+
+
+def resolve_declarations(metadata: Mapping[str, str]) -> dict[str, Resolution]:
+    """Resolve every comparability-relevant field of one record's metadata.
+
+    The result does not depend on the order of the metadata mapping; only the
+    ``declarations`` tuples keep source order.
+    """
+    return {
+        "name": _resolve_name(metadata),
+        "formula": _resolve_formula(metadata),
+        "polarity": _resolve_polarity(metadata),
+        "precursor_mz": _resolve_precursor(metadata),
+        "charge": _resolve_charge(metadata),
+        "adduct": _resolve_adduct(metadata),
+    }
+
+
+def usable_value(resolution: Resolution) -> str | float | int | None:
+    """The value a resolution may supply to a scalar field, or ``None``."""
+    return resolution.value if resolution.status in _USABLE_STATUSES else None
+
+
+def _as_float(value: str | float | int | None) -> float | None:
+    if isinstance(value, float | int) and not isinstance(value, bool):
+        return float(value)
+    return None
+
+
+def _as_text(value: str | float | int | None) -> str | None:
+    return value if isinstance(value, str) else None
 
 
 def _build_spectrum(
@@ -316,7 +732,8 @@ def _build_spectrum(
     :class:`~msmcp.errors.MalformedFileError`, including the case where it
     declares peaks and none follow.
     """
-    name = _first(fields, _NAME_KEYS) or ""
+    resolved = resolve_declarations(fields)
+    name = str(resolved["name"].value or "")
 
     declared_raw = _first(fields, _NUM_PEAKS_KEYS)
     if declared_raw is not None:
@@ -340,20 +757,48 @@ def _build_spectrum(
     return LibrarySpectrum(
         index=index,
         compound_name=name,
-        precursor_mz=_to_float_or_none(_first(fields, _PRECURSOR_KEYS)),
-        formula=_first(fields, _FORMULA_KEYS),
+        precursor_mz=_as_float(usable_value(resolved["precursor_mz"])),
+        formula=_as_text(usable_value(resolved["formula"])),
         peaks=tuple(peaks),
-        polarity=_polarity_from_ion_mode(_first(fields, _ION_MODE_KEYS)),
+        polarity=_as_text(usable_value(resolved["polarity"])),
         metadata=MappingProxyType(dict(fields)),
     )
 
 
-def _first(fields: dict[str, str], keys: frozenset[str]) -> str | None:
-    """Return the first value whose normalised key is in *keys*."""
+def _first(fields: dict[str, str], keys: tuple[str, ...]) -> str | None:
+    """Return the value of the highest-precedence key that *fields* carries.
+
+    *keys* is the precedence order (see the module-level key tables), so the
+    chosen value never depends on dictionary or set iteration order.
+    """
     for key in keys:
         if key in fields:
             return fields[key]
     return None
+
+
+def _opens_record(
+    fields: dict[str, str], peaks: list[tuple[float, float]], key: str
+) -> bool:
+    """Whether a name-class header line starts a new spectrum.
+
+    A name-class key (``Name``, ``Compound``, ...) normally opens a record, and
+    a blank line also separates records.  Two spellings of the name in one
+    header block are aliases of one identity, so a second, *different* spelling
+    inside the header (no peak lines yet, no name-class key of that spelling yet)
+    belongs to the current record.  Every other case opens a new record:
+
+    - the record already has peak lines, so it is complete;
+    - the same spelling is repeated, which cannot be an alias of itself;
+    - the header has no name-class key yet, so the line starts the next record
+      written without a blank separator.
+
+    Repeated non-name keys such as ``Synon`` never open a record; they are
+    counted by :class:`MSPParseStats` instead.
+    """
+    if peaks or key in fields:
+        return True
+    return not any(existing in _NAME_KEYS for existing in fields)
 
 
 def iter_msp_spectra(
@@ -361,8 +806,11 @@ def iter_msp_spectra(
 ) -> Iterator[LibrarySpectrum]:
     """Stream :class:`LibrarySpectrum` objects from an MSP file.
 
-    Records are separated by a blank line or by the next ``Name:`` line.  The
-    reader raises on any malformed peak line or mismatched ``Num Peaks`` header,
+    Records are separated by a blank line, or by a name-class header line that
+    cannot be an alias of the current record's header (see :func:`_opens_record`).
+    A header key declared again within one record keeps its later value, and the
+    repetition is counted in *stats* as ``repeated_declarations``.  The reader
+    raises on any malformed peak line or mismatched ``Num Peaks`` header,
     so a corrupt record is never silently repaired; a record that holds no peaks
     at all is skipped, and counted in *stats* when one is supplied, rather than
     invented or treated as fatal.
@@ -406,11 +854,19 @@ def iter_msp_spectra(
                     continue
 
                 key = _normalise_key(match.group(1))
-                if key in _NAME_KEYS and have_content:
+                if (
+                    key in _NAME_KEYS
+                    and have_content
+                    and _opens_record(fields, peaks, key)
+                ):
                     # A new record without a separating blank line.
                     yield from _emit()
                     index += 1
                     fields, peaks = {}, []
+                if key in fields and stats is not None:
+                    # A repeated declaration keeps the later value, as before;
+                    # the count makes that loss observable.
+                    stats.repeated_declarations += 1
                 fields[key] = match.group(2).strip()
                 have_content = True
 
@@ -449,6 +905,7 @@ class MSPLibraryProvider(LibraryProvider):
             digest=file_digest(self._path),
             size_bytes=size,
             n_records_without_peaks=stats.records_without_peaks,
+            n_repeated_declarations=stats.repeated_declarations,
         )
 
     def iter_spectra(self, chunk_size: int = 2000) -> Iterator[list[LibrarySpectrum]]:
@@ -497,6 +954,9 @@ class MGFLibraryProvider(LibraryProvider):
             peaks = list(
                 zip(spectrum.mz.tolist(), spectrum.intensity.tolist(), strict=True)
             )
+            _require_scorable_peaks(
+                peaks, f"MGF library spectrum #{spectrum.index or 0}"
+            )
 
             metadata: dict[str, str] = {}
             if spectrum.ms_level is not None:
@@ -514,7 +974,11 @@ class MGFLibraryProvider(LibraryProvider):
 
             lib_spectrum = LibrarySpectrum(
                 index=spectrum.index or 0,
-                compound_name=fields.get("NAME") or f"Spectrum {spectrum.index or 0}",
+                compound_name=(
+                    fields.get("NAME")
+                    or fields.get("TITLE")
+                    or f"Spectrum {spectrum.index or 0}"
+                ),
                 precursor_mz=spectrum.precursor_mz,
                 formula=None,
                 peaks=tuple(peaks),
@@ -708,6 +1172,9 @@ class SQLiteLibraryProvider(LibraryProvider):
                                 )
                             metadata = cast(dict[str, str], decoded)
 
+                        _require_scorable_peaks(
+                            peaks_by_id[sid], f"SQLite spectrum {sid}"
+                        )
                         lib_spectrum = LibrarySpectrum(
                             index=sid,
                             compound_name=name or f"Spectrum {sid}",
