@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from conftest import _mzml_xml  # type: ignore[import-not-found]
 
+from msmcp import ingest
 from msmcp.errors import InaccessiblePathError, MalformedFileError
 from msmcp.mzml import Spectrum
 from msmcp.security import SecurityPolicy
@@ -44,7 +45,7 @@ class TestQC:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         policy = SecurityPolicy(allowed_root=valid_mzml.parent, max_spectra=1)
-        source = qc.ingest.resolve_source(valid_mzml, policy)
+        source = ingest.resolve_source(valid_mzml, policy)
         first = next(source.iter_spectra())
         empty = replace(first, mz=np.array([]), intensity=np.array([]))
         closed: list[bool] = []
@@ -64,7 +65,7 @@ class TestQC:
 
         monkeypatch.setattr(qc, "DEFAULT_POLICY", policy)
         monkeypatch.setattr(
-            qc.ingest, "resolve_source", lambda _path, _policy: SparseImagingSource()
+            ingest, "resolve_source", lambda _path, _policy: SparseImagingSource()
         )
         with pytest.raises(MalformedFileError, match="later pixels may contain signal"):
             qc_tools["generate_qc_summary"](str(valid_mzml))
@@ -321,7 +322,7 @@ class TestQC:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         policy = SecurityPolicy(allowed_root=valid_mzml.parent, max_spectra=2)
-        real_source = qc.ingest.resolve_source(valid_mzml, policy)
+        real_source = ingest.resolve_source(valid_mzml, policy)
         first_two = list(real_source.iter_spectra())[:2]
 
         class SourceAtLimit:
@@ -334,7 +335,7 @@ class TestQC:
 
         monkeypatch.setattr(qc, "DEFAULT_POLICY", policy)
         monkeypatch.setattr(
-            qc.ingest, "resolve_source", lambda _path, _policy: SourceAtLimit()
+            ingest, "resolve_source", lambda _path, _policy: SourceAtLimit()
         )
         out = qc_tools["generate_qc_summary"](str(valid_mzml))
 

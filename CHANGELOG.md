@@ -108,6 +108,16 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- **`load_spectrum` no longer returns a spectrum with a null source digest.**
+  The tool captured provenance with the shared 64 MiB digest default even
+  though its input policy admits files up to `MSMCP_MAX_FILE_SIZE_BYTES`
+  (500 MiB by default), so any readable source between those bounds was
+  returned with `digest: null`. The content digest now uses the same explicit
+  file-size budget as `extract_chromatograms`, the source identity is checked
+  before parsing and after hashing, and a source whose complete SHA-256 cannot
+  be established is refused instead of returned unverifiable. The digest binds
+  exact bytes, not who produced the file. Documentation and error text now say
+  "content digest" rather than "authentication".
 - **A conforming mzML with an extra per-peak array is read, not refused.**
   The reader required every `binaryDataArray` to be *either* m/z or intensity
   and raised `MalformedFileError` otherwise, but that also fires for an array
