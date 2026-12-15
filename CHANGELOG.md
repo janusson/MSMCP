@@ -36,6 +36,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **PEP 561 marker `py.typed` published in package distribution.** Added
+  `src/msmcp/py.typed` so downstream static type checkers (such as `mypy` and
+  `basedpyright`) recognize `msmcp` as a typed package and analyze its types
+  without requiring custom stubs or raising `import-untyped` errors.
 - **A reproducible workflow example, installation to interpretation.**
   `examples/workflow/` downloads the pinned MassBank `2026.03` release, verifies
   its SHA-256 before reading it, and derives a small deterministic subset with a
@@ -46,6 +50,19 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   never committed; the derived files are gitignored.
 
 ### Changed
+
+- **A library record the scorer cannot use is refused where it is read, not
+  inside the search job.** Every reader accepted a peak whose value merely
+  *parsed*: `110.0713 nan` became a peak, the library probe passed, the search
+  was dispatched, and the scan then died with
+  `ValueError: reference peak [0] has non-finite intensity (nan)` — an internal
+  fault naming neither the library nor the record. Library peaks now cross the
+  same domain the scorers require (finite positive m/z, finite non-negative
+  intensity) at the reader, so MSP reports the line, MGF the library spectrum
+  index and SQLite the spectrum id, and a bad first record refuses the call
+  before dispatch like every other malformed library. Acquisition ingestion is
+  unchanged: it still preserves what the file declares, because QC reports
+  non-finite and negative intensities instead of presenting a cleaned-up file.
 
 - **An unreadable library path is refused, not answered from a fabricated
   library.** `search_library` substituted a deterministic synthetic library
@@ -61,6 +78,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   library is used, the report banner and the provenance both record it.
   **Behaviour change:** a path in an unsupported format that previously returned
   a report now fails.
+- **The workflow example documents where it reads and writes.**
+  `examples/workflow/README.md` now lists `--data`, `--out` and `--server`,
+  separates the gitignored in-checkout defaults from data prepared elsewhere,
+  and states what a successful run prints so a reader can tell a working
+  checkout from a broken one. `run_workflow.py` creates the report's parent
+  directory and carries help text for both paths.
 - **Seed the placeholder library from the file name, not the checkout path.**
   `_library_spec` now derives its `(n_spectra, seed)` from
   `Path(database_file).name`. The synthetic fallback never opens the file, so
@@ -80,9 +103,27 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   advertised tool surface, the reported version against the installed
   distribution, and a clean shutdown on stdin EOF. `tests/test_search.py` pins
   the placeholder-library seed against the checkout path.
+- **`compute_cosine` and library search are pinned to the same score.** The
+  greedy matcher exists twice — `msmcp.tools.similarity._match_peaks` for the
+  tool, `msmcp.models.scoring.ClassicalScorer` for a library scan — and nothing
+  compared them, so a change to either tie-break, window edge or normalisation
+  could have made the same pair of spectra score differently in the two tools.
+  `tests/test_scorer_parity.py` now asserts one score for randomised, tie-heavy,
+  all-zero and window-edge inputs at four tolerances. It fails if either the
+  inclusive window edge or the all-peaks normalisation drifts.
 
 ### Fixed
 
+- **`load_spectrum` no longer returns a spectrum with a null source digest.**
+  The tool captured provenance with the shared 64 MiB digest default even
+  though its input policy admits files up to `MSMCP_MAX_FILE_SIZE_BYTES`
+  (500 MiB by default), so any readable source between those bounds was
+  returned with `digest: null`. The content digest now uses the same explicit
+  file-size budget as `extract_chromatograms`, the source identity is checked
+  before parsing and after hashing, and a source whose complete SHA-256 cannot
+  be established is refused instead of returned unverifiable. The digest binds
+  exact bytes, not who produced the file. Documentation and error text now say
+  "content digest" rather than "authentication".
 - **A conforming mzML with an extra per-peak array is read, not refused.**
   The reader required every `binaryDataArray` to be *either* m/z or intensity
   and raised `MalformedFileError` otherwise, but that also fires for an array
@@ -111,6 +152,15 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   the comparison. New tests pin all four states and the trap where a library
   written with `PEPMASS` instead of `PrecursorMZ` silently loses every
   precursor while the search still returns hits.
+- **A non-physical query precursor is no longer used as a context gate.** A
+  query spectrum declaring `PEPMASS=0` crashed the scan with
+  `ZeroDivisionError`, and a declared `nan`/`inf` precursor excluded every
+  library candidate, so the report read as "no candidate matches this
+  precursor". A declared precursor is now usable only when it is finite and
+  positive; otherwise the gate is not applied, the ranking is reported as
+  fragment-only exploratory, and every candidate stays ranked as *unknown*.
+  New tests pin the rule on `QueryContext`, on the eligibility decision, and
+  end to end from an MGF file.
 - **MSP metadata selection is deterministic, and record boundaries are read
   correctly for header aliases.** The MSP reader chose between duplicate
   spellings of a field (`Name:`/`Compound:`, `Formula:`/`MF:`/`MolFormula:`,
@@ -586,3 +636,15 @@ string rather than opening it, and every report says so.
   bound nested in an `anyOf` union as well as at the top level. An optional
   parameter (`X | None`) carries its keywords inside the union, so a
   top-level-only lookup would silently stop checking its bounds.
+- **The isotope report says which isotope its M row is built from.**
+  `annotate_isotopes` anchors each element's envelope on the lightest stable
+  isotope, which is also the most abundant one for every tabulated element
+  except Fe (⁵⁴Fe 5.85 % vs ⁵⁶Fe 91.75 %) and Se (⁷⁴Se 0.89 % vs ⁸⁰Se
+  49.61 %). For those formulas the quoted monoisotopic mass is therefore not
+  the IUPAC value — ferrocene reads 184.0179 Da against the IUPAC 186.0132 Da,
+  which the same table already prints as `M+2` — and a reader checking a
+  proposed formula against a reference mass had no way to know. The report now
+  states the convention and names the heavier, most abundant isotope; the
+  anchoring itself is unchanged, because showing the lighter isotopologues needs
+  rows below `M`, which is a separate decision. Relatedly, the docstring that
+  described ⁵⁷Fe as Δn = 4 now names ⁵⁸Fe, matching the table.

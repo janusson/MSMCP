@@ -31,16 +31,16 @@ PR #63 baseline: `0f14835e178cf3c4601c9015aa3990f54f3ad9fa`.
 67,108,864 bytes. `provenance.file_digest()` checked `stat().st_size` and returned
 null above this threshold **before opening the file**. The sample is 3,658,218
 bytes above that threshold. The tool returned traces but a null source digest
-and a warning; MassPilot correctly refused to authenticate that evidence.
+and a warning; MassPilot correctly refused evidence it could not verify by digest.
 The blank remained below the threshold and produced its expected digest.
 This was separate from the 500 MiB input policy and 10,000-spectrum ceiling.
 
 The extractor now explicitly uses the existing configured file-size budget for
-its mandatory streaming digest, rejecting authentication failures. No policy
+its mandatory streaming digest, rejecting incomplete digests. No policy
 is disabled or globally enlarged. Hashing was already streaming; merely
 changing chunk size could not fix the original early size check. Raising the
 shared default would affect unrelated tools, while prefix/size fingerprints or
-silently accepting null would not authenticate the source. A separate new
+silently accepting null would not establish a complete source digest. A separate new
 budget was unnecessary because this tool already promises a bounded full-file
 read under the existing operator-configured budget.
 
