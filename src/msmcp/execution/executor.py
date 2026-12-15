@@ -194,6 +194,7 @@ class _Record:
     deadline: float | None = None
     task: asyncio.Task[None] | None = None
     cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
+    expiry_scheduled: bool = False
 
 
 def _iso(timestamp: float) -> str:
@@ -398,16 +399,46 @@ class LocalAsyncExecutor(JobExecutor):
                 record.phase = "running"
                 record.status_message = "running"
                 record.updated_at = self._clock()
-                value = await asyncio.to_thread(fn)
+                worker = asyncio.create_task(asyncio.to_thread(fn))
+                try:
+                    value = await asyncio.shield(worker)
+                except asyncio.CancelledError:
+                    # Cancelling the job task cannot interrupt to_thread.
+                    # Keep the semaphore while the underlying thread finishes,
+                    # including if cancellation is requested repeatedly.
+                    while not worker.done():
+                        try:
+                            await asyncio.shield(worker)
+                        except asyncio.CancelledError:
+                            continue
+                        except Exception as exc:
+                            # A late worker failure must not change the already
+                            # cancelled result or release the slot prematurely.
+                            logger.debug(
+                                "Discarded late %s from cancelled job %s",
+                                type(exc).__name__,
+                                record.job_id,
+                            )
+                            break
+                    if not worker.cancelled():
+                        worker.exception()  # Retrieve a possible late error.
+                    raise
                 if record.cancel_event.is_set():
-                    self._settle(record, "cancelled", "cancelled")
                     return
                 record.value = value
                 self._settle(record, "completed", "completed")
         except asyncio.CancelledError:
-            self._settle(record, "cancelled", "cancelled")
+            if not record.cancel_event.is_set():
+                self._settle(record, "cancelled", "cancelled")
             raise
         except Exception as exc:
+            if record.cancel_event.is_set():
+                logger.debug(
+                    "Discarded late %s from cancelled job %s",
+                    type(exc).__name__,
+                    record.job_id,
+                )
+                return
             logger.exception("Job %s failed", record.job_id)
             record.error = _summarise_exception(exc)
             record.traceback = "".join(
@@ -433,8 +464,11 @@ class LocalAsyncExecutor(JobExecutor):
         afterwards it is removed so a long-running server never accumulates
         unbounded state.
         """
-        if record.ttl_seconds is None:
+        if record.ttl_seconds is None or self._records.get(record.job_id) is not record:
             return
+        if record.expiry_scheduled:
+            return
+        record.expiry_scheduled = True
         task = asyncio.create_task(
             self._expire_later(record.job_id, record.ttl_seconds)
         )
@@ -491,6 +525,7 @@ class LocalAsyncExecutor(JobExecutor):
         if record.task is not None and not record.task.done():
             record.task.cancel()
         self._settle(record, "cancelled", "cancelled")
+        self._schedule_expiry(record)
         logger.info("Cancellation requested for job %s", record.job_id)
         return self._snapshot(record)
 

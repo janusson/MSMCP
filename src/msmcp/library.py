@@ -7,10 +7,14 @@ user already has on disk, in a format they already have it in.
 
 The readers include **MSP / NIST-style text**, the interchange format most
 commercial and public libraries ship as; MGF; and a read-only SQLite peak store.
-The text readers are deliberately strict: a peak line that does not parse raises
-:class:`~msmcp.errors.MalformedFileError` rather than being skipped, and a
-``Num Peaks`` header that disagrees with the peak lines read is an error, because
-silently dropping or inventing peaks would change the science.
+The readers are deliberately strict: a peak line that does not parse raises
+:class:`~msmcp.errors.MalformedFileError` rather than being skipped, a
+``Num Peaks`` header that disagrees with the peak lines read is an error, and a
+peak outside the scoring domain (non-finite or non-positive m/z, non-finite or
+negative intensity) is refused with the record named, because silently
+dropping, repairing or inventing peaks would change the science.  Acquisitions
+are not read through this module, so that strictness does not extend to them:
+ingestion still preserves what an acquisition file declares.
 
 Every path crosses the same :class:`~msmcp.security.SecurityPolicy` as
 acquisitions — allowed root (symlinks resolved), file-size limit — and is opened
@@ -29,10 +33,11 @@ readers can be added without touching the search pipeline.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -43,11 +48,9 @@ from msmcp.errors import (
     MalformedFileError,
     UnsupportedFormatError,
 )
+from msmcp.mgf import _iter_spectra_with_fields as iter_mgf_spectra_with_fields
 from msmcp.mgf import (
     declared_spectrum_count as mgf_declared_spectrum_count,
-)
-from msmcp.mgf import (
-    iter_spectra as iter_mgf_spectra,
 )
 from msmcp.provenance import file_digest
 from msmcp.security import SecurityPolicy, resolve_path, validate_file_size
@@ -85,16 +88,21 @@ _HEADER_RE: Final[re.Pattern[str]] = re.compile(
 _QUOTED_RE: Final[re.Pattern[str]] = re.compile(r'"[^"]*"')
 
 # Normalised (letters/digits only, uppercased) header keys the reader interprets.
-_NAME_KEYS: Final[frozenset[str]] = frozenset({"NAME", "COMPOUND"})
-_FORMULA_KEYS: Final[frozenset[str]] = frozenset({"FORMULA", "MF", "MOLFORMULA"})
-_PRECURSOR_KEYS: Final[frozenset[str]] = frozenset({"PRECURSORMZ", "PMZ"})
-_NUM_PEAKS_KEYS: Final[frozenset[str]] = frozenset({"NUMPEAKS"})
-_ION_MODE_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "IONMODE",
-        "IONIZATIONMODE",
-        "POLARITY",
-    }
+#
+# They are ordered tuples, never sets: a record may state the same field under
+# two spellings (``Name:`` and ``Compound:``), and the first match wins.  Set
+# iteration is hash-ordered, so a set here would make the parsed value depend on
+# the process's ``PYTHONHASHSEED`` - the same library would report a different
+# compound name, formula or ion mode from one run to the next.  The order below
+# is the documented precedence.
+_NAME_KEYS: Final[tuple[str, ...]] = ("NAME", "COMPOUND")
+_FORMULA_KEYS: Final[tuple[str, ...]] = ("FORMULA", "MF", "MOLFORMULA")
+_PRECURSOR_KEYS: Final[tuple[str, ...]] = ("PRECURSORMZ", "PMZ")
+_NUM_PEAKS_KEYS: Final[tuple[str, ...]] = ("NUMPEAKS",)
+_ION_MODE_KEYS: Final[tuple[str, ...]] = (
+    "IONMODE",
+    "IONIZATIONMODE",
+    "POLARITY",
 )
 
 
@@ -174,6 +182,7 @@ class LibraryInfo:
     digest: str | None
     size_bytes: int | None
     n_records_without_peaks: int = 0
+    n_repeated_declarations: int = 0
 
 
 @dataclass(slots=True)
@@ -182,6 +191,8 @@ class MSPParseStats:
 
     spectra: int = 0
     records_without_peaks: int = 0
+    repeated_declarations: int = 0
+    """Header keys declared again within one record; the later value is kept."""
 
 
 # ---------------------------------------------------------------------------
@@ -231,6 +242,48 @@ class LibraryProvider(ABC):
 
 
 # ---------------------------------------------------------------------------
+# Peak domain shared by every library reader
+# ---------------------------------------------------------------------------
+def _require_scorable_peaks(peaks: Iterable[Sequence[float]], where: str) -> None:
+    """Refuse library peaks the scoring domain does not admit, naming *where*.
+
+    A library record feeds a cosine scorer directly, and every scorer requires
+    finite positive m/z values with finite non-negative intensities
+    (:func:`msmcp.models.scoring._validate_peak_list`).  The query half of the
+    pipeline is refused at exactly that boundary before a job is dispatched;
+    a library record must be refused where it is read, so the failure names the
+    record that is unusable instead of aborting the dispatched scan with
+    ``ValueError: reference peak [0] has non-finite intensity`` — an internal
+    fault that identifies neither the library nor the record.
+
+    The check is on the *library* boundary only.  Acquisition ingestion keeps
+    preserving the arrays a file actually contains, because QC reports
+    non-finite and negative intensities rather than presenting a cleaned-up
+    file, so the text parsers themselves stay permissive.
+    """
+    for position, peak in enumerate(peaks, start=1):
+        try:
+            mz, intensity = float(peak[0]), float(peak[1])
+        except (TypeError, ValueError, IndexError) as exc:
+            # The declared type is not a guarantee here: a SQLite ``REAL``
+            # column is nullable, so a NULL arrives as ``None``.
+            raise MalformedFileError(
+                f"{where}, peak {position}, is not a numeric "
+                f"(m/z, intensity) pair: {peak!r}"
+            ) from exc
+        if not math.isfinite(mz) or mz <= 0.0:
+            raise MalformedFileError(
+                f"{where}, peak {position}, has a non-positive or non-finite "
+                f"m/z: {mz!r}"
+            )
+        if not math.isfinite(intensity) or intensity < 0.0:
+            raise MalformedFileError(
+                f"{where}, peak {position}, has a negative or non-finite "
+                f"intensity: {intensity!r}"
+            )
+
+
+# ---------------------------------------------------------------------------
 # MSP / NIST-style text
 # ---------------------------------------------------------------------------
 def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
@@ -253,6 +306,9 @@ def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
     never reinterpreted as something shorter than what it actually says.  An
     optional trailing annotation in double quotes is ignored, and a group that
     does not yield two numeric fields is a malformed line, not a peak to skip.
+    A pair that parses but is not a usable peak — a non-finite or non-positive
+    m/z, a non-finite or negative intensity — is refused by
+    :func:`_require_scorable_peaks` with the line number.
     """
     cleaned = _QUOTED_RE.sub(" ", line)
     pairs: list[tuple[float, float]] = []
@@ -280,6 +336,7 @@ def _parse_peak_line(line: str, line_number: int) -> list[tuple[float, float]]:
                 f"MSP peak line {line_number} is not '<m/z> <intensity>': {line!r}"
             )
         pairs.append(_pair(parts[0], parts[1], line, line_number))
+    _require_scorable_peaks(pairs, f"MSP peak line {line_number}")
     return pairs
 
 
@@ -350,12 +407,40 @@ def _build_spectrum(
     )
 
 
-def _first(fields: dict[str, str], keys: frozenset[str]) -> str | None:
-    """Return the first value whose normalised key is in *keys*."""
+def _first(fields: dict[str, str], keys: tuple[str, ...]) -> str | None:
+    """Return the value of the highest-precedence key that *fields* carries.
+
+    *keys* is the precedence order (see the module-level key tables), so the
+    chosen value never depends on dictionary or set iteration order.
+    """
     for key in keys:
         if key in fields:
             return fields[key]
     return None
+
+
+def _opens_record(
+    fields: dict[str, str], peaks: list[tuple[float, float]], key: str
+) -> bool:
+    """Whether a name-class header line starts a new spectrum.
+
+    A name-class key (``Name``, ``Compound``, ...) normally opens a record, and
+    a blank line also separates records.  Two spellings of the name in one
+    header block are aliases of one identity, so a second, *different* spelling
+    inside the header (no peak lines yet, no name-class key of that spelling yet)
+    belongs to the current record.  Every other case opens a new record:
+
+    - the record already has peak lines, so it is complete;
+    - the same spelling is repeated, which cannot be an alias of itself;
+    - the header has no name-class key yet, so the line starts the next record
+      written without a blank separator.
+
+    Repeated non-name keys such as ``Synon`` never open a record; they are
+    counted by :class:`MSPParseStats` instead.
+    """
+    if peaks or key in fields:
+        return True
+    return not any(existing in _NAME_KEYS for existing in fields)
 
 
 def iter_msp_spectra(
@@ -363,8 +448,11 @@ def iter_msp_spectra(
 ) -> Iterator[LibrarySpectrum]:
     """Stream :class:`LibrarySpectrum` objects from an MSP file.
 
-    Records are separated by a blank line or by the next ``Name:`` line.  The
-    reader raises on any malformed peak line or mismatched ``Num Peaks`` header,
+    Records are separated by a blank line, or by a name-class header line that
+    cannot be an alias of the current record's header (see :func:`_opens_record`).
+    A header key declared again within one record keeps its later value, and the
+    repetition is counted in *stats* as ``repeated_declarations``.  The reader
+    raises on any malformed peak line or mismatched ``Num Peaks`` header,
     so a corrupt record is never silently repaired; a record that holds no peaks
     at all is skipped, and counted in *stats* when one is supplied, rather than
     invented or treated as fatal.
@@ -408,11 +496,19 @@ def iter_msp_spectra(
                     continue
 
                 key = _normalise_key(match.group(1))
-                if key in _NAME_KEYS and have_content:
+                if (
+                    key in _NAME_KEYS
+                    and have_content
+                    and _opens_record(fields, peaks, key)
+                ):
                     # A new record without a separating blank line.
                     yield from _emit()
                     index += 1
                     fields, peaks = {}, []
+                if key in fields and stats is not None:
+                    # A repeated declaration keeps the later value, as before;
+                    # the count makes that loss observable.
+                    stats.repeated_declarations += 1
                 fields[key] = match.group(2).strip()
                 have_content = True
 
@@ -451,6 +547,7 @@ class MSPLibraryProvider(LibraryProvider):
             digest=file_digest(self._path),
             size_bytes=size,
             n_records_without_peaks=stats.records_without_peaks,
+            n_repeated_declarations=stats.repeated_declarations,
         )
 
     def iter_spectra(self, chunk_size: int = 2000) -> Iterator[list[LibrarySpectrum]]:
@@ -495,9 +592,12 @@ class MGFLibraryProvider(LibraryProvider):
             raise ValueError(f"chunk_size must be positive, got {chunk_size!r}")
 
         chunk: list[LibrarySpectrum] = []
-        for spectrum in iter_mgf_spectra(self._path):
+        for spectrum, fields in iter_mgf_spectra_with_fields(self._path):
             peaks = list(
                 zip(spectrum.mz.tolist(), spectrum.intensity.tolist(), strict=True)
+            )
+            _require_scorable_peaks(
+                peaks, f"MGF library spectrum #{spectrum.index or 0}"
             )
 
             metadata: dict[str, str] = {}
@@ -512,7 +612,11 @@ class MGFLibraryProvider(LibraryProvider):
 
             lib_spectrum = LibrarySpectrum(
                 index=spectrum.index or 0,
-                compound_name=f"Spectrum {spectrum.index or 0}",
+                compound_name=(
+                    fields.get("NAME")
+                    or fields.get("TITLE")
+                    or f"Spectrum {spectrum.index or 0}"
+                ),
                 precursor_mz=spectrum.precursor_mz,
                 formula=None,
                 peaks=tuple(peaks),
@@ -706,6 +810,9 @@ class SQLiteLibraryProvider(LibraryProvider):
                                 )
                             metadata = cast(dict[str, str], decoded)
 
+                        _require_scorable_peaks(
+                            peaks_by_id[sid], f"SQLite spectrum {sid}"
+                        )
                         lib_spectrum = LibrarySpectrum(
                             index=sid,
                             compound_name=name or f"Spectrum {sid}",

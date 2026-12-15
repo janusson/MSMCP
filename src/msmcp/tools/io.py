@@ -29,7 +29,8 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from msmcp import ingest
-from msmcp.errors import SpectrumIndexError
+from msmcp.acquisition import activation_summary
+from msmcp.errors import InaccessiblePathError, MsmcpError, SpectrumIndexError
 from msmcp.mzml import declared_spectrum_count, resolve_mzml_path
 from msmcp.mzml import iter_spectra as iter_mzml_spectra
 from msmcp.provenance import SourceRef, provenance_for
@@ -154,7 +155,8 @@ def _summarise_spectrum(
     header = f"Spectrum #{idx}  |  MS{ms_level}  |  RT: {_safe_fmt(rt, _fmt_rt)} min"
     if coordinate is not None:
         header += f"  |  pixel {tuple(coordinate)}"
-    lines.append(header)
+    activation = activation_summary(getattr(spectrum, "acquisition", None))
+    lines.append(f"{header}  |  Activation: {activation}")
 
     mz = _to_float64(getattr(spectrum, "mz", None))
     intensity = _to_float64(getattr(spectrum, "intensity", None))
@@ -210,7 +212,7 @@ def _provenance_block(provenance: dict[str, Any] | None) -> str:
     ]
     for source in sources:
         lines.append(
-            f"  source: {source.get('path')} "
+            f"  source: {escape_inline(source.get('path'))} "
             f"(format={source.get('format')}, reader={source.get('backend')}, "
             f"digest={source.get('digest')})"
         )
@@ -535,6 +537,13 @@ def register_tools(mcp: Any) -> None:
                 f"max_spectra={DEFAULT_POLICY.max_spectra} request limit."
             )
         source = ingest.resolve_source(validated.file_path, DEFAULT_POLICY)
+        try:
+            before = source.path.stat()
+        except OSError as exc:
+            raise InaccessiblePathError(
+                f"Source could not be inspected before reading: "
+                f"`{escape_inline(str(source.path))}`"
+            ) from exc
 
         spectrum = None
         for current, candidate in enumerate(source.iter_spectra()):
@@ -543,23 +552,49 @@ def register_tools(mcp: Any) -> None:
                 break
         if spectrum is None:
             raise SpectrumIndexError(
-                f"'{validated.file_path}' contains no spectrum at index "
+                f"`{escape_inline(validated.file_path)}` contains no spectrum at index "
                 f"{validated.spectrum_index}.  The file was read successfully, "
                 f"so the index is out of range; check the file's spectrum count."
             )
 
+        # The digest covers every byte the size policy admits (the same bound
+        # extract_chromatograms requires a complete content digest under), so a
+        # readable source is never left without one merely for being large. The
+        # stat identity is rechecked after hashing: a digest must describe the
+        # bytes the spectrum was parsed from, so a source that changed is
+        # refused. A digest proves content equality, not who produced the file.
+        source_ref = SourceRef.from_path(
+            source.path,
+            format=source.format,
+            backend=source.backend,
+            digest_limit_bytes=DEFAULT_POLICY.max_file_size_bytes,
+        )
+        try:
+            after = source.path.stat()
+        except OSError as exc:
+            raise MsmcpError(
+                "Source changed or became inaccessible while it was read; "
+                "no spectrum returned."
+            ) from exc
+        if any(
+            getattr(before, key) != getattr(after, key)
+            for key in ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+        ):
+            raise MsmcpError("Source changed while it was read; no spectrum returned.")
+        if source_ref.digest is None:
+            raise MsmcpError(
+                "Source content digest could not be completed within the "
+                "configured file-size budget; no spectrum returned."
+            )
         provenance = provenance_for(
             "load_spectrum",
+            acquisition=spectrum.acquisition,
             parameters={
                 "spectrum_index": validated.spectrum_index,
                 "source_format": source.format,
                 "reader_backend": source.backend,
             },
-            sources=(
-                SourceRef.from_path(
-                    source.path, format=source.format, backend=source.backend
-                ),
-            ),
+            sources=(source_ref,),
         )
         try:
             reference = reference_store.store_spectrum(spectrum, provenance=provenance)
