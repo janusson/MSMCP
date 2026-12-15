@@ -37,6 +37,11 @@ def _random_spectrum(rng: np.random.Generator, n_peaks: int) -> Peaks:
     return [(float(m), float(i)) for m, i in zip(mz, intensity, strict=True)]
 
 
+def _peaks_from_array(array: np.ndarray) -> Peaks:
+    """Materialise a 2-D peak array as the scorer's tuple-pair peak list."""
+    return [(float(mz), float(intensity)) for mz, intensity in array.tolist()]
+
+
 @pytest.fixture
 def scorer() -> ClassicalScorer:
     return ClassicalScorer()
@@ -256,9 +261,9 @@ class TestAgreementWithTheToolScorer:
             )
             matched_q, matched_r, _ = _match_peaks(query, reference, 0.02)
             tool_score = _cosine_over_all_peaks(matched_q, matched_r, query, reference)
-            assert scorer.score(query.tolist(), reference.tolist()) == pytest.approx(
-                tool_score, abs=1e-12
-            )
+            assert scorer.score(
+                _peaks_from_array(query), _peaks_from_array(reference)
+            ) == pytest.approx(tool_score, abs=1e-12)
 
     def test_scores_agree_on_identical_spectra(self) -> None:
         scorer = ClassicalScorer()
@@ -267,7 +272,8 @@ class TestAgreementWithTheToolScorer:
         )
         matched_q, matched_r, _ = _match_peaks(peaks, peaks, 0.02)
         tool_score = _cosine_over_all_peaks(matched_q, matched_r, peaks, peaks)
-        assert scorer.score(peaks.tolist(), peaks.tolist()) == pytest.approx(
+        materialised = _peaks_from_array(peaks)
+        assert scorer.score(materialised, materialised) == pytest.approx(
             tool_score, abs=1e-12
         )
         assert tool_score == pytest.approx(1.0, abs=1e-12)
