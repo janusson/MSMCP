@@ -83,6 +83,13 @@ exclude = [
     "/.env",
     "/.env.*",
     "/.pypirc",
+    "/.hypothesis/**",
+    "/.mypy_cache/**",
+    "/.pytest_cache/**",
+    "/.ruff_cache/**",
+    "/.coverage",
+    "**/__pycache__/**",
+    "**/.DS_Store",
 ]
 
 [tool.pytest.ini_options]
