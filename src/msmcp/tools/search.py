@@ -1348,6 +1348,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
             exclusion_reasons=exclusion_reasons,
             ambiguous_declarations=ambiguous_declarations,
             precursor_gate_applied=precursor_gate_applied,
+            n_hits=n_hits,
         )
         lines.append("")
         lines.append("---")
@@ -1471,6 +1472,7 @@ def _search_provenance(
     exclusion_reasons: dict[str, int],
     ambiguous_declarations: dict[str, int],
     precursor_gate_applied: bool,
+    n_hits: int,
 ) -> Provenance:
     """Build the provenance record for one search.
 
@@ -1491,6 +1493,7 @@ def _search_provenance(
         "scoring_method": request.scoring_method,
         "chunk_size": request.chunk_size,
         "library_spectra": n_spectra,
+        "n_hits": n_hits,
         "query_peaks": n_query_peaks,
         "query_is_real_data": True,
         "instrument_class": profile.instrument_class,

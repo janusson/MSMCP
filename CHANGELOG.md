@@ -9,6 +9,11 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- **Library search retains only the displayed top 20 candidate records.** The
+  scan still counts every ranked candidate, reports and summarises the full
+  total, and records `n_hits` in provenance; discarded candidates, peak arrays
+  and metadata are not retained. Search ordering remains score-descending with
+  first-seen tie stability.
 - MCP tools return actionable recovery guidance for expected input failures
   while keeping internal diagnostics in server logs. Missing optional
   dependencies now distinguish the imaging extra for imzML from the numpress

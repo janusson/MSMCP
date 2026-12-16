@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import os
 import random
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -637,6 +638,61 @@ class TestSearchDispatcherAndPoller:
                 spectrum_reference=f"ptr:spectrum:{uuid.uuid4().hex}",
                 database_file=DB_FILE,
             )
+
+    async def test_cancelled_scan_discards_partial_result(
+        self,
+        search_tools: dict[str, Callable[..., Awaitable[str]]],
+        query_mzml: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Cancelling a running scan must never expose partial hits or report."""
+        from msmcp.execution import LocalAsyncExecutor
+
+        exec_ = LocalAsyncExecutor(max_concurrency=1, default_ttl_seconds=None)
+        monkeypatch.setattr(search, "_EXECUTOR", exec_)
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+        finished = threading.Event()
+        release = threading.Event()
+
+        def slow_scan(request: SearchRequest) -> object:
+            del request
+            loop.call_soon_threadsafe(started.set)
+            try:
+                release.wait(5.0)
+                return {"report": "PARTIAL REPORT MUST NOT ESCAPE"}
+            finally:
+                finished.set()
+
+        monkeypatch.setattr(search, "_run_scan", slow_scan)
+        dispatched = await search_tools["search_library"](
+            experimental_file=str(query_mzml), database_file=DB_FILE
+        )
+        job_id = dispatched.split("`")[1]
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            cancelled = await search_tools["cancel_search"](job_id=job_id)
+            assert "Search Cancelled" in cancelled
+            release.set()
+            assert await asyncio.to_thread(finished.wait, 5.0)
+            for _ in range(50):
+                if exec_._records[job_id].task is None:
+                    break
+                await asyncio.sleep(0)
+            assert exec_._records[job_id].task is None
+            snapshot = exec_.status(job_id)
+            assert snapshot.status == "cancelled"
+            outcome = exec_.result(job_id)
+            assert outcome.value is None
+            assert outcome.error is None
+            assert outcome.traceback is None
+            poll = await search_tools["check_search_status"](job_id=job_id)
+            assert "Cancelled" in poll
+            assert "PARTIAL REPORT MUST NOT ESCAPE" not in poll
+            assert "Spectral Library Search Results" not in poll
+        finally:
+            release.set()
+            exec_.shutdown()
 
     async def test_failed_job_hides_traceback_and_reports_error(
         self,
