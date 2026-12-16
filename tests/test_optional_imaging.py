@@ -15,9 +15,10 @@ import pytest
 from packaging.requirements import Requirement
 
 from msmcp import massflow_io
-from msmcp.errors import MissingDependencyError
+from msmcp.errors import MissingDependencyError, MissingImagingDependencyError
 from msmcp.ingest import resolve_source
 from msmcp.provenance import software_versions
+from msmcp.recovery import recovery_message
 from msmcp.security import SecurityPolicy
 from msmcp.tools.system import PingResponse, register_tools
 
@@ -173,7 +174,12 @@ def test_imzml_reports_optional_dependency_failure(
     assert "pip install '.[imaging]'" in message
     assert "analytical MassFlow" in message
     assert "Core mzML/MGF" in message
+    assert isinstance(error.value, MissingImagingDependencyError)
     assert isinstance(error.value.__cause__, (ImportError, AttributeError))
+    guidance = recovery_message(error.value)
+    assert guidance is not None
+    assert "imaging extra" in guidance
+    assert "pynumpress" not in guidance
 
 
 def test_failed_imaging_import_also_retargets_stdout_logging(

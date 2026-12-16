@@ -48,7 +48,7 @@ from msmcp import security
 from msmcp.acquisition import AcquisitionReader, SourceAcquisition
 from msmcp.errors import (
     MalformedFileError,
-    MissingDependencyError,
+    MissingNumpressDependencyError,
     UnsupportedFormatError,
 )
 from msmcp.security import (
@@ -470,12 +470,12 @@ def _decode_binary(
         try:
             decoder = importlib.import_module("pynumpress")
         except ImportError as exc:
-            raise MissingDependencyError(
+            raise MissingNumpressDependencyError(
                 "MS-Numpress decoding requires pynumpress==0.1.5. "
                 "Install the MSMCP numpress extra and retry."
             ) from exc
         if getattr(decoder, "__version__", None) != "0.1.5":
-            raise MissingDependencyError(
+            raise MissingNumpressDependencyError(
                 "MS-Numpress decoding requires the qualified pynumpress==0.1.5. "
                 "Install the MSMCP numpress extra and retry."
             )

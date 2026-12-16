@@ -10,7 +10,9 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Fixed
 
 - MCP tools return actionable recovery guidance for expected input failures
-  while keeping internal diagnostics in server logs.
+  while keeping internal diagnostics in server logs. Missing optional
+  dependencies now distinguish the imaging extra for imzML from the numpress
+  extra pinned to pynumpress==0.1.5 for MS-Numpress arrays.
 - MGF library records retain source NAME and TITLE metadata. The display label
   uses NAME, then TITLE, then the record index.
 - Wheel and source distributions include the PEP 561 type marker.
@@ -26,7 +28,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   in `io` now consistently escape paths and digests.
   Screen-style reports also carry `UNTRUSTED_DATA_NOTE`. See
   `skills/untrusted-report-text/`. The rendering rule is now part of
-  `AGENTS.md`.
+  `AGENTS.md`. `release_reference` also escapes the caller-supplied reference
+  it echoes, including in its idempotent not-held reply.
 - **File-usage refusals escape the path they quote.** `search_library`'s
   out-of-range and empty-query messages and `generate_qc_summary`'s
   no-spectra message now pass the caller-supplied path through

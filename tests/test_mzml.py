@@ -18,6 +18,7 @@ from msmcp.errors import (
     InaccessiblePathError,
     MalformedFileError,
     MissingDependencyError,
+    MissingNumpressDependencyError,
     UnsupportedFormatError,
 )
 from msmcp.ingest import resolve_source
@@ -28,6 +29,7 @@ from msmcp.mzml import (
     iter_spectra,
     resolve_mzml_path,
 )
+from msmcp.recovery import recovery_message
 from msmcp.security import FileSizeExceededError, SecurityPolicy
 from msmcp.tools import io
 
@@ -102,8 +104,11 @@ class TestDecodeBinary:
             return __import__(name)
 
         monkeypatch.setattr(importlib, "import_module", no_numpress)
-        with pytest.raises(MissingDependencyError, match="pynumpress"):
+        with pytest.raises(MissingDependencyError, match="pynumpress") as missing:
             _decode_binary("", compression="numpress", precision="64")
+        assert isinstance(missing.value, MissingNumpressDependencyError)
+        guidance = recovery_message(missing.value)
+        assert guidance is not None and "pynumpress==0.1.5" in guidance
 
     def test_numpress_requires_qualified_version(
         self, monkeypatch: pytest.MonkeyPatch
@@ -111,8 +116,13 @@ class TestDecodeBinary:
         pynumpress = importlib.import_module("pynumpress")
         monkeypatch.setattr(pynumpress, "__version__", "0.1.6")
 
-        with pytest.raises(MissingDependencyError, match=r"pynumpress==0\.1\.5"):
+        with pytest.raises(
+            MissingDependencyError, match=r"pynumpress==0\.1\.5"
+        ) as unqualified:
             _decode_binary("", compression="numpress-pic", precision="64")
+        assert isinstance(unqualified.value, MissingNumpressDependencyError)
+        guidance = recovery_message(unqualified.value)
+        assert guidance is not None and "numpress" in guidance
 
     @pytest.mark.parametrize(
         ("codec", "values", "tolerance"),

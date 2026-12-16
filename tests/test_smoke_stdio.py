@@ -11,11 +11,12 @@ Closing stdin at EOF shuts the server down, which can drop an in-flight final
 response — a real MCP host keeps the pipe open for the whole session, so this
 test must do the same.
 
-This is the only test that exercises the real transport.  Everything it
-asserts is invisible to the in-process suite: the handshake negotiates the
-requested protocol version, every tool is registered and documented on the
-wire, ``ping`` reports operational, the server exits cleanly once stdin closes,
-and — critically — **every stdout line is a well-formed JSON-RPC response**.
+This test exercises the production server over the real transport.
+Everything it asserts is invisible to the in-process suite: the handshake
+negotiates the requested protocol version, every tool is registered and
+documented on the wire, ``ping`` reports operational, the server exits cleanly
+once stdin closes, and — critically — **every stdout line is a well-formed
+JSON-RPC response**.
 Any stray logging on stdout would corrupt the framing and fail the JSON parse,
 which is what makes this the guard for the "never write to stdout on stdio"
 rule.
@@ -35,7 +36,7 @@ from typing import Any
 
 import pytest
 
-EXPECTED_RESPONSES = 6  # initialize, tools/list, ping, three domain refusals
+EXPECTED_RESPONSES = 8  # initialize, tools/list, ping, five error responses
 
 EXPECTED_TOOLS = {
     "ping",
@@ -57,6 +58,9 @@ EXPECTED_TOOLS = {
 
 
 def test_stdio_jsonrpc_session(tmp_path: Path, valid_mzml: Path) -> None:
+    imzml = tmp_path / "sample.imzML"
+    imzml.write_text("<imzML/>", encoding="utf-8")
+    imzml.with_suffix(".ibd").write_bytes(b"payload")
     proc = subprocess.Popen(
         [sys.executable, "-m", "msmcp.server"],
         stdin=subprocess.PIPE,
@@ -70,14 +74,14 @@ def test_stdio_jsonrpc_session(tmp_path: Path, valid_mzml: Path) -> None:
     assert proc.stderr is not None
 
     try:
-        _run_session(proc, valid_mzml)
+        _run_session(proc, valid_mzml, imzml)
     finally:
         if proc.poll() is None:
             proc.kill()
         proc.wait(timeout=30)
 
 
-def _run_session(proc: subprocess.Popen[str], acquisition: Path) -> None:
+def _run_session(proc: subprocess.Popen[str], acquisition: Path, imzml: Path) -> None:
     root = acquisition.parent
     msgs = [
         {
@@ -127,6 +131,24 @@ def _run_session(proc: subprocess.Popen[str], acquisition: Path) -> None:
                     "database_file": "library.msp",
                     "spectrum_index": 0,
                 },
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {
+                "name": "load_mzml_summary",
+                "arguments": {"file_path": str(acquisition), "max_spectra": 999},
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "tools/call",
+            "params": {
+                "name": "list_spectra",
+                "arguments": {"file_path": str(imzml)},
             },
         },
     ]
@@ -230,5 +252,20 @@ def _run_session(proc: subprocess.Popen[str], acquisition: Path) -> None:
         assert "outside.mzML" not in text
         assert acquisition.name not in text
         assert "Traceback" not in text
+
+    validation = by_id[7]["result"]
+    assert validation["isError"] is True
+    validation_text = validation["content"][0]["text"]
+    assert "Check the tool's input schema and correct the arguments." in validation_text
+    assert "max_spectra" not in validation_text
+
+    imaging = by_id[8]["result"]
+    assert imaging["isError"] is True
+    imaging_text = imaging["content"][0]["text"]
+    assert "imaging extra" in imaging_text
+    assert "uv sync --extra imaging" in imaging_text
+    assert "pynumpress" not in imaging_text
+    assert str(root) not in imaging_text
+    assert imzml.name not in imaging_text
 
     assert proc.returncode == 0, f"server exited {proc.returncode}: {stderr_lines[-5:]}"

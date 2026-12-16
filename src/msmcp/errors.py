@@ -36,6 +36,14 @@ class MissingDependencyError(MsmcpError):
     """Raised when processing a file requires an optional package that is absent."""
 
 
+class MissingImagingDependencyError(MissingDependencyError):
+    """Raised when imzML reading requires the optional imaging backend."""
+
+
+class MissingNumpressDependencyError(MissingDependencyError):
+    """Raised when MS-Numpress decoding requires the qualified pynumpress decoder."""
+
+
 class UnsupportedFormatError(MsmcpError):
     """Raised when a file's format is recognised but not supported."""
 

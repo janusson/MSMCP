@@ -5,6 +5,9 @@ from msmcp.errors import (
     InaccessiblePathError,
     MalformedFileError,
     MissingDependencyError,
+    MissingImagingDependencyError,
+    MissingNumpressDependencyError,
+    MsmcpError,
     SpectrumIndexError,
     UnsupportedFormatError,
     UnsupportedSearchMSLevelError,
@@ -18,8 +21,14 @@ from msmcp.security import (
 from msmcp.state.pointers import (
     ExpiredReferenceError,
     ReferenceKindError,
+    ReferencePayloadError,
     StoreLimitError,
     UnknownReferenceError,
+)
+
+_DEFAULT_DOMAIN_RECOVERY = (
+    "The request could not be completed as stated. Check the input and retry; "
+    "see the server log if it persists."
 )
 
 _RECOVERY: dict[type[BaseException], str] = {
@@ -41,17 +50,36 @@ _RECOVERY: dict[type[BaseException], str] = {
         "Use a supported format. For vendor acquisition files, export to mzML "
         "with a tool such as ProteoWizard MSConvert."
     ),
+    MissingImagingDependencyError: (
+        "Reading imzML requires the optional imaging extra. Install it with "
+        "`uv sync --extra imaging` or `pip install 'msmcp[imaging]'`, then "
+        "restart the server."
+    ),
+    MissingNumpressDependencyError: (
+        "Reading MS-Numpress arrays requires the qualified pynumpress==0.1.5 "
+        "decoder. Install it with `uv sync --extra numpress` or "
+        "`pip install 'msmcp[numpress]'`, then restart the server."
+    ),
     MissingDependencyError: (
-        "Install the optional dependency for the requested format "
-        "(the MSMCP imaging extra for imzML), then restart the server."
+        "Install the optional dependency for the requested format, then "
+        "restart the server."
     ),
     UnknownReferenceError: "Load the spectrum again and use the returned reference.",
     ExpiredReferenceError: "Load the spectrum again and use the new reference.",
     ReferenceKindError: "Use a spectrum reference returned by load_spectrum.",
+    ReferencePayloadError: (
+        "Create a new spectrum reference with load_spectrum; the reference does "
+        "not hold a usable payload."
+    ),
     StoreLimitError: "Free unused references with release_reference before retrying.",
 }
 
 
 def recovery_message(exc: BaseException) -> str | None:
-    """Return guidance only for explicitly recognized failure types."""
-    return _RECOVERY.get(type(exc))
+    """Return guidance only for recognized failure types."""
+    message = _RECOVERY.get(type(exc))
+    if message is not None:
+        return message
+    if isinstance(exc, MsmcpError):
+        return _DEFAULT_DOMAIN_RECOVERY
+    return None
