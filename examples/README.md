@@ -66,6 +66,6 @@ At runtime, `reproducible_workflows.py` builds a deterministic centroid `mzML` f
 
 1. `list_spectra(file_path=..., max_spectra=100)` enumerates all `45 of 45` spectra with zero-based indices (`41` MS1, `4` MS2).
 2. `extract_chromatograms(file_path=..., targets_mz=[195.0877, 250.1234], tolerance=5.0, tolerance_unit="ppm", ms_level=1, max_spectra=10000)` returns structured scan-level TIC, BPC, and inclusive `±5.0 ppm` XIC traces (`schema_version: "1.0"`, `spectrum_counts_by_ms_level: {"1": 41, "2": 4}`, `full_acquisition_processed: true`, `41` retention-time points from `0.0` to `4.0 min`).
-3. `generate_qc_summary(file_path=..., instrument_class="generic")` reports `45` spectra analyzed (`complete` coverage) and an uncalibrated proxy SNR (`base-peak intensity ÷ median positive intensity`).
+3. `generate_qc_summary(file_path=..., instrument_class="generic")` reports `45` spectra analyzed (`complete` coverage) and per-spectrum median and unscaled median absolute deviation for finite positive intensities. These describe the recorded intensities and do not estimate noise or SNR.
 
 **Limitations:** All peaks and intensities in `synthetic_lcms.mzML` are deterministic synthetic Gaussians (no noise model, blanks, standards, smoothing, or chromatographic/quantitative validation).
