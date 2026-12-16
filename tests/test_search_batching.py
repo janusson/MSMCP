@@ -183,7 +183,7 @@ def test_scores_only_eligible_candidates_in_chunk_order(
     monkeypatch.setattr(scorer, "score_many", capture)
     entries = [entry(1), entry(2, precursor=900.0), entry(3), entry(4)]
     run(monkeypatch, entries, scorer)
-    assert batches == [[list(PEAKS)], [list(PEAKS), list(PEAKS)]]
+    assert batches == [[PEAKS], [PEAKS, PEAKS]]
 
 
 @pytest.mark.parametrize("count", [0, 1, 3])
@@ -359,3 +359,50 @@ def test_classical_chunk_does_not_mutate_inputs() -> None:
         ClassicalScorer(), list(PEAKS), chunk, CONTEXT, get_profile(None)
     )
     assert repr(chunk) == original
+
+
+def test_top_hits_retains_bounded_best_in_stable_order() -> None:
+    top = search._TopHits(limit=3)
+    for index, score in enumerate([0.1, 0.9, 0.5, 0.9, 0.4, 0.95]):
+        top.add({"id": index, "score": score})
+
+    assert top.n_hits == 6
+    # 0.95 wins; the 0.9 tie keeps the earlier candidate first.
+    assert [hit["id"] for hit in top.ordered()] == [5, 1, 3]
+
+
+def test_top_hits_counts_every_candidate_and_keeps_twenty() -> None:
+    top = search._TopHits()
+    for index in range(25):
+        top.add({"id": index, "score": 1.0})
+
+    assert top.n_hits == 25
+    assert [hit["id"] for hit in top.ordered()] == list(range(20))
+
+
+def test_run_scan_reports_all_hits_but_renders_top_twenty(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entries = [entry(index) for index in range(1, 26)]
+    outcome = run(monkeypatch, entries, ClassicalScorer())
+
+    assert outcome.summary.n_hits == 25
+    assert "Showing the top 20 of 25 candidate(s)" in outcome.report
+    assert "entry 20" in outcome.report
+    assert "entry 21" not in outcome.report
+
+
+def test_library_scan_dict_reuses_immutable_payloads() -> None:
+    spectrum = library.LibrarySpectrum(
+        1,
+        "entry",
+        100.0,
+        None,
+        PEAKS,
+        "positive",
+        {"CHARGE": "2"},
+    )
+    shaped = search._library_scan_dict(spectrum)
+
+    assert shaped["peaks"] is spectrum.peaks
+    assert shaped["metadata"] is spectrum.metadata
