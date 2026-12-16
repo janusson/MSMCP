@@ -10,7 +10,7 @@ delegated to an orchestrator.
 Honesty about the data
 ----------------------
 The **library** side is real whenever ``database_file`` names a format MSMCP can
-read: an MSP/NIST-style text or MGF library is resolved through the same
+read: an MSP/NIST-style text, MGF, or SQLite library is resolved through the same
 :class:`~msmcp.security.SecurityPolicy` as acquisitions (allowed root, size
 limit, read-only) and searched for real — see :mod:`msmcp.library`.  A path with
 no reader is refused: a plausible-looking hit table from fabricated spectra is
@@ -48,7 +48,13 @@ from pydantic import BaseModel, Field, model_validator
 
 from msmcp import ingest, library, security
 from msmcp.acquisition import SourceAcquisition, activation_summary
-from msmcp.errors import MsmcpError, SpectrumIndexError, UnsupportedFormatError
+from msmcp.errors import (
+    EmptySpectrumError,
+    MsmcpError,
+    SpectrumIndexError,
+    UnsupportedFormatError,
+    UnsupportedSearchMSLevelError,
+)
 from msmcp.execution import (
     JobStatusSnapshot,
     LocalAsyncExecutor,
@@ -650,7 +656,7 @@ def _peaks_from_file(
             for mz, intensity in zip(candidate.mz, candidate.intensity, strict=True)
         ]
         if not peaks:
-            raise MsmcpError(
+            raise EmptySpectrumError(
                 f"Spectrum #{spectrum_index} of `{escape_inline(file_path)}` "
                 f"contains no peaks, "
                 f"so there is nothing to search.  Empty scans are ordinary in "
@@ -775,8 +781,7 @@ def synthetic_library_allowed() -> bool:
 def _refuse_unsupported_library(database_file: str) -> None:
     """Raise unless the caller opted into the synthetic demonstration library.
 
-    The message is surfaced verbatim to the host (see the ``ToolError`` at the
-    tool boundary), so the quoted file name is rendered as inert text.
+    The local diagnostic quotes the file name as inert text.
     """
     if synthetic_library_allowed():
         return
@@ -1720,7 +1725,8 @@ def register_tools(mcp: Any) -> None:
             Field(
                 min_length=1,
                 description="Path to the spectral library.  MSP/NIST-style "
-                "text (.msp, .msp.gz) and MGF (.mgf, .mgf.gz) are read from disk through the security "
+                "text (.msp, .msp.gz), MGF (.mgf, .mgf.gz), and SQLite (.sqlite, .db) "
+                "are read from disk through the security "
                 "boundary; a path in an unsupported format is refused unless "
                 "the server runs with MSMCP_LIBRARY_FALLBACK=synthetic, which "
                 "substitutes a labelled synthetic demonstration library.",
@@ -1789,7 +1795,7 @@ def register_tools(mcp: Any) -> None:
         """Start a background spectral-library search and return a job ID.
 
         The **library** is read for real when `database_file` names a format
-        MSMCP can read (MSP/NIST-style text and MGF, `.msp` / `.msp.gz` / `.mgf` / `.mgf.gz`).  The path is
+        MSMCP can read (MSP/NIST-style text, MGF, and SQLite: `.msp` / `.msp.gz` / `.mgf` / `.mgf.gz` / `.sqlite` / `.db`).  The path is
         resolved through the same security boundary as acquisitions — allowed
         root, size limit, read-only — so a library outside the allowed root, a
         missing file or an unsupported format is refused before a job is
@@ -1855,7 +1861,19 @@ def register_tools(mcp: Any) -> None:
             try:
                 _refuse_unsupported_library(validated.database_file)
             except UnsupportedFormatError as exc:
-                raise ToolError(str(exc)) from exc
+                configured = os.environ.get(ENV_LIBRARY_FALLBACK, "")
+                opt_in_hint = (
+                    f" {ENV_LIBRARY_FALLBACK} is set, but not to that exact value."
+                    if configured not in ("", LIBRARY_FALLBACK_REFUSE)
+                    else ""
+                )
+                raise ToolError(
+                    "The input is not a spectral library MSMCP can read, "
+                    "so the search was not run. "
+                    "Use MSP (.msp, .msp.gz), MGF (.mgf, .mgf.gz), or SQLite "
+                    "(.sqlite, .db). For the labelled demonstration library, set "
+                    f"{ENV_LIBRARY_FALLBACK}={LIBRARY_FALLBACK_SYNTHETIC}.{opt_in_hint}"
+                ) from exc
 
         # Resolve real query data *before* dispatch, so a bad reference or an
         # unreadable file fails here and now rather than inside a job.
@@ -1889,14 +1907,14 @@ def register_tools(mcp: Any) -> None:
             )
 
         if query_context.ms_level == 1:
-            raise MsmcpError(
+            raise UnsupportedSearchMSLevelError(
                 f"{query_label} is an MS1 survey scan. Library search compares "
                 "MS2 fragment spectra, so an MS1 spectrum is not evidence for an "
                 "MS2 library match. Choose an MS2 spectrum with `list_spectra` "
                 "or `load_mzml_summary` and pass its index."
             )
         if query_context.ms_level not in (None, 2):
-            raise MsmcpError(
+            raise UnsupportedSearchMSLevelError(
                 f"{query_label} is MS{query_context.ms_level}. Library search "
                 "compares MS2 fragment spectra; choose an MS2 spectrum."
             )
@@ -2025,10 +2043,10 @@ def register_tools(mcp: Any) -> None:
 
         if not _valid_job_id(job_id):
             return (
-                f"❓ **Unknown Job**\n\n"
-                f"`{job_id}` is not a valid job ID (expected a 32-character "
-                f"hex UUID).  Double-check the job ID returned by "
-                f"`search_library`."
+                "❓ **Unknown Job**\n\n"
+                "The supplied ID is not a valid job ID (expected a 32-character "
+                "hex UUID).  Double-check the job ID returned by "
+                "`search_library`."
             )
 
         try:
@@ -2071,10 +2089,10 @@ def register_tools(mcp: Any) -> None:
             # The traceback is kept for the server's stderr log only: it
             # contains absolute paths, interpreter details and internal source
             # lines that a client does not need (see the security review).
-            detail = escape_inline(outcome.error or "unknown error")
+            detail = snapshot.status_message or "Check the server log."
             return (
                 f"❌ **Failed** — search job `{job_id}` failed:\n\n"
-                f"`{detail}`\n\n"
+                f"{detail}\n\n"
                 f"The full diagnostic, including the traceback, was written to "
                 f"the server's log."
             )
@@ -2119,9 +2137,9 @@ def register_tools(mcp: Any) -> None:
 
         if not _valid_job_id(job_id):
             return (
-                f"❓ **Unknown Job**\n\n"
-                f"`{job_id}` is not a valid job ID (expected a 32-character "
-                f"hex UUID)."
+                "❓ **Unknown Job**\n\n"
+                "The supplied ID is not a valid job ID (expected a 32-character "
+                "hex UUID)."
             )
 
         try:

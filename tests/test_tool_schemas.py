@@ -147,7 +147,8 @@ async def test_instructions_match_the_library_search_contract() -> None:
     an unreadable path silently falls back, which is false now.)
     """
     text = (mcp.instructions or "").lower()
-    assert "msp" in text
+    for suffix in (".msp", ".msp.gz", ".mgf", ".mgf.gz", ".sqlite", ".db"):
+        assert suffix in text
     assert "for real" in text
     assert "synthetic" in text
     assert "refused" in text
@@ -365,6 +366,9 @@ async def test_search_library_declares_when_its_library_is_real_or_synthetic() -
     parameter = database_file["description"].lower()
     assert "falls back" not in parameter
     assert "refused" in parameter
+    for suffix in (".msp", ".msp.gz", ".mgf", ".mgf.gz", ".sqlite", ".db"):
+        assert suffix in description
+        assert suffix in parameter
     assert "msmcp_library_fallback=synthetic" in parameter
 
 

@@ -968,6 +968,10 @@ class MGFLibraryProvider(LibraryProvider):
             if spectrum.isolation_window is not None:
                 metadata["ISOLATION_WINDOW"] = str(spectrum.isolation_window)
 
+            for key in ("TITLE", "NAME"):
+                if key in fields:
+                    metadata[key] = fields[key]
+
             lib_spectrum = LibrarySpectrum(
                 index=spectrum.index or 0,
                 compound_name=(
