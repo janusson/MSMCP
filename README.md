@@ -27,6 +27,9 @@ Large acquisitions never enter the conversation: spectra are parsed into **serve
 
 Citation metadata: [CITATION.cff](CITATION.cff). Cite the exact release tag or commit you used; the project has no DOI.
 
+
+**Run it without an AI client.** The [offline workflows](examples/README.md) drive the real MCP stdio server with synthetic inputs. They cover exact-mass checks, a server-side spectrum reference, cosine ranking, and acquisition QC. Use the optional JSON export to inspect tool responses and their provenance. The [professional portfolio](https://ericjanusson.ca/projects/#msmcp) explains the design in context.
+
 ---
 
 ## Table of contents
