@@ -588,6 +588,18 @@ def _evaluate(
     }
 
 
+def _scrub(value: Any, replacements: list[tuple[str, str]]) -> Any:
+    if isinstance(value, str):
+        for old, new in replacements:
+            value = value.replace(old, new)
+        return value
+    if isinstance(value, list):
+        return [_scrub(item, replacements) for item in value]
+    if isinstance(value, dict):
+        return {str(key): _scrub(item, replacements) for key, item in value.items()}
+    return value
+
+
 def run_benchmark(
     *,
     workdir: Path,
@@ -636,7 +648,7 @@ def run_benchmark(
             "checks": checks,
             "checks_passed": all(checks.values()),
         }
-    return {
+    report = {
         "schema": "msmcp.imzml_ingestion_benchmark.v1",
         "issue": 3,
         "purpose": "Reproducible synthetic imzML ingestion characterisation "
@@ -644,13 +656,20 @@ def run_benchmark(
         "environment": {
             "machine": _machine_info(),
             "versions": _versions(),
-            "child_python": python,
+            "child_python": "<IMAGING_PYTHON>",
             "script_sha256": _sha256(Path(__file__)),
         },
         "synthetic_fixture_definition": sizes,
         "cases": case_results,
         "checks_passed": all(case["checks_passed"] for case in case_results.values()),
     }
+    replacements = [
+        (str(workdir.resolve()), "<BENCH_WORKDIR>"),
+        (str(workdir), "<BENCH_WORKDIR>"),
+        (str(Path(python).resolve()), "<IMAGING_PYTHON>"),
+        (str(python), "<IMAGING_PYTHON>"),
+    ]
+    return _scrub(report, replacements)
 
 
 def main() -> None:

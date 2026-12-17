@@ -91,9 +91,9 @@ not a throughput guarantee.
 
 | Case | Pixels | Peaks/pixel | Header / ibd | `declared_spectrum_count` | Full iteration | Peak RSS (count / full) | Per-spectrum after initial load |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| small | 1,024 (32×32) | 50 | 2.3 / 0.6 MiB | 403 ms | 227 ms | 103.3 / 104.2 MiB | 0.015 ms |
-| medium | 16,384 (128×128) | 100 | 37.2 / 18.8 MiB | 758 ms | 1,011 ms | 113.7 / 138.6 MiB | 0.015 ms |
-| large | 65,536 (256×256) | 100 | 148.9 / 75.0 MiB | 2,647 ms | 3,535 ms | 144.0 / 243.8 MiB | 0.015 ms |
+| small | 1,024 (32×32) | 50 | 2.3 / 0.6 MiB | 411 ms | 225 ms | 103.2 / 104.2 MiB | 0.015 ms |
+| medium | 16,384 (128×128) | 100 | 37.2 / 18.8 MiB | 770 ms | 1,002 ms | 113.6 / 138.7 MiB | 0.015 ms |
+| large | 65,536 (256×256) | 100 | 148.9 / 75.0 MiB | 2,543 ms | 3,546 ms | 144.0 / 243.9 MiB | 0.015 ms |
 
 Observations:
 
