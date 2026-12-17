@@ -1,0 +1,175 @@
+{
+  "description": "SYNTHETIC regression fixtures for issue #59 greedy matching discrepancy. Independent closed-form/greedy arithmetic; no experimental data.",
+  "tolerance_boundary_note": "All m/z windows are inclusive (<= tolerance).",
+  "pair_convention": "each pair is [query_peak_index, reference_peak_index]",
+  "cases": [
+    {
+      "id": "issue_59_contested_single_reference",
+      "tolerance_da": 0.02,
+      "query_peaks": [
+        [
+          100.0,
+          10.0
+        ],
+        [
+          100.01,
+          20.0
+        ]
+      ],
+      "reference_peaks": [
+        [
+          100.0,
+          15.0
+        ]
+      ],
+      "expected_msmcp_query_order_nearest": 0.4472135954999579,
+      "expected_product_greedy": 0.8944271909999159,
+      "msmcp_query_order_pairs": [
+        [
+          0,
+          0
+        ]
+      ],
+      "product_greedy_pairs": [
+        [
+          1,
+          0
+        ]
+      ],
+      "reversed_query_peaks": [
+        [
+          100.01,
+          20.0
+        ],
+        [
+          100.0,
+          10.0
+        ]
+      ],
+      "expected_msmcp_reversed_query_order": 0.8944271909999159
+    },
+    {
+      "id": "contested_both_sides_nearest_vs_product",
+      "tolerance_da": 0.5,
+      "query_peaks": [
+        [
+          100.3,
+          10.0
+        ],
+        [
+          101.0,
+          1.0
+        ]
+      ],
+      "reference_peaks": [
+        [
+          100.0,
+          1.0
+        ],
+        [
+          100.6,
+          10.0
+        ]
+      ],
+      "expected_msmcp_query_order_nearest": 0.19801980198019803,
+      "expected_product_greedy": 0.9900990099009901,
+      "msmcp_query_order_pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "product_greedy_pairs": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "threshold_crossing_0995",
+      "tolerance_da": 0.02,
+      "query_peaks": [
+        [
+          100.0,
+          1.0
+        ],
+        [
+          100.01,
+          50.0
+        ]
+      ],
+      "reference_peaks": [
+        [
+          100.0,
+          100.0
+        ]
+      ],
+      "expected_msmcp_query_order_nearest": 0.01999600119960014,
+      "expected_product_greedy": 0.9998000599800071,
+      "msmcp_query_order_pairs": [
+        [
+          0,
+          0
+        ]
+      ],
+      "product_greedy_pairs": [
+        [
+          1,
+          0
+        ]
+      ],
+      "near_duplicate_threshold": 0.995
+    },
+    {
+      "id": "uncontested_agreement",
+      "tolerance_da": 0.02,
+      "query_peaks": [
+        [
+          100.0,
+          10.0
+        ],
+        [
+          200.0,
+          20.0
+        ]
+      ],
+      "reference_peaks": [
+        [
+          100.01,
+          5.0
+        ],
+        [
+          200.01,
+          7.0
+        ]
+      ],
+      "expected_msmcp_query_order_nearest": 0.987762965329069,
+      "expected_product_greedy": 0.987762965329069,
+      "msmcp_query_order_pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "product_greedy_pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  ]
+}
