@@ -100,8 +100,10 @@ pinned MassBank release (release, DOI and SHA-256 fixed; the dataset stays
 outside the repository) and held-out library recovery was measured. It does
 **not** establish identification confidence, a calibrated FDR, or end-to-end
 analytical correctness, and the greedy-matching discrepancy is documented, not
-resolved. `#12`/`#51` (the search-null floor) stays a separate research problem
-and the null model is unchanged until held-out decoy data exists.
+resolved. `#12`/`#51` (the search-null floor) stays a separate research problem;
+a 2026-12-17 real-data held-out validation (`VALIDATION_NULL_MODEL_12_51.md`) is
+a negative result for the fitted GPD and tested alternatives, and the null model
+remains unchanged and inactive in production.
 
 The harness is opt-in (`make validate-similarity`); `matchms` is not a runtime
 dependency.

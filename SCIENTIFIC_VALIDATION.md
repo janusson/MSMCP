@@ -340,10 +340,41 @@ This is why the model must **not** be shrunk opportunistically: preferring the
 exponential would certify hits on a tail the decoy sample directly refutes — a
 false positive, the worse error for a scientific tool.
 
+**Real-data calibration measurement (2026-12-17, issues #12/#51).**
+`VALIDATION_NULL_MODEL_12_51.md` records a held-out validation on pinned
+MassBank `2026.03` (SHA-256 verified; CC-BY-4.0) with identity-disjoint positive
+(200 queries × 10,000 spectra) and negative (100 × 2,000) slices and a 100-query
+ground-truth evaluation library. Results are a **negative result**:
+
+* Real zero mass is 67.9 % positive / 84.1 % negative, not the synthetic ~95 %;
+  positive tails are heavy and bounded at 1. Known-negative targets have heavier
+  tails than intensity-permuted decoys (target/decoy ratio 1.98× at score 0.5
+  positive; 1.63× negative), worsening under precursor gates (3.79× at 5 ppm,
+  4.17× at 15 ppm, 2.48× at 0.5 Da).
+* Existing fitted GPD is anti-conservative in held-out extreme tails
+  (`P(p≤0.001)` = 0.00233 vs 0.001 on positive known negatives; 0.00326 on
+  negative), optimistic at high scores (predicted 0.000761 vs observed 0.00184
+  at score 0.5 positive; 0.000386 vs 0.00149 negative), and on a 100-query
+  ground-truth evaluation gives batch FDR 0.127–0.177 at nominal q=0.05 across
+  library sizes 200–2,000.
+* Tail-fraction changes (5 %/20 %) and a zero-inflated bounded Beta on positives
+  also fail calibration; target–decoy competition produced no discoveries at
+  q≤0.10 in this setting.
+* Floors at 100,000 spectra remain above 0.05: fitted GPD median uncapped point
+  floor 1.92 (capped 1), empirical n=2,000 floor 49.98, 95 % zero-exceedance
+  upper floor 149.67; the 95 % upper floor needs ~5.99 million decoys to reach
+  0.05. Fitted-tail compute is cheap (100,000-spectrum scan 1.23 s; fixed 20,000
+  decoy overhead 0.44 s), so performance is not the blocker.
+* No model was adopted; production search remains uncalibrated and issues
+  #12/#51 remain open research problems. The full evidence, calibration plots,
+  counterexamples and unresolved assumptions are in
+  `VALIDATION_NULL_MODEL_12_51.md`.
+
 **Status: NOT VALIDATED.** The former claim that q-values are calibrated is
-unsupported, with positive evidence of optimism at the extreme. The production
-claim has been withdrawn; do not describe this model as validated or use the
-legacy utilities as evidence of calibration.
+unsupported, with positive evidence of optimism at the extreme and a measured
+negative result on real held-out data. The production claim has been withdrawn;
+do not describe this model as validated or use the legacy utilities as evidence
+of calibration.
 
 ### 6.1 Assumptions that must be tested empirically
 
@@ -380,7 +411,8 @@ legacy utilities as evidence of calibration.
 derived from a pinned public library (§5). Same provenance requirements.
 
 **Status: NOT VALIDATED — blocker for restoring statistical significance, not
-for the explicitly similarity-only candidate-ranking interface.**
+for the explicitly similarity-only candidate-ranking interface. The 2026-12-17
+real-data research report records a negative result and no adoption.**
 
 ---
 
