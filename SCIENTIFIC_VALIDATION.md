@@ -320,8 +320,24 @@ equality; the 20,000 comparison pairs are not independent observations; no
 confidence interval or FDR. Similarity scores remain candidate rankings, not
 identifications.
 
+**Signed embedding measurement (2026-12-17, issue #103).**
+`VALIDATION_SIGNED_EMBEDDING_103.md` records a bounded real-DreaMS measurement
+on the same pinned MassBank slice (seed `20261217`; 200 queries × 800 references
+= 160,000 pairs). Raw signed cosine had 16.19 % negative pairs, and the current
+fail-closed `[0, 1]` contract failed 200/200 fragment-only queries while a 5 ppm
+precursor gate hid the hazard (0/186) and an ion-trap 0.5 Da gate failed
+11.5 % of queries. Clamping negatives to zero preserved top-k sets on this slice
+but created a zero-tie group in every query and changed full order for every
+query; affine rescaling preserved ordering/ties but mapped raw 0.0 to 0.5 and
+changed cutoff meaning; diagnostic non-negative coordinate rectification changed
+top-5 sets on 70.5 % of queries. The report recommends an explicit owner-approved
+method-specific signed contract as the least distorting option, with no policy
+adopted and no production change. This measures software score behavior, not
+identification accuracy or calibrated error rates.
+
 **Status: PARTIAL.** Dataset provenance (SHA-256), pre-registered tolerances,
-results and the full limitation list are in `VALIDATION_SIMILARITY.md`.
+results and the full limitation list are in `VALIDATION_SIMILARITY.md` and
+`VALIDATION_SIGNED_EMBEDDING_103.md`.
 
 ---
 
