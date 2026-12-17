@@ -7,6 +7,17 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Bounded acquisition-aware QC evidence (#17).** `generate_qc_summary`
+  reports representation-aware noise-floor applicability (no numeric noise
+  floor or `k·MAD` cutoff is estimated), centroided fragment-region
+  observations for an unambiguous precursor, observed prior-MS1 isolation-window
+  composition with explicit association/timing/transmission limits, and
+  source-declared isolation purity/transmission terms. Missing, ambiguous and
+  conflicting inputs remain explicit statuses; existing sections and tool
+  inputs are unchanged.
+
 ## [1.0.4]
 
 ### Added

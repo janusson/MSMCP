@@ -1,9 +1,9 @@
 # Acquisition-aware QC evidence — bounded follow-up on PR #136 (#17)
 
-This is a dependent development branch for issue #17, based on PR #136 at
-`d4d6c8f` (PR #136 is not merged to `main`). It extends `generate_qc_summary`
-with a bounded, additive compact evidence section that consumes the mzML
-declarations preserved by PR #136. Production scoring, ranking,
+This is the bounded follow-up on `main` for issue #17, based on merged PR #136
+(`a56ae15`). It extends `generate_qc_summary` with a bounded, additive compact
+evidence section that consumes the mzML declarations preserved by PR #136.
+Production scoring, ranking,
 identification-confidence and FDR behaviour are unchanged; the tool input
 schema and existing sections are unchanged.
 
