@@ -30,6 +30,7 @@ DOCUMENTED_TOOLS: Final[frozenset[str]] = frozenset(
         "load_mzml_summary",
         "list_spectra",
         "extract_chromatograms",
+        "assess_acquisition_comparability",
         "load_spectrum",
         "summarise_reference",
         "release_reference",

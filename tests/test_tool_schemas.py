@@ -14,6 +14,7 @@ what catches it.
 
 from __future__ import annotations
 
+import ast
 import os
 from pathlib import Path
 from typing import Any
@@ -25,11 +26,13 @@ os.environ.setdefault("MSMCP_EMBEDDING_BACKEND", "mock")
 from msmcp.server import mcp
 from msmcp.tools.chem import AdductInput, IsotopeInput
 from msmcp.tools.chromatograms import ChromatogramInput
+from msmcp.tools.comparability import ComparabilityInput
 from msmcp.tools.io import (
     ListSpectraInput,
     LoadSpectrumInput,
     MzMLParseInput,
     ReferenceInput,
+    ReleaseReferenceInput,
 )
 from msmcp.tools.qc import QCInput
 from msmcp.tools.search import PollInput, QueryContext, SearchInput, StatusInput
@@ -38,11 +41,12 @@ from msmcp.tools.similarity import ComputeCosineInput, ValidatePrecursorInput
 # Tool name -> the Pydantic model that validates its arguments.
 MODEL_FOR_TOOL: dict[str, type[Any]] = {
     "extract_chromatograms": ChromatogramInput,
+    "assess_acquisition_comparability": ComparabilityInput,
     "load_mzml_summary": MzMLParseInput,
     "list_spectra": ListSpectraInput,
     "load_spectrum": LoadSpectrumInput,
     "summarise_reference": ReferenceInput,
-    "release_reference": ReferenceInput,
+    "release_reference": ReleaseReferenceInput,
     "generate_qc_summary": QCInput,
     "predict_adduct_offset": AdductInput,
     "annotate_isotopes": IsotopeInput,
@@ -55,7 +59,17 @@ MODEL_FOR_TOOL: dict[str, type[Any]] = {
 
 # Tools that deliberately mutate server-side state.  Everything else must
 # advertise itself as read-only so a host can gate it.
-WRITING_TOOLS = {"cancel_search", "release_reference"}
+WRITING_TOOLS = {
+    "cancel_search",
+    "release_reference",
+    "load_spectrum",
+    "search_library",
+    "check_search_status",
+}
+
+# Tools that can optionally access the network (model-weight download) when
+# an embedding scoring method is selected.
+OPTIONAL_NETWORK_TOOLS = {"compute_cosine", "search_library"}
 
 # Tools whose arguments are the empty set: there is no input model to validate
 # against and no signature/model comparison to make.  Named rather than skipped,
@@ -122,12 +136,31 @@ async def test_only_the_writing_tools_are_not_read_only() -> None:
     assert writing == WRITING_TOOLS
 
 
-async def test_no_tool_reaches_the_network() -> None:
+async def test_only_optional_model_tools_may_reach_the_network() -> None:
     for tool in await _tools():
         assert tool.annotations is not None
-        assert tool.annotations.open_world_hint is False, (
-            f"{tool.name} is marked open-world but the server makes no network calls"
+        assert tool.annotations.open_world_hint is not None
+        expected = tool.name in OPTIONAL_NETWORK_TOOLS
+        assert tool.annotations.open_world_hint is expected, (
+            f"{tool.name} open_world_hint should be {expected}"
         )
+
+
+async def test_every_tool_rejects_additional_properties() -> None:
+    for tool in await _tools():
+        assert tool.input_schema.get("additionalProperties") is False, (
+            f"{tool.name} does not reject unknown arguments in its schema"
+        )
+
+
+async def test_optional_model_tools_disclose_weight_downloads() -> None:
+    for tool in await _tools():
+        if tool.name not in OPTIONAL_NETWORK_TOOLS:
+            continue
+        description = (tool.description or "").lower()
+        assert "network" in description or "download" in description
+        assert "msmcp_dreams_ckpt" in description
+        assert "msmcp_lsm_ms2_ckpt" in description
 
 
 async def test_server_publishes_instructions() -> None:
@@ -283,6 +316,7 @@ _JSON_KEY_FOR_CONSTRAINT: dict[str, tuple[str, ...]] = {
     "lt": ("exclusiveMaximum",),
     "min_length": ("minLength", "minItems"),
     "max_length": ("maxLength", "maxItems"),
+    "pattern": ("pattern",),
 }
 
 
@@ -591,3 +625,25 @@ def test_an_unrecognised_precursor_header_cannot_look_like_a_context_match(
     assert "Context eligibility: 0 matched, 1 unknown, 0 excluded" in report
     assert "Context gate: not evaluable" in report
     assert "| Rank | Compound" in report  # hits are still returned, by design
+
+
+async def test_installed_qualification_scripts_expect_exact_registered_tools() -> None:
+    """Evidence scripts must not drift behind the advertised tool surface."""
+    names = {tool.name for tool in await _tools()}
+    root = Path(__file__).resolve().parents[1]
+    for relative in (
+        "validation/installed_mcp_qualification.py",
+        "validation/release_qualification_client.py",
+    ):
+        tree = ast.parse((root / relative).read_text(encoding="utf-8"))
+        assignment = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name) and target.id == "EXPECTED_TOOLS"
+                for target in node.targets
+            )
+        )
+        expected = set(ast.literal_eval(assignment.value))
+        assert expected == names, f"{relative} tool surface drifted: {expected ^ names}"

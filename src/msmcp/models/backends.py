@@ -8,9 +8,11 @@ This module provides the real-inference counterparts behind the same
   https://doi.org/10.1038/s41587-025-02663-3), pre-trained on millions of
   tandem mass spectra.  The package is installed from source at the commit
   pinned in :data:`DREAMS_COMMIT` (the ``dreams`` name on PyPI is an unrelated
-  nanophotonics library) and the
-  pre-trained 1024-dimensional embedding checkpoint is downloaded
-  automatically on first use.  Spectra are embedded through the model's own
+  nanophotonics library).  By default the pre-trained 1024-dimensional
+  embedding checkpoint is downloaded from upstream on first use (network
+  access).  For offline or air-gapped deployments, set
+  ``MSMCP_DREAMS_CKPT`` to a pre-provisioned local checkpoint file (or rely
+  on DreaMS's own cached ``embedding_model.ckpt``).  Spectra are embedded through the model's own
   preprocessing pipeline (DataFormat-A: fragment peaks strictly below the
   precursor, sorted by m/z, intensity max-normalised) via a temporary MGF
   file, so no preprocessing logic is duplicated here.
@@ -157,6 +159,13 @@ DREAMS_COMMIT: Final[str] = "dbec3a0b514a99e5056cfccde4559fda8cfe8129"
 DREAMS_INSTALL_SPEC: Final[str] = (
     f"git+https://github.com/pluskal-lab/DreaMS.git@{DREAMS_COMMIT}"
 )
+DREAMS_CKPT_ENV = "MSMCP_DREAMS_CKPT"
+"""Optional environment variable pointing at a pre-provisioned DreaMS checkpoint.
+
+When unset, DreaMS downloads its pre-trained embedding checkpoint from
+upstream on first use (network access).  Set this variable to a local
+checkpoint file to run embedding inference offline.
+"""
 
 
 def _run_dreams_inference(api: Any, model: Any, mgf_path: Path) -> np.ndarray:
@@ -204,7 +213,13 @@ class DreaMSInferenceEmbedder(SpectralEmbedder):
     # ------------------------------------------------------------------
     @staticmethod
     def check_available() -> None:
-        """Raise :class:`EmbeddingBackendUnavailable` unless the package is installed."""
+        """Raise :class:`EmbeddingBackendUnavailable` unless usable offline.
+
+        Checks the optional package and, when ``MSMCP_DREAMS_CKPT`` is set,
+        that the pre-provisioned checkpoint exists.  Without that variable the
+        official adapter will attempt a network download on first use; this is
+        disclosed in tool descriptions and deployment documentation.
+        """
         if importlib.util.find_spec("dreams") is None:
             raise EmbeddingBackendUnavailable(
                 "The DreaMS package is not installed.  Install it from "
@@ -212,7 +227,16 @@ class DreaMSInferenceEmbedder(SpectralEmbedder):
                 f'`uv pip install "{DREAMS_INSTALL_SPEC}"` '
                 "(the `dreams` name on PyPI is an unrelated nanophotonics "
                 "library).  The pre-trained 1024-d embedding checkpoint is "
-                "downloaded automatically on first use."
+                "downloaded automatically on first use unless "
+                f"{DREAMS_CKPT_ENV} names a local checkpoint file."
+            )
+        configured = os.environ.get(DREAMS_CKPT_ENV)
+        if configured and not Path(configured).is_file():
+            raise EmbeddingBackendUnavailable(
+                f"The DreaMS checkpoint configured by {DREAMS_CKPT_ENV} was "
+                "not found or is not a readable file.  Set "
+                f"{DREAMS_CKPT_ENV} to a local DreaMS embedding checkpoint "
+                "path, or unset it to allow the upstream download."
             )
 
     @staticmethod
@@ -232,9 +256,28 @@ class DreaMSInferenceEmbedder(SpectralEmbedder):
     def _build_model(cls) -> tuple[Any, Any]:
         """Import the DreaMS API and load the pre-trained embedding model."""
         api = cls._import_api()
+        configured = os.environ.get(DREAMS_CKPT_ENV)
+        if configured:
+            ckpt = Path(configured)
+            if not ckpt.is_file():
+                raise EmbeddingBackendUnavailable(
+                    f"The DreaMS checkpoint configured by {DREAMS_CKPT_ENV} "
+                    "was not found or is not a readable file."
+                )
+            logger.info(
+                "Loading the pre-provisioned local DreaMS embedding checkpoint "
+                "from %s (no network download).",
+                ckpt,
+            )
+            model = api.PreTrainedModel.from_ckpt(
+                ckpt,
+                api.ContrastiveHead,
+                n_highest_peaks=100,
+            )
+            return api, model
         logger.info(
             "Loading the pre-trained DreaMS embedding model; the checkpoint "
-            "is downloaded automatically on first use."
+            "is downloaded from upstream on first use unless already cached."
         )
         model = api.PreTrainedModel.from_name(api.DREAMS_EMBEDDING)
         return api, model
@@ -325,7 +368,8 @@ class LSMMS2InferenceEmbedder(SpectralEmbedder):
     @staticmethod
     def check_available() -> None:
         """Raise :class:`EmbeddingBackendUnavailable` unless a checkpoint is configured."""
-        if not os.environ.get(LSM_MS2_CKPT_ENV):
+        configured = os.environ.get(LSM_MS2_CKPT_ENV)
+        if not configured:
             raise EmbeddingBackendUnavailable(
                 "No LSM-MS2 inference checkpoint is configured.  Set the "
                 f"{LSM_MS2_CKPT_ENV} environment variable to a checkpoint "
@@ -334,13 +378,21 @@ class LSMMS2InferenceEmbedder(SpectralEmbedder):
                 "currently publishes only peer-review code "
                 "(matterworksbio/LSM1-MS2), not public inference weights."
             )
+        if not Path(configured).is_file():
+            raise EmbeddingBackendUnavailable(
+                f"The LSM-MS2 checkpoint configured by {LSM_MS2_CKPT_ENV} was "
+                "not found or is not a readable file."
+            )
 
     @classmethod
     def _build_model(cls) -> Any:
         cls.check_available()
         ckpt = Path(os.environ[LSM_MS2_CKPT_ENV])
         if not ckpt.is_file():
-            raise EmbeddingBackendUnavailable(f"LSM-MS2 checkpoint not found: {ckpt}")
+            raise EmbeddingBackendUnavailable(
+                f"LSM-MS2 checkpoint configured by {LSM_MS2_CKPT_ENV} not found "
+                "or is not a readable file."
+            )
         try:
             import torch  # pyright: ignore[reportMissingImports]  # optional `ml` extra; ImportError handled below
         except ImportError as exc:

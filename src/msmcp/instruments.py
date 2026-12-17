@@ -17,12 +17,13 @@ string-returning tools, and ``Provenance.parameters`` for ``search_library``.
 What these numbers are, and are not
 -----------------------------------
 They are *documented conventions*, not measured acquisition parameters.  MSMCP
-does not yet parse instrument model, resolution or calibration from a file
-(audit F6, ``InstrumentContext`` is the item that will), so a per-class table is
-the most honest thing available: it states the assumption a result was produced
-under instead of hiding a bare literal, and it is overridable per call.  A
-caller who knows the real acquisition should pass it; a caller who does not gets
-the conservative default and a result that says which class it used.
+preserves declared mzML acquisition context in ``InstrumentContext`` (instrument
+configuration/components, scan settings, activation and isolation declarations),
+but those source declarations do not establish delivered resolution,
+calibration or performance; a per-class table states the assumption a result
+was produced under instead of hiding a bare literal, and it is overridable per
+call.  A caller who knows the real acquisition should pass it; a caller who does
+not gets the conservative default and a result that says which class it used.
 
 Constant provenance (the basis for the defaults)
 ------------------------------------------------

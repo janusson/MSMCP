@@ -5,14 +5,20 @@ import sys
 from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
-from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, InputRequiredResult
-from pydantic import ValidationError
 
+from msmcp.protocol import (
+    ErrorCode,
+    ToolErrorInfo,
+    error_result,
+    info_for_exception,
+    sanitize_field_path,
+)
 from msmcp.provenance import package_version
-from msmcp.recovery import recovery_message
 from msmcp.tools.chem import register_tools as _register_chem_tools
 from msmcp.tools.chromatograms import register_tools as _register_chromatogram_tools
+from msmcp.tools.comparability import register_tools as _register_comparability_tools
 from msmcp.tools.io import register_tools as _register_io_tools
 from msmcp.tools.qc import register_tools as _register_qc_tools
 from msmcp.tools.search import register_tools as _register_search_tools
@@ -45,7 +51,24 @@ SERVER_VERSION: str = package_version("msmcp") or "0.0.0+unknown"
 # Server instance
 # ---------------------------------------------------------------------------
 class MSMCPServer(MCPServer[None]):
-    """Translate known tool failures at the MCP boundary."""
+    """Enforce the public input schema and translate failures at the boundary.
+
+    The SDK's generated argument models ignore unknown keys by default and
+    its ``ToolError`` path only carries text.  This subclass adds two public
+    extensions: ``list_tools`` advertises ``additionalProperties: false`` so
+    schemas match runtime behaviour, and ``call_tool`` rejects unknown
+    arguments and converts validation, domain and unexpected failures into a
+    single structured error contract instead of leaking exception text.
+    """
+
+    async def list_tools(self) -> list[Any]:
+        tools = await super().list_tools()
+        hardened: list[Any] = []
+        for tool in tools:
+            schema = dict(tool.input_schema or {})
+            schema["additionalProperties"] = False
+            hardened.append(tool.model_copy(update={"input_schema": schema}))
+        return hardened
 
     async def call_tool(
         self,
@@ -53,19 +76,28 @@ class MSMCPServer(MCPServer[None]):
         arguments: dict[str, Any],
         context: Context[None, Any] | None = None,
     ) -> CallToolResult | InputRequiredResult:
+        tools = await self.list_tools()
+        schema = next((tool.input_schema for tool in tools if tool.name == name), None)
+        if schema is not None and isinstance(arguments, dict):
+            allowed = set(schema.get("properties", {}))
+            unknown = [key for key in arguments if key not in allowed]
+            if unknown:
+                paths = tuple(sanitize_field_path((key,)) for key in unknown)
+                info = ToolErrorInfo(
+                    code=ErrorCode.UNKNOWN_ARGUMENT,
+                    category="invalid_request",
+                    message=("Unknown argument(s) supplied: " + ", ".join(paths) + "."),
+                    recovery=(
+                        "Remove the unknown argument(s) and retry; call "
+                        "tools/list to inspect the accepted inputs."
+                    ),
+                    field_paths=paths,
+                )
+                return error_result(info)
         try:
             return await super().call_tool(name, arguments, context)
         except ToolError as exc:
-            cause = exc.__cause__
-            if isinstance(cause, ValidationError):
-                raise ToolError(
-                    "Check the tool's input schema and correct the arguments."
-                ) from cause
-            if isinstance(exc, UnexpectedToolError) and cause is not None:
-                message = recovery_message(cause)
-                if message is not None:
-                    raise ToolError(message) from cause
-            raise
+            return error_result(info_for_exception(exc, tool_name=name))
 
 
 mcp = MSMCPServer(
@@ -79,6 +111,11 @@ mcp = MSMCPServer(
         "precursor-mass validation, and spectral similarity.\n\n"
         "extract_chromatograms returns structured scan-level TIC, base-peak, "
         "and optional multiple XIC traces from mzML in one bounded pass.\n\n"
+        "assess_acquisition_comparability is a pure offline numerical tool for "
+        "explicit mass/RT anchors and declared acquisition profiles: it reports "
+        "separate evidence intervals, fitted-anchor and held-out validation "
+        "results, and insufficient-evidence/non-comparable statuses without "
+        "modifying spectra or producing a composite confidence score.\n\n"
         "Supported input formats: .mzML/.mzML.gz, .mgf/.mgf.gz and .imzML (imaging, "
         "requires the optional imaging extra, not the analytical MassFlow "
         "engine); search_library additionally reads MSP/NIST text "
@@ -114,6 +151,7 @@ mcp = MSMCPServer(
 # ---------------------------------------------------------------------------
 _register_io_tools(mcp)
 _register_chromatogram_tools(mcp)
+_register_comparability_tools(mcp)
 _register_chem_tools(mcp)
 _register_sim_tools(mcp)
 _register_search_tools(mcp)

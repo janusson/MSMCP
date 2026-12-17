@@ -5,7 +5,7 @@
 # .python-version.  The `repomix` target additionally requires the `repomix`
 # CLI (https://repomix.com/, Node-based).
 
-.PHONY: install format lint test eval run repomix all validate-similarity interop-check validate-installed
+.PHONY: install format lint test eval run repomix all validate-similarity interop-check massflow-compat-check imzml-benchmark validate-installed
 
 install:            ## Sync the virtualenv to uv.lock exactly (incl. dev extras)
 	uv sync --extra dev --locked
@@ -39,6 +39,8 @@ all: install format lint test eval repomix ## Full pipeline: sync, format, lint,
 
 # Each checkout uses its own already-synced environment; no dependency exchange.
 INTEROP_OUTPUT ?= notebooks/.eval_artifacts/interop_report.json
+MASSFLOW_COMPAT_OUTPUT ?= validation/massflow-interop-2026-12-17.json
+IMZML_BENCHMARK_OUTPUT ?= validation/imzml-ingestion-benchmark.json
 validate-installed: ## Opt-in: qualify an installed msmcp entry point with a real stdio client (set QUALIFY_SERVER)
 	@test -n "$(QUALIFY_SERVER)" || (echo "Set QUALIFY_SERVER to an installed entry point outside this checkout, e.g. /tmp/msmcp-qualify/bin/msmcp" >&2; exit 2)
 	@uv run --no-sync python validation/installed_mcp_qualification.py --server-command "$(QUALIFY_SERVER)"
@@ -46,3 +48,10 @@ validate-installed: ## Opt-in: qualify an installed msmcp entry point with a rea
 interop-check: ## Opt-in: compare the two local reader contracts (set MASSFLOW_ROOT)
 	@test -n "$(MASSFLOW_ROOT)" || (echo "Set MASSFLOW_ROOT to the analytical MassFlow checkout" >&2; exit 2)
 	uv run --no-sync python validation/contract_probe.py --msmcp-root "$(CURDIR)" --massflow-root "$(MASSFLOW_ROOT)" --output "$(INTEROP_OUTPUT)"
+
+massflow-compat-check: ## Opt-in: run the full MassFlow interoperability probe (set MASSFLOW_ROOT; optional MASSFLOW_HEAD)
+	@test -n "$(MASSFLOW_ROOT)" || (echo "Set MASSFLOW_ROOT to the analytical MassFlow checkout" >&2; exit 2)
+	uv run --no-sync python validation/massflow_compat_probe.py --msmcp-root "$(CURDIR)" --massflow-root "$(MASSFLOW_ROOT)" $(if $(MASSFLOW_HEAD),--massflow-head "$(MASSFLOW_HEAD)",) --output "$(MASSFLOW_COMPAT_OUTPUT)"
+
+imzml-benchmark: ## Run the synthetic imzML ingestion benchmark in an imaging-enabled Python (set IMAGING_PYTHON if needed)
+	$(if $(IMAGING_PYTHON),$(IMAGING_PYTHON),uv run --extra imaging python) validation/imzml_ingestion_benchmark.py --output "$(IMZML_BENCHMARK_OUTPUT)"

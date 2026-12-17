@@ -6,10 +6,9 @@ import os
 import sys
 import textwrap
 
-import pytest
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
-from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
+from mcp.types import CallToolResult
 
 from msmcp.errors import (
     MissingDependencyError,
@@ -19,6 +18,11 @@ from msmcp.errors import (
 )
 from msmcp.recovery import recovery_message
 from msmcp.server import MSMCPServer, mcp
+
+
+def _result(value: object) -> CallToolResult:
+    assert isinstance(value, CallToolResult)
+    return value
 
 
 def _text(result: object) -> str:
@@ -78,18 +82,25 @@ async def test_server_translates_domain_errors_without_diagnostics() -> None:
         """Raise a bare domain error."""
         raise MsmcpError("secret /private/run.mzML")
 
-    with pytest.raises(ToolError) as caught:
-        await server.call_tool("missing_numpress", {})
-    assert type(caught.value) is ToolError
-    assert "pynumpress==0.1.5" in str(caught.value)
-    assert "secret" not in str(caught.value)
-    assert "/private" not in str(caught.value)
+    missing = _result(await server.call_tool("missing_numpress", {}))
+    assert missing.is_error is True
+    assert isinstance(missing.structured_content, dict)
+    error = missing.structured_content["error"]
+    assert error["code"] == "MISSING_DEPENDENCY"
+    assert error["category"] == "unsupported_operation"
+    assert "pynumpress==0.1.5" in error["recovery"]
+    text = _text(missing)
+    assert "pynumpress==0.1.5" in text
+    assert "secret" not in text
+    assert "/private" not in text
 
-    with pytest.raises(ToolError) as caught_base:
-        await server.call_tool("base_domain_error", {})
-    assert type(caught_base.value) is ToolError
-    assert "Check the input" in str(caught_base.value)
-    assert "secret" not in str(caught_base.value)
+    base = _result(await server.call_tool("base_domain_error", {}))
+    assert base.is_error is True
+    assert isinstance(base.structured_content, dict)
+    base_error = base.structured_content["error"]
+    assert base_error["code"] == "EXECUTION_FAILED"
+    assert "Check the input" in base_error["recovery"]
+    assert "secret" not in _text(base)
 
 
 async def test_server_hides_unexpected_failure_diagnostics() -> None:
@@ -100,22 +111,43 @@ async def test_server_hides_unexpected_failure_diagnostics() -> None:
         """Raise an unexpected error."""
         raise RuntimeError("secret /private/run.mzML")
 
-    with pytest.raises(UnexpectedToolError) as caught:
-        await server.call_tool("crash", {})
-    assert "Error executing tool crash" in str(caught.value)
-    assert "secret" not in str(caught.value)
-    assert "/private" not in str(caught.value)
+    result = _result(await server.call_tool("crash", {}))
+    assert result.is_error is True
+    assert isinstance(result.structured_content, dict)
+    error = result.structured_content["error"]
+    assert error["code"] == "INTERNAL_ERROR"
+    assert error["category"] == "execution_failure"
+    text = _text(result)
+    assert "internal error" in text.lower()
+    assert "secret" not in text
+    assert "/private" not in text
 
 
 async def test_server_validation_error_uses_schema_guidance() -> None:
-    with pytest.raises(ToolError) as caught:
+    result = _result(
         await mcp.call_tool(
             "load_mzml_summary", {"file_path": "x.mzML", "max_spectra": 0}
         )
-    assert str(caught.value) == (
-        "Check the tool's input schema and correct the arguments."
     )
-    assert "max_spectra" not in str(caught.value)
+    assert result.is_error is True
+    assert isinstance(result.structured_content, dict)
+    error = result.structured_content["error"]
+    assert error["code"] == "INVALID_ARGUMENT"
+    assert error["field_paths"] == ["max_spectra"]
+    assert "greater than or equal to 1" in error["message"]
+    assert error["recovery"]
+
+
+async def test_server_rejects_unknown_arguments() -> None:
+    result = _result(
+        await mcp.call_tool("load_mzml_summary", {"file_path": "x.mzML", "bogus": 1})
+    )
+    assert result.is_error is True
+    assert isinstance(result.structured_content, dict)
+    error = result.structured_content["error"]
+    assert error["code"] == "UNKNOWN_ARGUMENT"
+    assert error["field_paths"] == ["bogus"]
+    assert "bogus" in _text(result)
 
 
 async def test_stdio_boundary_guidance_and_error_hiding() -> None:
@@ -155,6 +187,7 @@ async def test_stdio_boundary_guidance_and_error_hiding() -> None:
         await session.initialize()
         missing = await session.call_tool("missing_numpress", {})
         assert missing.is_error
+        assert missing.structured_content["error"]["code"] == "MISSING_DEPENDENCY"
         missing_text = _text(missing)
         assert "pynumpress==0.1.5" in missing_text
         assert "secret" not in missing_text
@@ -162,7 +195,8 @@ async def test_stdio_boundary_guidance_and_error_hiding() -> None:
 
         crash = await session.call_tool("unexpected_failure", {})
         assert crash.is_error
+        assert crash.structured_content["error"]["code"] == "INTERNAL_ERROR"
         crash_text = _text(crash)
-        assert "Error executing tool unexpected_failure" in crash_text
+        assert "internal error" in crash_text.lower()
         assert "secret" not in crash_text
         assert "/private" not in crash_text

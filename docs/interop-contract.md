@@ -8,9 +8,12 @@ adapter, cross-package dependency or public API change.
 ## Compatibility
 
 The identically named distributions are different projects. MSMCP main installs
-the lowercase imaging package `massflow==0.1.2`; analytical MassFlow declares
-distribution `massflow==0.1.0` and imports as `MassFlow`. An adapter must never
-replace one with the other in the same environment.
+the lowercase imaging package `massflow` (`imaging` extra; `uv.lock` pins 0.1.3
+and 0.1.4 is the current published imaging release), while analytical MassFlow
+now declares distribution `massflow-msms` and imports as `MassFlow`. An adapter
+must never replace one with the other in the same environment. The 2026-12-17
+recheck and downstream handoff are in
+[`massflow-interop.md`](massflow-interop.md).
 
 | Boundary | MSMCP main | Analytical MassFlow main | Exchange requirement |
 |---|---|---|---|
@@ -23,7 +26,7 @@ replace one with the other in the same environment.
 | Precursor validation | Parsing a selected-ion value is not a chemistry check | Input validation and the later fixed 5 ppm formula/adduct gate are separate stages | Record the stage, configuration and actual rejection reason. Neither parsing nor a high score establishes identity. |
 | Library identity | Main's real-library registry supports MSP and MGF; unsupported paths can use a disclosed synthetic fallback | Explicit LibrarySpec with raw files or SQLite/Zarr/hybrid stores | Require an actual supported library on a real-data path. Preserve path identity, reader, count and digest or explicit absence. PR #62 overlaps the already-present MGF provider; SQLite remains in PR #64. The library module header still says only MSP, so use the executable registry rather than that stale sentence. |
 | Provenance | Immutable operation record with parameters, software/model information, source and parent reference IDs; source digests may be absent above 64 MiB, except `load_spectrum` and `extract_chromatograms`, which require a complete digest up to the configured file-size policy | Run schema v2 with config/lockfile/input/library hashes, engine, processing, seed and Git state | Retain both schemas and versions; an absent digest is not proof of identical input. |
-| Scoring/confidence | Main still has production significance machinery; PR #72 proposes withdrawing its unsupported claims | Different scorers and independent confidence/configuration fields | Preserve scorer, tolerances and confidence status separately. Never equate scores or transfer p/q-values. Neither project's FDR is validated by this probe. |
+| Scoring/confidence | Production search reports uncalibrated similarity rankings with no p/q values or FDR filter (the unsupported claims were withdrawn in #72); the legacy null model is offline research only | Different scorers and independent confidence/configuration fields | Preserve scorer, tolerances and confidence status separately. Never equate scores or transfer p/q-values. Neither project's FDR is validated by this probe. See [`interop-boundaries.md`](interop-boundaries.md) for the current dated boundary summary. |
 | Local references | Opaque process-local IDs and immutable payloads | Spectrum/store objects and output paths | A reference token is not a portable file or cross-process identifier. |
 | Filesystem/offline boundary | Allowed-root resolution, symlink checks and resource limits | Local Python reader has no MSMCP SecurityPolicy | A future bridge must reapply policy to inputs and sibling files. No runtime download or implicit dependency installation. |
 | Stdio | Protocol owns stdout; imaging import handlers are redirected to stderr | This import/load probe emitted no extra stdout lines | Keep stdout clean. This measurement covers this probe, not every logging path. |

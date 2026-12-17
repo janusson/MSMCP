@@ -17,6 +17,7 @@ import pytest
 from pydantic import ValidationError
 
 from msmcp.mzml import Spectrum
+from msmcp.protocol import ErrorCode, ProtocolError
 from msmcp.state import store as reference_store
 from msmcp.state.pointers import UnknownReferenceError
 from msmcp.tools.similarity import _cosine, _cosine_over_all_peaks, _match_peaks
@@ -278,29 +279,52 @@ class TestComputeCosine:
     def test_negative_intensity_returns_error(
         self, sim_tools: dict[str, Callable[..., str]]
     ) -> None:
-        out = sim_tools["compute_cosine"](
-            query_peaks=[[100.0, -1.0]], reference_peaks=[[100.0, 1.0]]
-        )
-        assert out.startswith("ERROR: Query peak [0] has negative intensity (-1.0)")
+        with pytest.raises(ValidationError):
+            sim_tools["compute_cosine"](
+                query_peaks=[[100.0, -1.0]], reference_peaks=[[100.0, 1.0]]
+            )
 
     @pytest.mark.parametrize(
-        ("mz", "intensity", "message"),
+        ("mz", "intensity"),
         [
-            (0.0, 1.0, "non-positive m/z"),
-            (-100.0, 1.0, "non-positive m/z"),
-            (float("nan"), 1.0, "non-finite m/z"),
-            (100.0, float("nan"), "non-finite intensity"),
-            (float("inf"), 1.0, "non-finite m/z"),
-            (100.0, float("inf"), "non-finite intensity"),
+            (0.0, 1.0),
+            (-100.0, 1.0),
+            (float("nan"), 1.0),
+            (100.0, float("nan")),
+            (float("inf"), 1.0),
+            (100.0, float("inf")),
         ],
     )
     def test_invalid_inline_peaks_return_validation_error(
-        self, sim_tools, mz: float, intensity: float, message: str
+        self, sim_tools, mz: float, intensity: float
     ) -> None:
-        out = sim_tools["compute_cosine"](
-            query_peaks=[[mz, intensity]], reference_peaks=[[100.0, 1.0]]
+        with pytest.raises(ValidationError):
+            sim_tools["compute_cosine"](
+                query_peaks=[[mz, intensity]], reference_peaks=[[100.0, 1.0]]
+            )
+
+    def test_referenced_invalid_peaks_raise_sanitized_peak_error(
+        self,
+        sim_tools: dict[str, Callable[..., str]],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from msmcp.tools import similarity as similarity_module
+
+        monkeypatch.setattr(
+            similarity_module,
+            "_peaks_from_reference",
+            lambda _: [[100.0, -1.0]],
         )
-        assert message in out
+        with pytest.raises(ProtocolError) as caught:
+            sim_tools["compute_cosine"](
+                query_reference="ptr:peak-list:" + "a" * 24,
+                reference_peaks=[[100.0, 1.0]],
+            )
+        info = caught.value.info
+        assert info.code is ErrorCode.INVALID_PEAK
+        assert "negative intensity" in info.message
+        assert "-1.0" not in info.message
+        assert info.field_paths == ("query_reference[0]",)
 
     def test_empty_peak_list_raises_validation_error(
         self, sim_tools: dict[str, Callable[..., str]]

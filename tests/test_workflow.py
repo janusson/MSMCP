@@ -26,6 +26,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from msmcp import ingest
 from msmcp.errors import InaccessiblePathError, MalformedFileError, SpectrumIndexError
@@ -336,7 +337,7 @@ class TestWorkflowFailurePaths:
         self, io_tools: dict[str, Callable[..., Any]]
     ) -> None:
         reference_store.reset_store()
-        with pytest.raises(UnknownReferenceError, match="not a valid data reference"):
+        with pytest.raises(ValidationError):
             io_tools["summarise_reference"]("ptr:spectrum")
 
     def test_releasing_an_unknown_reference_is_safe(

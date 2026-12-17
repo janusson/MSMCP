@@ -1,0 +1,530 @@
+{
+  "issue": 103,
+  "status": "measurement only; no scoring policy adopted and production msmcp.search.similarity.v1 contract unchanged",
+  "provenance": {
+    "issue": 103,
+    "script": "signed_embedding_scores_103.py",
+    "script_sha256": "c2e6c0234d195e468e4bbbd25cc02fe0c78cb0e414ca52c1beb16e801786167f",
+    "dataset": {
+      "filename": "MassBank_NISTformat.msp",
+      "sha256": "cf49e1b293f1c8c1b4a645123638826eea70db656bd76e09ea0c47a1a56fc269",
+      "expected_sha256": "cf49e1b293f1c8c1b4a645123638826eea70db656bd76e09ea0c47a1a56fc269",
+      "sha256_verified": true,
+      "filter": "positive MS2 library spectra with InChIKey, stated precursor 100-1200 Da, 5-300 peaks, and at least one peak strictly below precursor m/z"
+    },
+    "sample": {
+      "seed": 20261217,
+      "query_count": 200,
+      "reference_count": 800,
+      "design": "200 query compounds with >=2 eligible spectra contribute one query spectrum and one same-InChIKey reference; remaining references are one spectrum from distinct other compounds"
+    },
+    "model": {
+      "method": "dreams",
+      "adapter": "msmcp.models.backends.DreaMSInferenceEmbedder",
+      "backend": "real inference",
+      "dreams_commit_pinned_by_msmcp": "dbec3a0b514a99e5056cfccde4559fda8cfe8129",
+      "checkpoints": [
+        {
+          "name": "embedding_model.ckpt",
+          "size_bytes": 1241290418,
+          "sha256": "630ba2e5fd0d2ac288fe32772ed73f9bc7d0f4c45759490cc856a96087dd12f4"
+        },
+        {
+          "name": "ssl_model.ckpt",
+          "size_bytes": 1392710212,
+          "sha256": "4b73da583a4b4e4abef4bb3ab496dc12f716ed484ea0e4066ad45d6952856fef"
+        }
+      ],
+      "expected_embedding_checkpoint_sha256": "630ba2e5fd0d2ac288fe32772ed73f9bc7d0f4c45759490cc856a96087dd12f4",
+      "embedding_checkpoint_sha_verified": true,
+      "msmcp_version": "unknown",
+      "msmcp_backends_sha256": "2206cf8012343c1a05d1b53581912b5536c18e13d5d504fda639bf67dd7be95b",
+      "msmcp_scoring_sha256": "c33ed69cd84927c9a912381463a29f6ebbbcb98c4c8c1ef0a4ef707de3e3ca90",
+      "python": "3.11.18",
+      "numpy": "1.25.0",
+      "torch": "2.2.1"
+    },
+    "embedding_cache_used": true,
+    "runtime_seconds": 30.151230540999677
+  },
+  "dataset_record_counts": {
+    "total_records": 139006,
+    "eligible_records": 59100
+  },
+  "pair_score_distributions": {
+    "native_signed": {
+      "n_pairs": 160000,
+      "min": -0.30253821036036277,
+      "max": 0.9867063463311068,
+      "mean": 0.11429401092874598,
+      "std": 0.11819195193141262,
+      "p1": -0.1321548299892946,
+      "p5": -0.06693771955313815,
+      "p10": -0.030452370278274563,
+      "p25": 0.03319596230013065,
+      "p50": 0.10800819270522687,
+      "p75": 0.1873288261600719,
+      "p90": 0.26583538772056914,
+      "p95": 0.3140267087765288,
+      "p99": 0.42135780310673787,
+      "frac_negative": 0.16189375,
+      "frac_zero": 0.0,
+      "frac_nonnegative": 0.83810625,
+      "count_negative": 25903,
+      "count_zero": 0,
+      "histogram_edges": [
+        -1.0,
+        -0.5,
+        -0.25,
+        -0.1,
+        0.0,
+        0.1,
+        0.25,
+        0.5,
+        0.75,
+        1.000000000001
+      ],
+      "histogram_counts": [
+        0,
+        14,
+        3687,
+        22202,
+        49593,
+        64940,
+        19007,
+        473,
+        84
+      ]
+    },
+    "clamped_zero": {
+      "n_pairs": 160000,
+      "min": 0.0,
+      "max": 0.9867063463311068,
+      "mean": 0.12285917514807343,
+      "std": 0.10574770073744594,
+      "p1": 0.0,
+      "p5": 0.0,
+      "p10": 0.0,
+      "p25": 0.03319596230013065,
+      "p50": 0.10800819270522687,
+      "p75": 0.1873288261600719,
+      "p90": 0.26583538772056914,
+      "p95": 0.3140267087765288,
+      "p99": 0.42135780310673787,
+      "frac_negative": 0.0,
+      "frac_zero": 0.16189375,
+      "frac_nonnegative": 1.0,
+      "count_negative": 0,
+      "count_zero": 25903,
+      "histogram_edges": [
+        -1.0,
+        -0.5,
+        -0.25,
+        -0.1,
+        0.0,
+        0.1,
+        0.25,
+        0.5,
+        0.75,
+        1.000000000001
+      ],
+      "histogram_counts": [
+        0,
+        0,
+        0,
+        0,
+        75496,
+        64940,
+        19007,
+        473,
+        84
+      ]
+    },
+    "affine_half": {
+      "n_pairs": 160000,
+      "min": 0.3487308948198186,
+      "max": 0.9933531731655534,
+      "mean": 0.557147005464373,
+      "std": 0.05909597596570631,
+      "p1": 0.43392258500535275,
+      "p5": 0.4665311402234309,
+      "p10": 0.48477381486086274,
+      "p25": 0.5165979811500654,
+      "p50": 0.5540040963526134,
+      "p75": 0.5936644130800359,
+      "p90": 0.6329176938602845,
+      "p95": 0.6570133543882644,
+      "p99": 0.7106789015533689,
+      "frac_negative": 0.0,
+      "frac_zero": 0.0,
+      "frac_nonnegative": 1.0,
+      "count_negative": 0,
+      "count_zero": 0,
+      "histogram_edges": [
+        -1.0,
+        -0.5,
+        -0.25,
+        -0.1,
+        0.0,
+        0.1,
+        0.25,
+        0.5,
+        0.75,
+        1.000000000001
+      ],
+      "histogram_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        25903,
+        133540,
+        557
+      ]
+    },
+    "nonnegative_coordinate_ablation": {
+      "n_pairs": 160000,
+      "min": 0.15623067674099136,
+      "max": 0.9859796972494594,
+      "mean": 0.3785938291014796,
+      "std": 0.06620033141690411,
+      "p1": 0.24979523392027012,
+      "p5": 0.2816652578608325,
+      "p10": 0.30000852328223565,
+      "p25": 0.332877463285352,
+      "p50": 0.3729788417381988,
+      "p75": 0.41783491658765626,
+      "p90": 0.4626633819372085,
+      "p95": 0.49260882850353904,
+      "p99": 0.5593983435853118,
+      "frac_negative": 0.0,
+      "frac_zero": 0.0,
+      "frac_nonnegative": 1.0,
+      "count_negative": 0,
+      "count_zero": 0,
+      "histogram_edges": [
+        -1.0,
+        -0.5,
+        -0.25,
+        -0.1,
+        0.0,
+        0.1,
+        0.25,
+        0.5,
+        0.75,
+        1.000000000001
+      ],
+      "histogram_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1619,
+        151726,
+        6538,
+        117
+      ]
+    }
+  },
+  "threshold_pair_counts": {
+    "native_signed": {
+      "ge_-0.5": 160000,
+      "ge_0": 134097,
+      "ge_0.25": 19564,
+      "ge_0.5": 557,
+      "ge_0.75": 84,
+      "ge_1": 0
+    },
+    "clamped_zero": {
+      "ge_-0.5": 160000,
+      "ge_0": 160000,
+      "ge_0.25": 19564,
+      "ge_0.5": 557,
+      "ge_0.75": 84,
+      "ge_1": 0
+    },
+    "affine_half": {
+      "ge_-0.5": 160000,
+      "ge_0": 160000,
+      "ge_0.25": 160000,
+      "ge_0.5": 134097,
+      "ge_0.75": 557,
+      "ge_1": 0
+    },
+    "nonnegative_coordinate_ablation": {
+      "ge_-0.5": 160000,
+      "ge_0": 160000,
+      "ge_0.25": 158381,
+      "ge_0.5": 6655,
+      "ge_0.75": 117,
+      "ge_1": 0
+    }
+  },
+  "current_contract_failure": {
+    "fragment_only_all_references": {
+      "n_queries": 200,
+      "queries_failing_current_contract": 200,
+      "query_failure_rate": 1.0,
+      "negative_candidates_per_query": {
+        "min": 27,
+        "median": 110.5,
+        "p95": 277.39999999999986,
+        "max": 426
+      },
+      "failed_queries_whose_native_top1_is_known_compound": 161,
+      "failed_queries_whose_native_top1_is_known_compound_frac_of_failed": 0.805
+    },
+    "generic_precursor_gate": {
+      "instrument_class": "generic",
+      "precursor_tolerance": {
+        "value": 5.0,
+        "unit": "ppm"
+      },
+      "queries_with_eligible_candidates": 186,
+      "queries_failing_current_contract": 0,
+      "query_failure_rate_among_evaluated": 0.0,
+      "eligible_candidates_per_query": {
+        "min": 0,
+        "median": 1.0,
+        "max": 3
+      },
+      "eligible_pairs": 210,
+      "eligible_negative_pairs": 0,
+      "eligible_negative_pair_frac": 0.0
+    },
+    "ion_trap_precursor_gate": {
+      "instrument_class": "ion_trap",
+      "precursor_tolerance": {
+        "value": 0.5,
+        "unit": "Da"
+      },
+      "queries_with_eligible_candidates": 200,
+      "queries_failing_current_contract": 23,
+      "query_failure_rate_among_evaluated": 0.115,
+      "eligible_candidates_per_query": {
+        "min": 1,
+        "median": 2.0,
+        "max": 8
+      },
+      "eligible_pairs": 556,
+      "eligible_negative_pairs": 25,
+      "eligible_negative_pair_frac": 0.044964028776978415
+    }
+  },
+  "ranking_comparison_against_native_signed": {
+    "clamped_zero": {
+      "top1_reference_same": 200,
+      "top1_reference_same_frac": 1.0,
+      "top5_set_same": 200,
+      "top5_set_same_frac": 1.0,
+      "top10_set_same": 200,
+      "top10_set_same_frac": 1.0,
+      "top20_set_same": 200,
+      "top20_set_same_frac": 1.0,
+      "queries_with_any_rank_change": 200,
+      "queries_with_any_rank_change_frac": 1.0,
+      "absolute_rank_displacement": {
+        "median": 42.0,
+        "p95": 172.0,
+        "max": 392
+      },
+      "known_compound_native_topk": {
+        "1": 161,
+        "5": 180,
+        "10": 184
+      },
+      "known_compound_alternative_topk": {
+        "1": 161,
+        "5": 180,
+        "10": 184
+      },
+      "known_compound_rank_abs_change": {
+        "median": 0.0,
+        "max": 0
+      },
+      "queries_with_zero_tie_group_gt1": 200,
+      "zero_tie_member_count": {
+        "total": 25903,
+        "max_per_query": 426
+      }
+    },
+    "affine_half": {
+      "top1_reference_same": 200,
+      "top1_reference_same_frac": 1.0,
+      "top5_set_same": 200,
+      "top5_set_same_frac": 1.0,
+      "top10_set_same": 200,
+      "top10_set_same_frac": 1.0,
+      "top20_set_same": 200,
+      "top20_set_same_frac": 1.0,
+      "queries_with_any_rank_change": 0,
+      "queries_with_any_rank_change_frac": 0.0,
+      "absolute_rank_displacement": {
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0
+      },
+      "known_compound_native_topk": {
+        "1": 161,
+        "5": 180,
+        "10": 184
+      },
+      "known_compound_alternative_topk": {
+        "1": 161,
+        "5": 180,
+        "10": 184
+      },
+      "known_compound_rank_abs_change": {
+        "median": 0.0,
+        "max": 0
+      },
+      "queries_with_zero_tie_group_gt1": 0,
+      "zero_tie_member_count": {
+        "total": 0,
+        "max_per_query": 0
+      }
+    },
+    "nonnegative_coordinate_ablation": {
+      "top1_reference_same": 187,
+      "top1_reference_same_frac": 0.935,
+      "top5_set_same": 59,
+      "top5_set_same_frac": 0.295,
+      "top10_set_same": 12,
+      "top10_set_same_frac": 0.06,
+      "top20_set_same": 1,
+      "top20_set_same_frac": 0.005,
+      "queries_with_any_rank_change": 200,
+      "queries_with_any_rank_change_frac": 1.0,
+      "absolute_rank_displacement": {
+        "median": 38.0,
+        "p95": 143.0,
+        "max": 397
+      },
+      "known_compound_native_topk": {
+        "1": 161,
+        "5": 180,
+        "10": 184
+      },
+      "known_compound_alternative_topk": {
+        "1": 156,
+        "5": 180,
+        "10": 185
+      },
+      "known_compound_rank_abs_change": {
+        "median": 0.0,
+        "max": 121
+      },
+      "queries_with_zero_tie_group_gt1": 0,
+      "zero_tie_member_count": {
+        "total": 0,
+        "max_per_query": 0
+      }
+    }
+  },
+  "representative_cases": {
+    "most_negative_pair": {
+      "query": {
+        "index": 125592,
+        "name": "3(2'-Chlorophenyl)-7-hydroxy-4-phenylcoumarin",
+        "inchikey": "JBSCMIAEEWZQBR-UHFFFAOYSA-N",
+        "precursor_mz": 349.0626
+      },
+      "reference": {
+        "index": 59864,
+        "name": "TRA_p_280.1905_14.4",
+        "inchikey": "HBXKSXMNNGHBEA-UHFFFAOYSA-N",
+        "precursor_mz": 280.1907
+      },
+      "same_inchikey": false,
+      "native_signed_cosine": -0.30253821036036277,
+      "clamped_zero": 0.0,
+      "affine_half": 0.3487308948198186,
+      "nonnegative_coordinate_ablation": 0.17138624355450532
+    },
+    "highest_positive_pair": {
+      "query": {
+        "index": 59872,
+        "name": "PRZ_M282",
+        "inchikey": "CLFQSOIBYICELN-UHFFFAOYSA-N",
+        "precursor_mz": 282.0214
+      },
+      "reference": {
+        "index": 60432,
+        "name": "PRZ_M282",
+        "inchikey": "CLFQSOIBYICELN-UHFFFAOYSA-N",
+        "precursor_mz": 282.0214
+      },
+      "same_inchikey": true,
+      "native_signed_cosine": 0.9867063463311068,
+      "clamped_zero": 0.9867063463311068,
+      "affine_half": 0.9933531731655534,
+      "nonnegative_coordinate_ablation": 0.9859796972494594
+    },
+    "query_with_most_negative_candidates": {
+      "query": {
+        "index": 126402,
+        "name": "7-methoxy-4-methylcoumarin",
+        "inchikey": "UDFPKNSWSYBIHO-UHFFFAOYSA-N"
+      },
+      "negative_candidate_count": 426,
+      "candidate_count": 800,
+      "native_min": -0.25361165448301726,
+      "native_max": 0.597482841739223
+    },
+    "clamp_preserves_native_ranking": false,
+    "largest_absolute_change_nonnegative_ablation": {
+      "query": {
+        "index": 126402,
+        "name": "7-methoxy-4-methylcoumarin",
+        "inchikey": "UDFPKNSWSYBIHO-UHFFFAOYSA-N",
+        "precursor_mz": 191.0703
+      },
+      "reference": {
+        "index": 37506,
+        "name": "2-(tert-Butylamino)ethanol",
+        "inchikey": "IUXYVKZUDNLISR-UHFFFAOYSA-N",
+        "precursor_mz": 118.1226405599
+      },
+      "same_inchikey": false,
+      "native_signed_cosine": -0.23256282919311502,
+      "clamped_zero": 0.0,
+      "affine_half": 0.3837185854034425,
+      "nonnegative_coordinate_ablation": 0.25748656304314327
+    },
+    "first_query_where_clamp_changes_full_order": {
+      "query_index": 16781,
+      "native_min": -0.23002367148913141,
+      "negative_candidate_count": 83
+    },
+    "highest_scoring_known_compound_pair": {
+      "query": {
+        "index": 59872,
+        "name": "PRZ_M282",
+        "inchikey": "CLFQSOIBYICELN-UHFFFAOYSA-N",
+        "precursor_mz": 282.0214
+      },
+      "reference": {
+        "index": 60432,
+        "name": "PRZ_M282",
+        "inchikey": "CLFQSOIBYICELN-UHFFFAOYSA-N",
+        "precursor_mz": 282.0214
+      },
+      "same_inchikey": true,
+      "native_signed_cosine": 0.9867063463311068,
+      "clamped_zero": 0.9867063463311068,
+      "affine_half": 0.9933531731655534,
+      "nonnegative_coordinate_ablation": 0.9859796972494594
+    }
+  },
+  "interpretation_constraints": [
+    "Agreement or ranking stability is not analytical accuracy.",
+    "Raw cosine is a ranking similarity, not an identification probability or calibrated FDR.",
+    "The nonnegative_coordinate_ablation is a diagnostic transformation of the same embeddings, not an MSMCP backend.",
+    "Results cover one pinned positive-mode MassBank slice and the pinned DreaMS embedding checkpoint.",
+    "Clamping creates ties among all negative candidates and preserves positive-score order only.",
+    "Affine rescaling maps raw 0.0 to 0.5 and halves score distances; existing numeric cutoffs change meaning."
+  ]
+}

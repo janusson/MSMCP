@@ -661,7 +661,16 @@ async def test_chromatogram_stdio_contract_and_failures(valid_mzml, tmp_path) ->
         for arguments in cases:
             failure = await session.call_tool("extract_chromatograms", arguments)
             assert failure.is_error, (arguments, failure)
-            assert not failure.structured_content, failure
+            error = failure.structured_content
+            assert isinstance(error, dict) and "error" in error, failure
+            payload = error["error"]
+            assert payload["code"] and payload["category"]
+            assert payload["message"] and payload["recovery"]
+            error_text = "\n".join(
+                getattr(item, "text", "") for item in failure.content
+            )
+            assert "Error [" in error_text
+            assert str(tmp_path) not in error_text
         # A failed extraction must not poison the server or return cached traces.
         after = await session.call_tool(
             "extract_chromatograms", dict(file_path=str(valid_mzml))

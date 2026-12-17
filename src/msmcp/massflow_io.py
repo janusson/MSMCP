@@ -49,6 +49,7 @@ from msmcp.mzml import Spectrum
 from msmcp.security import (
     DEFAULT_POLICY,
     SecurityPolicy,
+    SpectrumCountExceededError,
     resolve_path,
     validate_file_size,
 )
@@ -253,13 +254,36 @@ def _to_spectrum(massflow_spectrum: Any, index: int, ms_level: int | None) -> Sp
     )
 
 
-def _load(path: Path) -> Any:
-    """Load the imzML acquisition into a MassFlow spectrum set."""
+def _load(path: Path, policy: SecurityPolicy) -> Any:
+    """Load the imzML acquisition into a MassFlow spectrum set.
+
+    The imaging backend materialises one placeholder per pixel during
+    ``load_head_data``.  The configured pixel ceiling is checked immediately
+    after loading so an acquisition cannot force unbounded placeholder memory
+    before a request-level spectrum cap applies.
+    """
     manager_class = _import_manager()
+    manager: Any = None
     try:
         manager = manager_class(filepath=str(path))
         manager.load_head_data()
+        pixel_count = len(manager.ms)
+        if pixel_count > policy.max_imzml_pixels:
+            raise SpectrumCountExceededError(
+                f"imzML acquisition '{path}' materialises {pixel_count} pixels, "
+                f"exceeding the configured max_imzml_pixels ceiling "
+                f"({policy.max_imzml_pixels}). Raise MSMCP_MAX_IMZML_PIXELS only "
+                "after benchmarking the target hardware."
+            )
+    except SpectrumCountExceededError:
+        close = getattr(manager, "close", None)
+        if callable(close):
+            close()
+        raise
     except Exception as exc:
+        close = getattr(manager, "close", None)
+        if callable(close):
+            close()
         raise MalformedFileError(
             f"MassFlow could not read '{path}' as imzML: {type(exc).__name__}: {exc}"
         ) from exc
@@ -282,7 +306,11 @@ def _acquired_ms_level(spectra: Any) -> int | None:
     return None
 
 
-def iter_spectra(path: str | Path) -> Iterator[Spectrum]:
+def iter_spectra(
+    path: str | Path,
+    *,
+    policy: SecurityPolicy = DEFAULT_POLICY,
+) -> Iterator[Spectrum]:
     """Stream spectra from an imzML acquisition, one lazy pixel at a time.
 
     MassFlow materialises one lightweight placeholder per pixel on load and
@@ -296,7 +324,7 @@ def iter_spectra(path: str | Path) -> Iterator[Spectrum]:
     reported as an acquisition of empty spectra.
     """
     resolved = Path(path)
-    manager = _load(resolved)
+    manager = _load(resolved, policy)
     spectra = manager.ms
     ms_level = _acquired_ms_level(spectra)
 
@@ -321,13 +349,17 @@ def iter_spectra(path: str | Path) -> Iterator[Spectrum]:
             close()
 
 
-def declared_spectrum_count(path: str | Path) -> int:
+def declared_spectrum_count(
+    path: str | Path,
+    *,
+    policy: SecurityPolicy = DEFAULT_POLICY,
+) -> int:
     """Return the number of pixels in the acquisition.
 
     imzML declares no total in its header that MassFlow exposes cheaply, so
     this reflects the spectra MassFlow materialised for the file.
     """
-    manager = _load(Path(path))
+    manager = _load(Path(path), policy)
     try:
         return len(manager.ms)
     finally:
