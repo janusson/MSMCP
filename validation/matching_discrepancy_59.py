@@ -24,6 +24,7 @@ checkout/package available, for example from a MassFlow worktree venv::
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import importlib
 import importlib.util
@@ -106,7 +107,13 @@ def _distribution(
     }
 
 
-def _score_diff_metrics(msmcp: np.ndarray, matchms: np.ndarray) -> dict[str, Any]:
+def _score_diff_metrics(
+    msmcp: np.ndarray,
+    matchms: np.ndarray,
+    *,
+    a_label: str = "msmcp",
+    b_label: str = "matchms",
+) -> dict[str, Any]:
     a = np.asarray(msmcp, dtype=float).reshape(-1)
     b = np.asarray(matchms, dtype=float).reshape(-1)
     if a.size != b.size:
@@ -125,14 +132,21 @@ def _score_diff_metrics(msmcp: np.ndarray, matchms: np.ndarray) -> dict[str, Any
         "p95_abs_delta": float(np.percentile(delta, 95)) if a.size else 0.0,
         "p99_abs_delta": float(np.percentile(delta, 99)) if a.size else 0.0,
         "max_abs_delta": float(np.max(delta)) if a.size else 0.0,
-        "mean_signed_matchms_minus_msmcp": float(np.mean(signed)) if a.size else 0.0,
-        "matchms_higher_pairs": int(np.sum(signed > EXACT_AGREEMENT)),
-        "msmcp_higher_pairs": int(np.sum(signed < -EXACT_AGREEMENT)),
+        f"mean_signed_{b_label}_minus_{a_label}": float(np.mean(signed))
+        if a.size
+        else 0.0,
+        f"{b_label}_higher_pairs": int(np.sum(signed > EXACT_AGREEMENT)),
+        f"{a_label}_higher_pairs": int(np.sum(signed < -EXACT_AGREEMENT)),
     }
 
 
 def _threshold_metrics(
-    msmcp: np.ndarray, matchms: np.ndarray, thresholds: tuple[float, ...]
+    msmcp: np.ndarray,
+    matchms: np.ndarray,
+    thresholds: tuple[float, ...],
+    *,
+    a_label: str = "msmcp",
+    b_label: str = "matchms",
 ) -> dict[str, Any]:
     a = np.asarray(msmcp, dtype=float).reshape(-1)
     b = np.asarray(matchms, dtype=float).reshape(-1)
@@ -141,19 +155,26 @@ def _threshold_metrics(
         a_hi = a >= threshold
         b_hi = b >= threshold
         out[f"{threshold:g}"] = {
-            "msmcp_above": int(np.sum(a_hi)),
-            "matchms_above": int(np.sum(b_hi)),
-            "msmcp_only": int(np.sum(a_hi & ~b_hi)),
-            "matchms_only": int(np.sum(~a_hi & b_hi)),
+            f"{a_label}_above": int(np.sum(a_hi)),
+            f"{b_label}_above": int(np.sum(b_hi)),
+            f"{a_label}_only": int(np.sum(a_hi & ~b_hi)),
+            f"{b_label}_only": int(np.sum(~a_hi & b_hi)),
             "discordant": int(np.sum(a_hi != b_hi)),
         }
     return out
 
 
 def _matrix_threshold_metrics(
-    msmcp: np.ndarray, matchms: np.ndarray, thresholds: tuple[float, ...]
+    msmcp: np.ndarray,
+    matchms: np.ndarray,
+    thresholds: tuple[float, ...],
+    *,
+    a_label: str = "msmcp",
+    b_label: str = "matchms",
 ) -> dict[str, Any]:
-    out = _threshold_metrics(msmcp, matchms, thresholds)
+    out = _threshold_metrics(
+        msmcp, matchms, thresholds, a_label=a_label, b_label=b_label
+    )
     a = np.asarray(msmcp, dtype=float)
     b = np.asarray(matchms, dtype=float)
     for threshold in thresholds:
@@ -196,6 +217,9 @@ def _pair_metrics(
     contest_counts: np.ndarray,
     peak_totals: np.ndarray,
     tolerance: float,
+    *,
+    a_label: str = "msmcp",
+    b_label: str = "matchms",
 ) -> dict[str, Any]:
     a = np.asarray(msmcp, dtype=float)
     b = np.asarray(matchms, dtype=float)
@@ -205,9 +229,13 @@ def _pair_metrics(
     differing = delta > EXACT_AGREEMENT
     contested = contests > 0
     out: dict[str, Any] = {
+        "a_label": a_label,
+        "b_label": b_label,
         "tolerance_da": tolerance,
-        "overall": _score_diff_metrics(a, b),
-        "threshold_crossings": _threshold_metrics(a, b, THRESHOLDS),
+        "overall": _score_diff_metrics(a, b, a_label=a_label, b_label=b_label),
+        "threshold_crossings": _threshold_metrics(
+            a, b, THRESHOLDS, a_label=a_label, b_label=b_label
+        ),
         "contested": {
             "pairs": int(np.sum(contested)),
             "frac_of_pairs": float(np.mean(contested)) if a.size else 0.0,
@@ -261,6 +289,126 @@ def _pair_metrics(
             "max_abs_delta": float(np.max(delta[mask])) if np.any(mask) else 0.0,
         }
     return out
+
+
+def _optimal_assignment_pairs_exhaustive(
+    query_peaks: Sequence[tuple[float, float]],
+    reference_peaks: Sequence[tuple[float, float]],
+    tolerance: float,
+) -> tuple[float, list[tuple[int, int]]]:
+    """Independent exhaustive maximum-weight one-to-one assignment oracle.
+
+    Intended for small spectra (the recursion is exponential in query peaks).
+    Returns the maximum matched intensity-product sum and deterministic pairs.
+    """
+    query = [(float(mz), float(intensity)) for mz, intensity in query_peaks]
+    reference = [(float(mz), float(intensity)) for mz, intensity in reference_peaks]
+    candidates: list[list[tuple[int, float]]] = []
+    for qmz, qint in query:
+        options = [
+            (ri, qint * rint)
+            for ri, (rmz, rint) in enumerate(reference)
+            if rmz >= qmz - tolerance and rmz <= qmz + tolerance and qint * rint > 0.0
+        ]
+        options.sort(key=lambda item: item[0])
+        candidates.append(options)
+
+    @functools.cache
+    def best(qi: int, used_mask: int) -> tuple[float, tuple[tuple[int, int], ...]]:
+        if qi >= len(query):
+            return 0.0, ()
+        # Option: leave this query peak unmatched.
+        best_value, best_pairs = best(qi + 1, used_mask)
+        best_choice = (best_value, best_pairs)
+        for ri, product in candidates[qi]:
+            if used_mask & (1 << ri):
+                continue
+            sub_value, sub_pairs = best(qi + 1, used_mask | (1 << ri))
+            value = product + sub_value
+            choice = (value, ((qi, ri), *sub_pairs))
+            if value > best_choice[0] + 1e-15 or (
+                abs(value - best_choice[0]) <= 1e-15 and choice[1] < best_choice[1]
+            ):
+                best_choice = choice
+        return best_choice
+
+    value, pairs = best(0, 0)
+    return float(value), list(pairs)
+
+
+def _optimal_assignment_pairs(
+    query_peaks: Sequence[tuple[float, float]],
+    reference_peaks: Sequence[tuple[float, float]],
+    tolerance: float,
+) -> tuple[float, list[tuple[int, int]]]:
+    """Maximum-weight one-to-one assignment via Hungarian/LAP (scipy oracle).
+
+    Weights are query intensity * reference intensity for candidate pairs in
+    the inclusive tolerance window and zero otherwise.  A rectangular linear
+    assignment on the complete matrix with zero non-edges yields a maximum
+    weight matching with unmatched peaks allowed.
+    """
+    from scipy.optimize import linear_sum_assignment  # type: ignore[import-untyped]
+
+    query = np.asarray(query_peaks, dtype=np.float64)
+    reference = np.asarray(reference_peaks, dtype=np.float64)
+    if query.size == 0 or reference.size == 0:
+        return 0.0, []
+    q_int = query[:, 1]
+    r_int = reference[:, 1]
+    within = (reference[:, 0][None, :] >= query[:, 0][:, None] - tolerance) & (
+        reference[:, 0][None, :] <= query[:, 0][:, None] + tolerance
+    )
+    weights = np.where(
+        within,
+        q_int[:, None] * r_int[None, :],
+        0.0,
+    )
+    if not np.any(weights > 0.0):
+        return 0.0, []
+    rows, cols = linear_sum_assignment(-weights)
+    rows_array = np.asarray(rows, dtype=np.intp)
+    cols_array = np.asarray(cols, dtype=np.intp)
+    selected = [
+        (int(row), int(col))
+        for row, col in zip(rows_array.tolist(), cols_array.tolist(), strict=True)
+        if weights[int(row), int(col)] > 0.0
+    ]
+    selected.sort()
+    total = math.fsum(float(weights[row, col]) for row, col in selected)
+    return float(total), selected
+
+
+def _optimal_score(
+    query_peaks: Sequence[tuple[float, float]],
+    reference_peaks: Sequence[tuple[float, float]],
+    tolerance: float,
+) -> float:
+    query = [(float(mz), float(intensity)) for mz, intensity in query_peaks]
+    reference = [(float(mz), float(intensity)) for mz, intensity in reference_peaks]
+    if not query or not reference:
+        return 0.0
+    q_norm = math.sqrt(math.fsum(intensity**2 for _mz, intensity in query))
+    r_norm = math.sqrt(math.fsum(intensity**2 for _mz, intensity in reference))
+    if q_norm == 0.0 or r_norm == 0.0:
+        return 0.0
+    total, _pairs = _optimal_assignment_pairs(query, reference, tolerance)
+    return min(1.0, total / (q_norm * r_norm))
+
+
+def _optimal_matrix(
+    queries: list[Any], database: list[Any], tolerance: float
+) -> np.ndarray:
+    return np.asarray(
+        [
+            [
+                _optimal_score(query.peaks, reference.peaks, tolerance)
+                for reference in database
+            ]
+            for query in queries
+        ],
+        dtype=float,
+    )
 
 
 def _matchms_specs(records: list[Any]) -> list[Any]:
@@ -518,6 +666,39 @@ def _ranking_analysis(
     return summary, per_query
 
 
+def _relabel_ranking(
+    summary: dict[str, Any],
+    per_query: list[dict[str, Any]],
+    label_a: str,
+    label_b: str,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Relabel legacy msmcp/matchms outcome names for a generic pair."""
+
+    def replace(text: str) -> str:
+        return (
+            text.replace("msmcp", "\x00A\x00")
+            .replace("matchms", "\x00B\x00")
+            .replace("\x00A\x00", label_a)
+            .replace("\x00B\x00", label_b)
+        )
+
+    def convert(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                (replace(key) if isinstance(key, str) else key): convert(item)
+                for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [convert(item) for item in value]
+        if isinstance(value, str):
+            return replace(value)
+        return value
+
+    result = convert(summary)
+    result["comparison"] = f"{label_a}_vs_{label_b}"
+    return result, [convert(item) for item in per_query]
+
+
 def _aggregate_per_query(
     records: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -619,8 +800,10 @@ def _contested_candidates(
     msmcp_pairs: set[tuple[int, int]],
     matchms_pairs: set[tuple[int, int]],
     *,
+    optimal_pairs: set[tuple[int, int]] | None = None,
     limit: int = 40,
 ) -> list[dict[str, Any]]:
+    optimal_set = optimal_pairs or set()
     candidates: list[dict[str, Any]] = []
     for qi, (qmz, qint) in enumerate(query_peaks):
         for ri, (rmz, rint) in enumerate(reference_peaks):
@@ -637,6 +820,7 @@ def _contested_candidates(
                         "mz_residual_da": float(qmz) - float(rmz),
                         "selected_by_msmcp": (qi, ri) in msmcp_pairs,
                         "selected_by_matchms": (qi, ri) in matchms_pairs,
+                        "selected_by_optimal": (qi, ri) in optimal_set,
                     }
                 )
     candidates.sort(
@@ -698,6 +882,34 @@ def _pair_case(
         (item["query_peak_index"], item["reference_peak_index"])
         for item in matchms_matches
     }
+    optimal_score = _optimal_score(query.peaks, reference.peaks, tolerance)
+    optimal_pairs_raw = _optimal_assignment_pairs(
+        query.peaks, reference.peaks, tolerance
+    )[1]
+    optimal_pairs = set(optimal_pairs_raw)
+    query_peaks_by_index = {
+        index: (float(mz), float(intensity))
+        for index, (mz, intensity) in enumerate(query.peaks)
+    }
+    reference_peaks_by_index = {
+        index: (float(mz), float(intensity))
+        for index, (mz, intensity) in enumerate(reference.peaks)
+    }
+    optimal_matches = [
+        {
+            "query_peak_index": qi,
+            "reference_peak_index": ri,
+            "query_mz": query_peaks_by_index[qi][0],
+            "reference_mz": reference_peaks_by_index[ri][0],
+            "query_intensity": query_peaks_by_index[qi][1],
+            "reference_intensity": reference_peaks_by_index[ri][1],
+            "mz_residual_da": (
+                query_peaks_by_index[qi][0] - reference_peaks_by_index[ri][0]
+            ),
+            "product": (query_peaks_by_index[qi][1] * reference_peaks_by_index[ri][1]),
+        }
+        for qi, ri in optimal_pairs_raw
+    ]
     contested = _contest_count(query.peaks, reference.peaks, tolerance)
     return {
         "query_uid": query.uid,
@@ -711,12 +923,17 @@ def _pair_case(
         "contested": contested > 0,
         "msmcp_score": float(msmcp_score),
         "matchms_score": float(matchms_score),
+        "optimal_score": float(optimal_score),
         "abs_delta": abs(float(msmcp_score) - float(matchms_score)),
         "signed_matchms_minus_msmcp": float(matchms_score) - float(msmcp_score),
+        "abs_delta_optimal_msmcp": abs(float(msmcp_score) - float(optimal_score)),
+        "abs_delta_optimal_matchms": abs(float(matchms_score) - float(optimal_score)),
         "msmcp_matched_peaks": len(msmcp_matches),
         "matchms_matched_peaks": len(matchms_matches),
+        "optimal_matched_peaks": len(optimal_matches),
         "msmcp_assignments": msmcp_matches,
         "matchms_assignments": matchms_matches,
+        "optimal_assignments": optimal_matches,
         "matchms_unmatched_query_peak_indices": list(
             assignments.unmatched_query_indices
         ),
@@ -728,12 +945,23 @@ def _pair_case(
             for index in range(len(query.peaks))
             if index not in {item["query_peak_index"] for item in msmcp_matches}
         ],
+        "optimal_unmatched_query_peak_indices": [
+            index
+            for index in range(len(query.peaks))
+            if index not in {qi for qi, _ri in optimal_pairs_raw}
+        ],
+        "optimal_unmatched_reference_peak_indices": [
+            index
+            for index in range(len(reference.peaks))
+            if index not in {ri for _qi, ri in optimal_pairs_raw}
+        ],
         "contested_candidates": _contested_candidates(
             query.peaks,
             reference.peaks,
             tolerance,
             msmcp_pairs,
             matchms_pairs,
+            optimal_pairs=optimal_pairs,
         ),
     }
 
@@ -813,11 +1041,364 @@ def _massflow_public_score(engine: Any, query_spec: Any, reference_spec: Any) ->
     return value
 
 
+def _product_greedy_pairs(
+    query_peaks: Sequence[tuple[float, float]],
+    reference_peaks: Sequence[tuple[float, float]],
+    tolerance: float,
+) -> list[tuple[int, int]]:
+    """Independent intensity-product-prioritized greedy matching oracle."""
+    query = [(float(mz), float(intensity)) for mz, intensity in query_peaks]
+    reference = [(float(mz), float(intensity)) for mz, intensity in reference_peaks]
+    candidates = [
+        (qi_int * ri_int, qi, ri)
+        for qi, (qmz, qi_int) in enumerate(query)
+        for ri, (rmz, ri_int) in enumerate(reference)
+        if rmz >= qmz - tolerance
+        and rmz <= qmz + tolerance
+        and qi_int > 0.0
+        and ri_int > 0.0
+    ]
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    used_q: set[int] = set()
+    used_r: set[int] = set()
+    pairs: list[tuple[int, int]] = []
+    for _product, qi, ri in candidates:
+        if qi in used_q or ri in used_r:
+            continue
+        used_q.add(qi)
+        used_r.add(ri)
+        pairs.append((qi, ri))
+    return pairs
+
+
+def _product_greedy_score(
+    query_peaks: Sequence[tuple[float, float]],
+    reference_peaks: Sequence[tuple[float, float]],
+    tolerance: float,
+) -> float:
+    query = [(float(mz), float(intensity)) for mz, intensity in query_peaks]
+    reference = [(float(mz), float(intensity)) for mz, intensity in reference_peaks]
+    q_norm = math.sqrt(math.fsum(intensity**2 for _mz, intensity in query))
+    r_norm = math.sqrt(math.fsum(intensity**2 for _mz, intensity in reference))
+    if not query or not reference or q_norm == 0.0 or r_norm == 0.0:
+        return 0.0
+    pairs = _product_greedy_pairs(query, reference, tolerance)
+    total = math.fsum(query[qi][1] * reference[ri][1] for qi, ri in pairs)
+    return min(1.0, total / (q_norm * r_norm))
+
+
+def _adversarial_examples() -> list[dict[str, Any]]:
+    """Independently constructed small adversarial examples with all three rules."""
+    from matchms import Spectrum
+    from matchms.similarity import CosineGreedy
+
+    specs: list[dict[str, Any]] = [
+        {
+            "id": "single_reference_contest_query_order",
+            "description": (
+                "Two query peaks contest one reference; nearest/query-order picks "
+                "the lower-intensity peak, product-greedy and optimal pick the "
+                "higher product; reversed query order changes MSMCP only."
+            ),
+            "tolerance_da": 0.02,
+            "query_peaks": [[100.0, 10.0], [100.01, 20.0]],
+            "reference_peaks": [[100.0, 15.0]],
+            "reversed_query_peaks": [[100.01, 20.0], [100.0, 10.0]],
+        },
+        {
+            "id": "greedy_suboptimal_vs_optimal",
+            "description": (
+                "Product-greedy takes the single high edge (100) and blocks two "
+                "moderate edges (60+60=120); optimal assignment achieves 120 and "
+                "MSMCP matches 100 in the shown query order and 120 reversed."
+            ),
+            "tolerance_da": 0.05,
+            "query_peaks": [[100.0, 10.0], [99.96, 6.0]],
+            "reference_peaks": [[100.0, 10.0], [100.05, 6.0]],
+            "reversed_query_peaks": [[99.96, 6.0], [100.0, 10.0]],
+        },
+        {
+            "id": "query_reference_reversal_asymmetry",
+            "description": (
+                "Swapping query and reference changes MSMCP nearest/query-order "
+                "matching from two pairs to one pair; product-greedy and optimal "
+                "are symmetric and keep both pairs."
+            ),
+            "tolerance_da": 0.05,
+            "query_peaks": [[100.0, 10.0], [100.03, 10.0]],
+            "reference_peaks": [[100.04, 5.0], [100.08, 5.0]],
+            "reversed_query_peaks": [[100.0, 10.0], [100.03, 10.0]],
+        },
+        {
+            "id": "threshold_crossing_0995_arithmetic",
+            "description": (
+                "Nearest/query-order assigns the low-intensity query peak to the "
+                "only reference peak (score 0.02), while product-greedy/optimal "
+                "assign the high-intensity query peak (score 0.9998), crossing "
+                "the 0.995 near-duplicate cutoff."
+            ),
+            "tolerance_da": 0.02,
+            "query_peaks": [[100.0, 1.0], [100.01, 50.0]],
+            "reference_peaks": [[100.0, 100.0]],
+            "reversed_query_peaks": [[100.01, 50.0], [100.0, 1.0]],
+        },
+    ]
+    output: list[dict[str, Any]] = []
+    for spec in specs:
+        query = [(float(mz), float(intensity)) for mz, intensity in spec["query_peaks"]]
+        reference = [
+            (float(mz), float(intensity)) for mz, intensity in spec["reference_peaks"]
+        ]
+        reversed_query = [
+            (float(mz), float(intensity))
+            for mz, intensity in spec["reversed_query_peaks"]
+        ]
+        tolerance = float(spec["tolerance_da"])
+        scorer = ClassicalScorer(tolerance=tolerance)
+        exhaustive_sum, exhaustive_pairs = _optimal_assignment_pairs_exhaustive(
+            query, reference, tolerance
+        )
+        _scipy_sum, scipy_pairs = _optimal_assignment_pairs(query, reference, tolerance)
+        q_norm = math.sqrt(math.fsum(value**2 for _mz, value in query))
+        r_norm = math.sqrt(math.fsum(value**2 for _mz, value in reference))
+        exhaustive_score = min(1.0, exhaustive_sum / (q_norm * r_norm))
+        # Matchms requires sorted m/z input; all adversarial peaks are sorted.
+        sorted_query = sorted(query)
+        sorted_reference = sorted(reference)
+        q_spec = Spectrum(
+            mz=np.asarray([p[0] for p in sorted_query], dtype=float),
+            intensities=np.asarray([p[1] for p in sorted_query], dtype=float),
+            metadata={"precursor_mz": 0.0, "id": "q"},
+        )
+        r_spec = Spectrum(
+            mz=np.asarray([p[0] for p in sorted_reference], dtype=float),
+            intensities=np.asarray([p[1] for p in sorted_reference], dtype=float),
+            metadata={"precursor_mz": 0.0, "id": "r"},
+        )
+        matchms_score = float(
+            CosineGreedy(tolerance=tolerance).pair(r_spec, q_spec)["score"]
+        )
+        msmcp_forward = scorer.score(query, reference)
+        msmcp_reverse = scorer.score(reference, query)
+        output.append(
+            {
+                **spec,
+                "msmcp_score": msmcp_forward,
+                "msmcp_reversed_query_order_score": scorer.score(
+                    reversed_query, reference
+                ),
+                "msmcp_query_reference_reversed_score": msmcp_reverse,
+                "matchms_score": matchms_score,
+                "product_greedy_independent_score": _product_greedy_score(
+                    query, reference, tolerance
+                ),
+                "optimal_score": _optimal_score(query, reference, tolerance),
+                "optimal_exhaustive_score": exhaustive_score,
+                "optimal_exhaustive_pairs": [list(pair) for pair in exhaustive_pairs],
+                "optimal_scipy_pairs": [list(pair) for pair in scipy_pairs],
+                "product_greedy_pairs": [
+                    list(pair)
+                    for pair in _product_greedy_pairs(query, reference, tolerance)
+                ],
+            }
+        )
+    return output
+
+
+def _symmetry_and_order_analysis(
+    queries: list[Any],
+    database: list[Any],
+    pair_indices: list[tuple[int, int]],
+    tolerance: float,
+) -> dict[str, Any]:
+    """Quantify MSMCP query/reference and query-peak-order sensitivity."""
+    scorer = ClassicalScorer(tolerance=tolerance)
+    forward = np.asarray(
+        [scorer.score(queries[q].peaks, database[d].peaks) for q, d in pair_indices],
+        dtype=float,
+    )
+    reverse = np.asarray(
+        [scorer.score(database[d].peaks, queries[q].peaks) for q, d in pair_indices],
+        dtype=float,
+    )
+    diff = np.abs(forward - reverse)
+    asymmetric = diff > EXACT_AGREEMENT
+
+    order_indices = pair_indices[: min(1000, len(pair_indices))]
+    order_rng = random.Random(59)
+    ranges: list[float] = []
+    changes: list[float] = []
+    for q, d in order_indices:
+        query_peaks = list(queries[q].peaks)
+        reference_peaks = list(database[d].peaks)
+        reversed_score = scorer.score(list(reversed(query_peaks)), reference_peaks)
+        shuffled = list(query_peaks)
+        order_rng.shuffle(shuffled)
+        shuffled_score = scorer.score(shuffled, reference_peaks)
+        base = scorer.score(query_peaks, reference_peaks)
+        ranges.append(abs(reversed_score - base))
+        ranges.append(abs(shuffled_score - base))
+        changes.append(reversed_score - base)
+    matchms_prefix = order_indices[: min(300, len(order_indices))]
+    matchms_forward = []
+    matchms_reverse = []
+    optimal_forward = []
+    optimal_reverse = []
+    from matchms import Spectrum
+    from matchms.similarity import CosineGreedy
+
+    greedy = CosineGreedy(tolerance=tolerance)
+    for q, d in matchms_prefix:
+        q_spec = Spectrum(
+            mz=np.asarray([p[0] for p in queries[q].peaks], dtype=float),
+            intensities=np.asarray([p[1] for p in queries[q].peaks], dtype=float),
+            metadata={"precursor_mz": 0.0, "id": f"q{q}"},
+        )
+        r_spec = Spectrum(
+            mz=np.asarray([p[0] for p in database[d].peaks], dtype=float),
+            intensities=np.asarray([p[1] for p in database[d].peaks], dtype=float),
+            metadata={"precursor_mz": 0.0, "id": f"d{d}"},
+        )
+        matchms_forward.append(float(greedy.pair(r_spec, q_spec)["score"]))
+        matchms_reverse.append(float(greedy.pair(q_spec, r_spec)["score"]))
+        optimal_forward.append(
+            _optimal_score(queries[q].peaks, database[d].peaks, tolerance)
+        )
+        optimal_reverse.append(
+            _optimal_score(database[d].peaks, queries[q].peaks, tolerance)
+        )
+    return {
+        "query_reference_reversal_msmcp": {
+            "n_pairs": len(pair_indices),
+            "asymmetric_pairs": int(np.sum(asymmetric)),
+            "asymmetric_frac": float(np.mean(asymmetric)) if asymmetric.size else 0.0,
+            "abs_delta": _distribution(diff),
+            "forward_minus_reverse": _distribution(forward - reverse),
+        },
+        "query_reference_reversal_matchms": {
+            "n_pairs": len(matchms_prefix),
+            "max_abs_delta": float(
+                np.max(
+                    np.abs(np.asarray(matchms_forward) - np.asarray(matchms_reverse))
+                )
+            )
+            if matchms_prefix
+            else None,
+        },
+        "query_reference_reversal_optimal": {
+            "n_pairs": len(matchms_prefix),
+            "max_abs_delta": float(
+                np.max(
+                    np.abs(np.asarray(optimal_forward) - np.asarray(optimal_reverse))
+                )
+            )
+            if matchms_prefix
+            else None,
+        },
+        "query_peak_order_sensitivity_msmcp": {
+            "n_pairs": len(order_indices),
+            "abs_score_change_from_reverse_or_shuffle": _distribution(ranges),
+            "reverse_minus_original": _distribution(changes[::2]),
+            "fraction_pairs_changed": float(
+                np.mean(np.asarray(ranges) > EXACT_AGREEMENT)
+            )
+            if ranges
+            else 0.0,
+            "matchms_note": (
+                "matchms Spectrum rejects unsorted m/z arrays; on mathematically "
+                "equivalent sorted inputs product-greedy and optimal assignment "
+                "are peak-order invariant."
+            ),
+        },
+    }
+
+
+def _scaling_benchmark() -> dict[str, Any]:
+    """Measure pairwise computational cost versus peak count and tolerance."""
+    from matchms import Spectrum
+    from matchms.similarity import CosineGreedy
+
+    rng = np.random.default_rng(59)
+    sizes = (10, 25, 50, 100, 200)
+    tolerances = (0.01, 0.02, 0.05, 0.1)
+    repeats = 5
+    results: dict[str, Any] = {}
+    for n_peaks in sizes:
+        q_mz = np.sort(rng.uniform(100.0, 1000.0, size=n_peaks))
+        r_mz = np.sort(rng.uniform(100.0, 1000.0, size=n_peaks))
+        q_int = rng.uniform(1.0, 100.0, size=n_peaks)
+        r_int = rng.uniform(1.0, 100.0, size=n_peaks)
+        query = list(zip(q_mz.tolist(), q_int.tolist(), strict=True))
+        reference = list(zip(r_mz.tolist(), r_int.tolist(), strict=True))
+        by_tolerance: dict[str, Any] = {}
+        for tolerance in tolerances:
+            msmcp = ClassicalScorer(tolerance=tolerance)
+            greedy = CosineGreedy(tolerance=tolerance)
+            q_spec = Spectrum(
+                mz=q_mz, intensities=q_int, metadata={"precursor_mz": 0.0, "id": "q"}
+            )
+            r_spec = Spectrum(
+                mz=r_mz, intensities=r_int, metadata={"precursor_mz": 0.0, "id": "r"}
+            )
+            # Warm up imports/JIT before timing.
+            msmcp.score(query, reference)
+            float(greedy.pair(r_spec, q_spec)["score"])
+            _product_greedy_score(query, reference, tolerance)
+            _optimal_score(query, reference, tolerance)
+            timings: dict[str, list[float]] = {
+                "msmcp_nearest_query_order": [],
+                "product_greedy_python_oracle": [],
+                "matchms_cosine_greedy": [],
+                "optimal_assignment_scipy": [],
+            }
+            for _ in range(repeats):
+                started = time.perf_counter()
+                msmcp.score(query, reference)
+                timings["msmcp_nearest_query_order"].append(
+                    (time.perf_counter() - started) * 1000.0
+                )
+                started = time.perf_counter()
+                _product_greedy_score(query, reference, tolerance)
+                timings["product_greedy_python_oracle"].append(
+                    (time.perf_counter() - started) * 1000.0
+                )
+                started = time.perf_counter()
+                float(greedy.pair(r_spec, q_spec)["score"])
+                timings["matchms_cosine_greedy"].append(
+                    (time.perf_counter() - started) * 1000.0
+                )
+                started = time.perf_counter()
+                _optimal_score(query, reference, tolerance)
+                timings["optimal_assignment_scipy"].append(
+                    (time.perf_counter() - started) * 1000.0
+                )
+            by_tolerance[f"{tolerance:g}"] = {
+                name: {
+                    "median_ms": float(np.median(values)),
+                    "mean_ms": float(np.mean(values)),
+                    "repeats": repeats,
+                }
+                for name, values in timings.items()
+            }
+        results[str(n_peaks)] = by_tolerance
+    return {
+        "sizes_peaks": list(sizes),
+        "tolerances_da": list(tolerances),
+        "repeats": repeats,
+        "note": (
+            "Synthetic deterministic spectra; Python oracle timing includes "
+            "interpreter overhead; descriptive cost measurements only."
+        ),
+        "results": results,
+    }
+
+
 def run(
     *,
     data_path: Path,
     out_path: Path | None,
     massflow_root: Path | None,
+    massflow_head: str | None = None,
 ) -> dict[str, Any]:
     begin = time.perf_counter()
     if massflow_root is not None:
@@ -845,6 +1426,11 @@ def run(
 
     mf_config, mf_similarity, _ = _load_massflow()
     mf_provenance = _massflow_provenance()
+    if massflow_head is not None:
+        mf_provenance["git_commit"] = massflow_head
+        mf_provenance["git_commit_source"] = (
+            "explicit --massflow-head for exported archive"
+        )
 
     # ---- contested example: independent closed-form arithmetic ------------
     contested_example = {
@@ -871,7 +1457,7 @@ def run(
     )
     pair_contest_counts: dict[float, np.ndarray] = {}
     tolerance_pair_metrics: dict[str, Any] = {}
-    pair_sample_scores: dict[float, tuple[np.ndarray, np.ndarray]] = {}
+    pair_sample_scores: dict[float, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
     for tolerance in TOLERANCES:
         scorer = ClassicalScorer(tolerance=tolerance)
         msmcp_scores = np.asarray(
@@ -888,7 +1474,18 @@ def run(
             sample_queries,
             tolerance,
         )
-        pair_sample_scores[tolerance] = (msmcp_scores, matchms_scores)
+        optimal_scores = np.asarray(
+            [
+                _optimal_score(queries[q].peaks, database[d].peaks, tolerance)
+                for q, d in pair_indices
+            ],
+            dtype=float,
+        )
+        pair_sample_scores[tolerance] = (
+            msmcp_scores,
+            matchms_scores,
+            optimal_scores,
+        )
         contest_counts = np.asarray(
             [
                 _contest_count(queries[q].peaks, database[d].peaks, tolerance)
@@ -897,13 +1494,32 @@ def run(
             dtype=int,
         )
         pair_contest_counts[tolerance] = contest_counts
-        tolerance_pair_metrics[f"{tolerance:g}"] = _pair_metrics(
+        metrics = _pair_metrics(
             msmcp_scores,
             matchms_scores,
             contest_counts,
             pair_peak_totals,
             tolerance,
         )
+        metrics["msmcp_vs_optimal"] = _pair_metrics(
+            msmcp_scores,
+            optimal_scores,
+            contest_counts,
+            pair_peak_totals,
+            tolerance,
+            a_label="msmcp",
+            b_label="optimal",
+        )
+        metrics["matchms_vs_optimal"] = _pair_metrics(
+            matchms_scores,
+            optimal_scores,
+            contest_counts,
+            pair_peak_totals,
+            tolerance,
+            a_label="matchms",
+            b_label="optimal",
+        )
+        tolerance_pair_metrics[f"{tolerance:g}"] = metrics
 
     # ---- MassFlow implementation and public API comparison ----------------
     massflow_tolerance_results: dict[str, Any] = {}
@@ -980,9 +1596,14 @@ def run(
     primary_start = time.perf_counter()
     primary_msmcp = _msmcp_matrix(queries, database, PRIMARY_TOLERANCE)
     primary_matchms = _matchms_matrix(query_specs, database_specs, PRIMARY_TOLERANCE)
+    primary_msmcp_matchms_seconds = time.perf_counter() - primary_start
+    primary_optimal_start = time.perf_counter()
+    primary_optimal = _optimal_matrix(queries, database, PRIMARY_TOLERANCE)
+    primary_optimal_seconds = time.perf_counter() - primary_optimal_start
     primary_matrix_seconds = time.perf_counter() - primary_start
     primary_msmcp_cli = primary_msmcp
     primary_matchms_cli = primary_matchms
+    primary_optimal_cli = primary_optimal
     primary_ranking_naive, primary_per_query = _ranking_analysis(
         primary_msmcp_cli,
         primary_matchms_cli,
@@ -999,7 +1620,64 @@ def run(
         truth,
         strict=True,
     )
+    primary_ranking_opt_naive, primary_per_query_opt = _ranking_analysis(
+        primary_msmcp_cli,
+        primary_optimal_cli,
+        queries,
+        database,
+        truth,
+        strict=False,
+    )
+    primary_ranking_opt_strict, _ = _ranking_analysis(
+        primary_msmcp_cli,
+        primary_optimal_cli,
+        queries,
+        database,
+        truth,
+        strict=True,
+    )
+    greedy_optimal_naive, greedy_optimal_per_query = _ranking_analysis(
+        primary_matchms_cli,
+        primary_optimal_cli,
+        queries,
+        database,
+        truth,
+        strict=False,
+    )
+    greedy_optimal_strict, _ = _ranking_analysis(
+        primary_matchms_cli,
+        primary_optimal_cli,
+        queries,
+        database,
+        truth,
+        strict=True,
+    )
+    primary_ranking_opt_naive, _ = _relabel_ranking(
+        primary_ranking_opt_naive,
+        primary_per_query_opt,
+        "msmcp",
+        "optimal",
+    )
+    primary_ranking_opt_strict, _ = _relabel_ranking(
+        primary_ranking_opt_strict,
+        primary_per_query_opt,
+        "msmcp",
+        "optimal",
+    )
+    greedy_optimal_naive, _ = _relabel_ranking(
+        greedy_optimal_naive,
+        greedy_optimal_per_query,
+        "matchms",
+        "optimal",
+    )
+    greedy_optimal_strict, _ = _relabel_ranking(
+        greedy_optimal_strict,
+        greedy_optimal_per_query,
+        "matchms",
+        "optimal",
+    )
     peak_density_ranking: dict[str, Any] = {}
+    peak_density_ranking_optimal: dict[str, Any] = {}
     for low, high in QUERY_PEAK_BINS:
         indices = [
             index
@@ -1008,6 +1686,9 @@ def run(
         ]
         peak_density_ranking[_bin_label(low, high)] = _aggregate_per_query(
             [primary_per_query[index] for index in indices]
+        )
+        peak_density_ranking_optimal[_bin_label(low, high)] = _aggregate_per_query(
+            [primary_per_query_opt[index] for index in indices]
         )
 
     # ---- tolerance-stratified bounded ranking subset ----------------------
@@ -1027,6 +1708,7 @@ def run(
     for tolerance in TOLERANCES:
         matrix_a = _msmcp_matrix(subset_queries, subset_database, tolerance)
         matrix_b = _matchms_matrix(subset_query_specs, subset_database_specs, tolerance)
+        matrix_c = _optimal_matrix(subset_queries, subset_database, tolerance)
         ranking_naive, _ = _ranking_analysis(
             matrix_a,
             matrix_b,
@@ -1043,6 +1725,46 @@ def run(
             subset_truth,
             strict=True,
         )
+        naive_opt_raw, _ = _ranking_analysis(
+            matrix_a,
+            matrix_c,
+            subset_queries,
+            subset_database,
+            subset_truth,
+            strict=False,
+        )
+        strict_opt_raw, _ = _ranking_analysis(
+            matrix_a,
+            matrix_c,
+            subset_queries,
+            subset_database,
+            subset_truth,
+            strict=True,
+        )
+        greedy_opt_naive_raw, _ = _ranking_analysis(
+            matrix_b,
+            matrix_c,
+            subset_queries,
+            subset_database,
+            subset_truth,
+            strict=False,
+        )
+        greedy_opt_strict_raw, _ = _ranking_analysis(
+            matrix_b,
+            matrix_c,
+            subset_queries,
+            subset_database,
+            subset_truth,
+            strict=True,
+        )
+        naive_opt, _ = _relabel_ranking(naive_opt_raw, [], "msmcp", "optimal")
+        strict_opt, _ = _relabel_ranking(strict_opt_raw, [], "msmcp", "optimal")
+        greedy_opt_naive, _ = _relabel_ranking(
+            greedy_opt_naive_raw, [], "matchms", "optimal"
+        )
+        greedy_opt_strict, _ = _relabel_ranking(
+            greedy_opt_strict_raw, [], "matchms", "optimal"
+        )
         tolerance_ranking[f"{tolerance:g}"] = {
             "n_queries": len(subset_queries),
             "n_references": len(subset_database),
@@ -1050,6 +1772,14 @@ def run(
             "reference_indices": reference_indices,
             "naive": ranking_naive,
             "strict": ranking_strict,
+            "msmcp_vs_optimal": {
+                "naive": naive_opt,
+                "strict": strict_opt,
+            },
+            "matchms_vs_optimal": {
+                "naive": greedy_opt_naive,
+                "strict": greedy_opt_strict,
+            },
         }
 
     # ---- representative disagreement cases with assignments ---------------
@@ -1243,7 +1973,65 @@ def run(
     if threshold_crossing_case is not None:
         representative_cases.append(threshold_crossing_case)
 
+    optimal_delta_matrix = np.abs(primary_matchms_cli - primary_optimal_cli)
+    opt_flat = int(np.argmax(optimal_delta_matrix))
+    opt_q, opt_d = np.unravel_index(opt_flat, optimal_delta_matrix.shape)
+    representative_cases.append(
+        {
+            "case_type": "maximum_greedy_vs_optimal_difference",
+            "pair": _pair_case(
+                queries[int(opt_q)],
+                database[int(opt_d)],
+                tolerance=PRIMARY_TOLERANCE,
+                msmcp_score=float(primary_msmcp_cli[int(opt_q), int(opt_d)]),
+                matchms_score=float(primary_matchms_cli[int(opt_q), int(opt_d)]),
+                engine=massflow_primary_engine,
+            ),
+        }
+    )
+
+    # ---- reversal, peak-order, adversarial and computational scaling ------
+    symmetry_order = _symmetry_and_order_analysis(
+        queries, database, pair_indices, PRIMARY_TOLERANCE
+    )
+    adversarial = _adversarial_examples()
+    scaling = _scaling_benchmark()
+    oracle_max_abs_diff = max(
+        (
+            abs(float(case["optimal_score"]) - float(case["optimal_exhaustive_score"]))
+            for case in adversarial
+        ),
+        default=0.0,
+    )
+    greedy_oracle_max_abs_diff = max(
+        (
+            abs(
+                float(case["matchms_score"])
+                - float(case["product_greedy_independent_score"])
+            )
+            for case in adversarial
+        ),
+        default=0.0,
+    )
+    if oracle_max_abs_diff > 1e-9 or greedy_oracle_max_abs_diff > 1e-9:
+        raise RuntimeError(
+            "adversarial oracle consistency failed: "
+            f"optimal={oracle_max_abs_diff}, greedy={greedy_oracle_max_abs_diff}"
+        )
+    best_greedy = np.maximum(primary_msmcp_cli, primary_matchms_cli)
+    optimal_violation = float(np.max(best_greedy - primary_optimal_cli))
+    if optimal_violation > 1e-9:
+        raise RuntimeError(
+            f"optimal score fell below a greedy/nearest score by {optimal_violation}"
+        )
+
     # ---- compile result and provenance ------------------------------------
+    try:
+        import scipy  # type: ignore[import-untyped]
+
+        scipy_version = scipy.__version__
+    except ModuleNotFoundError:
+        scipy_version = None
     result = {
         "issue": 59,
         "run_provenance": {
@@ -1265,10 +2053,15 @@ def run(
             "python": platform.python_version(),
             "numpy": np.__version__,
             "matchms": getattr(matchms, "__version__", "unknown"),
+            "scipy": scipy_version,
             "massflow": mf_provenance,
             "runtime_seconds": {
                 "record_load": round(load_seconds, 3),
-                "primary_full_matrix_scoring": round(primary_matrix_seconds, 3),
+                "primary_full_matrix_scoring_msmcp_and_matchms": round(
+                    primary_msmcp_matchms_seconds, 3
+                ),
+                "primary_full_matrix_optimal": round(primary_optimal_seconds, 3),
+                "primary_full_matrix_total": round(primary_matrix_seconds, 3),
                 "total": round(time.perf_counter() - begin, 3),
             },
         },
@@ -1324,6 +2117,19 @@ def run(
             "public_batch_score_probe": massflow_public_results,
         },
         "pair_sample_by_tolerance": tolerance_pair_metrics,
+        "optimal_assignment_oracle": {
+            "implementation": (
+                "scipy.optimize.linear_sum_assignment on complete dense "
+                "nonnegative candidate weight matrix (zero non-edges); "
+                "independent exhaustive backtracking validates small adversarial "
+                "cases"
+            ),
+            "scaling_note": (
+                "dense Hungarian/LAP cost grows with candidate matrix size; "
+                "sparse candidate graph implementations would reduce practical "
+                "cost but are not part of this measurement"
+            ),
+        },
         "primary_full_matrix": {
             "tolerance_da": PRIMARY_TOLERANCE,
             "score_differences": _score_diff_metrics(
@@ -1332,14 +2138,65 @@ def run(
             "threshold_crossings": _matrix_threshold_metrics(
                 primary_msmcp_cli, primary_matchms_cli, THRESHOLDS
             ),
+            "msmcp_vs_optimal": {
+                "score_differences": _score_diff_metrics(
+                    primary_msmcp_cli,
+                    primary_optimal_cli,
+                    a_label="msmcp",
+                    b_label="optimal",
+                ),
+                "threshold_crossings": _matrix_threshold_metrics(
+                    primary_msmcp_cli,
+                    primary_optimal_cli,
+                    THRESHOLDS,
+                    a_label="msmcp",
+                    b_label="optimal",
+                ),
+            },
+            "matchms_vs_optimal": {
+                "score_differences": _score_diff_metrics(
+                    primary_matchms_cli,
+                    primary_optimal_cli,
+                    a_label="matchms",
+                    b_label="optimal",
+                ),
+                "threshold_crossings": _matrix_threshold_metrics(
+                    primary_matchms_cli,
+                    primary_optimal_cli,
+                    THRESHOLDS,
+                    a_label="matchms",
+                    b_label="optimal",
+                ),
+            },
             "ranking": {
                 "naive": primary_ranking_naive,
                 "strict_near_duplicate": primary_ranking_strict,
+                "msmcp_vs_optimal": {
+                    "naive": primary_ranking_opt_naive,
+                    "strict_near_duplicate": primary_ranking_opt_strict,
+                },
+                "matchms_vs_optimal": {
+                    "naive": greedy_optimal_naive,
+                    "strict_near_duplicate": greedy_optimal_strict,
+                },
             },
             "ranking_by_query_peak_count": peak_density_ranking,
+            "ranking_by_query_peak_count_msmcp_vs_optimal": (
+                peak_density_ranking_optimal
+            ),
         },
         "ranking_by_tolerance_bounded_subset": tolerance_ranking,
         "representative_disagreement_cases": representative_cases,
+        "adversarial_examples": adversarial,
+        "oracle_consistency": {
+            "exhaustive_vs_scipy_optimal_max_abs_diff": oracle_max_abs_diff,
+            "matchms_vs_independent_product_greedy_max_abs_diff": (
+                greedy_oracle_max_abs_diff
+            ),
+            "optimal_below_best_greedy_max_violation": optimal_violation,
+        },
+        "query_reference_reversal_and_peak_order": symmetry_order,
+        "scaling_benchmark": scaling,
     }
     if out_path is not None:
         out_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
@@ -1355,6 +2212,11 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="Optional path to a MassFlow checkout root if it is not installed.",
+    )
+    parser.add_argument(
+        "--massflow-head",
+        default=None,
+        help="Explicit MassFlow git commit when --massflow-root is an exported archive.",
     )
     args = parser.parse_args(argv)
     if args.data is not None:
@@ -1376,6 +2238,7 @@ def main(argv: list[str] | None = None) -> int:
             data_path=data_path,
             out_path=args.out,
             massflow_root=args.massflow_root,
+            massflow_head=args.massflow_head,
         )
     except ModuleNotFoundError as exc:
         print(
@@ -1396,6 +2259,22 @@ def main(argv: list[str] | None = None) -> int:
                         "top1_reference_record_disagreement_count",
                         "top1_compound_disagreement_count",
                     )
+                },
+                "primary_msmcp_vs_optimal": {
+                    "exact_agreement_frac": primary["msmcp_vs_optimal"][
+                        "score_differences"
+                    ]["exact_agreement_frac"],
+                    "top1_reference_disagreement_count": primary["ranking"][
+                        "msmcp_vs_optimal"
+                    ]["naive"]["top1_reference_record_disagreement_count"],
+                },
+                "primary_matchms_vs_optimal": {
+                    "exact_agreement_frac": primary["matchms_vs_optimal"][
+                        "score_differences"
+                    ]["exact_agreement_frac"],
+                    "top1_reference_disagreement_count": primary["ranking"][
+                        "matchms_vs_optimal"
+                    ]["naive"]["top1_reference_record_disagreement_count"],
                 },
                 "runtime_seconds": result["run_provenance"]["runtime_seconds"],
                 "representative_cases": [

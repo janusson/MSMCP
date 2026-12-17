@@ -10,6 +10,7 @@ dependency to the fast suite or changing production scoring.
 from __future__ import annotations
 
 import bisect
+import functools
 import json
 import math
 from pathlib import Path
@@ -94,6 +95,35 @@ def _product_greedy_pairs(
     return pairs
 
 
+def _exhaustive_optimal_pairs(
+    query: PEAKS, reference: PEAKS, tolerance: float
+) -> tuple[float, list[tuple[int, int]]]:
+    """Independent recursive maximum-weight one-to-one assignment oracle."""
+
+    @functools.cache
+    def search(qi: int, used_mask: int) -> tuple[float, tuple[tuple[int, int], ...]]:
+        if qi >= len(query):
+            return 0.0, ()
+        best_value, best_pairs = search(qi + 1, used_mask)
+        qmz, qint = query[qi]
+        for ri, (rmz, rint) in enumerate(reference):
+            if used_mask & (1 << ri):
+                continue
+            if not (qmz - tolerance <= rmz <= qmz + tolerance):
+                continue
+            product = qint * rint
+            sub_value, sub_pairs = search(qi + 1, used_mask | (1 << ri))
+            value = product + sub_value
+            if value > best_value + 1e-15 or (
+                abs(value - best_value) <= 1e-15 and ((qi, ri), *sub_pairs) < best_pairs
+            ):
+                best_value, best_pairs = value, ((qi, ri), *sub_pairs)
+        return best_value, best_pairs
+
+    total, pairs = search(0, 0)
+    return float(total), list(pairs)
+
+
 @pytest.mark.parametrize(
     "case",
     _fixture()["cases"],
@@ -125,6 +155,17 @@ def test_fixture_arithmetic_matches_both_rules(case: dict[str, Any]) -> None:
     assert greedy_score == pytest.approx(case["expected_product_greedy"])
     assert set(greedy_pairs) == set(_pairs(case["product_greedy_pairs"]))
 
+    optimal_sum, optimal_pairs = _exhaustive_optimal_pairs(query, reference, tolerance)
+    q_norm = math.sqrt(math.fsum(intensity**2 for _mz, intensity in query))
+    r_norm = math.sqrt(math.fsum(intensity**2 for _mz, intensity in reference))
+    optimal_score = optimal_sum / (q_norm * r_norm)
+    if "expected_optimal_assignment" in case:
+        assert optimal_score == pytest.approx(case["expected_optimal_assignment"])
+        assert set(optimal_pairs) == set(_pairs(case["optimal_assignment_pairs"]))
+        # Optimal assignment can never be worse than nearest or product greedy.
+        assert optimal_score >= msmcp_score - 1e-12
+        assert optimal_score >= greedy_score - 1e-12
+
 
 def test_contested_example_closed_form_and_query_order_dependence() -> None:
     case = next(
@@ -144,6 +185,41 @@ def test_contested_example_closed_form_and_query_order_dependence() -> None:
     assert case["expected_msmcp_reversed_query_order"] == pytest.approx(
         20.0 / math.sqrt(500.0)
     )
+
+
+def test_query_reference_reversal_asymmetry_fixture() -> None:
+    case = next(
+        item
+        for item in _fixture()["cases"]
+        if item["id"] == "query_reference_reversal_asymmetry"
+    )
+    query = [(100.0, 10.0), (100.03, 10.0)]
+    reference = [(100.04, 5.0), (100.08, 5.0)]
+    scorer = ClassicalScorer(tolerance=0.05)
+    assert scorer.score(query, reference) == pytest.approx(1.0)
+    assert scorer.score(reference, query) == pytest.approx(0.5)
+    assert case["expected_msmcp_query_reference_reversed"] == 0.5
+    assert case["expected_product_greedy"] == 1.0
+    assert case["expected_optimal_assignment"] == 1.0
+
+
+def test_investigation_optimal_oracle_agrees_with_independent_fixture_oracle() -> None:
+    module = _investigation_module()
+    for case in _fixture()["cases"]:
+        query = [(float(mz), float(intensity)) for mz, intensity in case["query_peaks"]]
+        reference = [
+            (float(mz), float(intensity)) for mz, intensity in case["reference_peaks"]
+        ]
+        tolerance = float(case["tolerance_da"])
+        total, pairs = module._optimal_assignment_pairs_exhaustive(
+            query, reference, tolerance
+        )
+        expected_total, expected_pairs = _exhaustive_optimal_pairs(
+            query, reference, tolerance
+        )
+        assert total == pytest.approx(expected_total)
+        assert set(pairs) == set(expected_pairs)
+        assert set(pairs) == set(_pairs(case["optimal_assignment_pairs"]))
 
 
 def test_threshold_crossing_fixture_is_above_and_below_near_duplicate_cutoff() -> None:

@@ -215,20 +215,24 @@ The bounded follow-up is recorded in
 regression fixtures `tests/data/matching_discrepancy_59.json` /
 `tests/test_matching_discrepancy_59.py`.
 
-It reproduces the twofold contested-peak example from independent arithmetic,
-compares MSMCP, matchms 0.33.1 and the qualified MassFlow 0.1.0a1 cosine engine
-under equivalent preprocessing/tolerances/weighting/normalization, and quantifies
-the full-matrix ranking impact, rank displacement, threshold crossings,
-peak-density / contest-frequency / tolerance strata and inspectable peak
-assignments. Headline at ±0.02 Da: 7.22 % of 874,750 pairs differ, top-1
+It reproduces contested, greedy-suboptimal, reversal-asymmetric and
+threshold-crossing examples from independent arithmetic/exhaustive assignment,
+compares MSMCP, matchms 0.33.1, analytical MassFlow main `cd1bbc8` (via matchms)
+and exact maximum-weight one-to-one assignment under equivalent
+preprocessing/tolerances/weighting/normalization, and quantifies full-matrix
+ranking impact, rank displacement, threshold crossings, peak-density / contest
+/ tolerance strata, query/reference reversal, peak-order sensitivity,
+computational scaling and inspectable peak assignments. Headline at ±0.02 Da:
+7.22 % of 874,750 pairs differ between MSMCP and greedy/optimal; top-1
 reference records differ for 11/250 queries and top-1 compounds for 6/250;
 61/250 queries have some top-10 rank displacement and 70 pairs cross the 0.6
-candidate threshold matchms-only. MassFlow's cosine engine matches matchms
-exactly on the bounded sample, but is not a drop-in runtime backend because of
-its heavy dependency set (including matchms/RDKit), Spectrum/record-ID and
-result contracts, and scoring-rule change. Recommendation: retain current MSMCP
-production semantics; any consolidation onto matchms-compatible product-greedy
-matching is a separate owner-approved scoring-policy change.
+candidate threshold. Greedy vs optimal agrees on 99.90 % of pairs and all
+top-1/5/10 ranking and tested threshold decisions on this slice, while
+adversarial examples demonstrate greedy suboptimality. MassFlow's cosine engine
+delegates to matchms greedy and is not a drop-in runtime backend. Recommendation:
+retain current MSMCP production semantics; product-greedy is the recommended
+canonical policy for a future owner-approved revision, with optimal assignment
+documented as the reference objective and oracle.
 
 ## Status
 

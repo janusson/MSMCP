@@ -293,16 +293,22 @@ removed, and recovery is reported on both the answerable subset and the original
 denominator.
 
 **Issue #59 follow-up (2026-12-17).** `VALIDATION_MATCHING_59.md` records the
-bounded ranking-impact investigation on the same pinned slice: at ±0.02 Da,
-7.22 % of the full 250 × 3,499 pair matrix differs, top-1 reference records
-differ for 11/250 queries and top-1 compounds for 6/250, 61/250 queries show
-some top-10 rank displacement, and 70 pairs cross the 0.6 candidate threshold
-matchms-only; the effect grows with peak density and tolerance (0.05/0.10 Da).
-MassFlow's qualified cosine engine matches matchms exactly on the bounded sample
-but is not adopted as a runtime backend because of dependency, interface and
-scoring-rule differences. Current MSMCP production scoring is unchanged; any
-consolidation onto product-greedy matching remains an owner-approved scoring
-policy change.
+bounded ranking-impact investigation on the same pinned slice comparing
+query-order nearest, intensity-product greedy and exact maximum-weight one-to-one
+assignment (exhaustive oracle for small spectra and SciPy linear assignment for
+the full matrix). At ±0.02 Da, 7.22 % of the full 250 × 3,499 pair matrix
+differs between MSMCP and greedy/optimal, top-1 reference records differ for
+11/250 queries and top-1 compounds for 6/250, 61/250 queries show some top-10
+rank displacement, and 70 pairs cross the 0.6 candidate threshold; the effect
+grows with peak density and tolerance. Greedy and optimal assignment agree on
+99.90 % of pairs and all top-1/5/10 ranking and tested threshold decisions on
+this slice, while adversarial examples show greedy suboptimality and MSMCP
+query/reference and peak-order sensitivity. MassFlow's qualified cosine engine
+delegates to matchms greedy and is not adopted as a runtime backend because of
+dependency, interface and scoring-rule differences. Current MSMCP production
+scoring is unchanged; product-greedy is recommended for a future owner-approved
+canonical policy change, with optimal assignment documented as the reference
+objective.
 
 **Known limitations / unvalidated assumptions.** Recovery measures retrieval of
 compounds **deliberately represented** in the library, not accuracy on absent
