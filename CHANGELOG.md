@@ -9,6 +9,49 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [1.1.0]
 
+### Fixed
+
+- **Local library provider lifecycle, metadata, digest and policy boundaries
+  (#2).** SQLite library providers now close connections deterministically on
+  `describe()`, full iteration and early generator close. MGF library providers
+  preserve all declared metadata headers (including `INCHIKEY`-style fields and
+  formula) instead of dropping them, and `describe().n_spectra` counts spectra
+  the parser will yield. Gzip inflation for library files now enforces the
+  explicit `SecurityPolicy` size ceiling rather than a process default. Library
+  digests cover the complete file within the validated policy ceiling instead
+  of being suppressed above the general 64 MiB provenance cap. Search scoring
+  and eligibility semantics are unchanged; the existing bounded first-record
+  pre-dispatch probe and residual corruption-after-first-record limitation
+  remain documented.
+
+### Added
+
+- **Optional durable local job execution and MCP Tasks readiness (#6, #7).**
+  Setting `MSMCP_JOB_DB=/path/to/jobs.sqlite` opts into `SqliteJobExecutor`,
+  which persists completed, failed and cancelled job records across process
+  restarts until TTL under a single-writer database lock. The default remains
+  the zero-infrastructure in-process `LocalAsyncExecutor`. Interrupted
+  in-flight work is recorded as failed with an explicit not-resumed message
+  and is never silently resumed. MCP Tasks remain deferred because installed
+  `mcp` 2.3.0 excludes `tasks/*` from core dispatch and bundles no official
+  Python Tasks receiver; `validation/mcp_tasks_readiness.py` records the
+  repeatable SDK check, and MSMCP keeps `check_search_status`/`cancel_search`
+  without inventing a competing protocol.
+- **Scientific investigation and acceptance records integrated without policy
+  changes.** Added the MassBank greedy-matching discrepancy measurement
+  (`VALIDATION_MATCHING_59.md`, #59), the real DreaMS signed-score benchmark
+  and owner-decision report (`VALIDATION_SIGNED_EMBEDDING_103.md`, #103), the
+  held-out null-model negative validation (`VALIDATION_NULL_MODEL_12_51.md`,
+  #12/#51), and the #2/#103/#9 acceptance assessment. These records preserve
+  the production fail-closed score contract, uncalibrated ranking and disabled
+  significance/FDR behaviour; they are evidence for separate owner decisions,
+  not changes to scoring or statistical inference.
+- **Release handoff reconciliation (#19).** Recorded verified 1.0.4 tag, PyPI,
+  GitHub Release, artifact digest, offline install and registry manifest facts,
+  preserved the OCI publication deferral, and documented the remaining owner
+  interactive MCP Registry publication action in
+  `docs/deployment-handoff-issue19.md`.
+
 ### Security
 
 - **Structured MCP error contract and input hardening.** Every failed tool call
