@@ -5,8 +5,11 @@
 The spectrum summary, reference summary, QC summary and completed library-search
 report display precursor activation. Read the structured record to inspect
 individual scans, selected ions, components and source units. QC groups the
-activation labels for its first 20 processed spectra and states the coverage.
-Text summaries show up to four precursors in source order.
+activation labels for its first 20 processed spectra and states the coverage,
+and uses the structured selected-ion, isolation-bound and scan-window context for
+bounded fragment-region and prior-MS1 isolation-window evidence with explicit
+missing/ambiguous statuses. Text summaries show up to four precursors in source
+order.
 
 ## Evidence and interpretation
 

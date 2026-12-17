@@ -1,5 +1,12 @@
 # Acquisition-aware QC evidence: bounded signal-distribution slice (#17)
 
+> **Follow-up:** a dependent branch on PR #136 implements the unambiguous
+> acquisition-aware evidence subset (representation-aware noise-floor
+> applicability, centroid fragment-region observations, observed MS1 window
+> composition with association/timing/transmission limits, and source-declared
+> isolation terms): see [`acquisition-evidence-followup.md`](acquisition-evidence-followup.md).
+> The historical text below describes the earlier slice.
+
 ## Integration state and scope
 
 At final review, GitHub `main` is `77bf970`. PR #87 is **open and unmerged** at head `e030809`, based on `main`; it contains the MS/MS applicability and positive-intensity corrections plus the reviewed tolerance-edge and MS-level fixes. PR #88 is stacked on that current PR #87 head, so its diff contains only the incremental issue #17 reporting changes. Issue #16 is also **open with no associated PR**. Its acquisition-context implementation at local commit `d9723d2` is not on `main` or a remote branch, so this slice neither imports nor assumes that unmerged code.

@@ -14,6 +14,10 @@ from pydantic import BaseModel, Field
 
 from msmcp import ingest
 from msmcp.acquisition import activation_summary
+from msmcp.acquisition_evidence import (
+    AcquisitionEvidenceTracker,
+    SpectrumEvidence,
+)
 from msmcp.errors import MalformedFileError
 from msmcp.instruments import (
     DEFAULT_INSTRUMENT_CLASS,
@@ -257,6 +261,139 @@ def _isolation_window_report(
     return "\n".join(lines)
 
 
+def _fmt_optional(value: float | None, format_spec: str = ".4g") -> str:
+    if value is None:
+        return "N/A"
+    return format(value, format_spec)
+
+
+def _count_summary(counter: Counter[str]) -> str:
+    if not counter:
+        return "none"
+    return ", ".join(f"{key}={value}" for key, value in sorted(counter.items()))
+
+
+def _acquisition_evidence_report(evidence: list[SpectrumEvidence]) -> str:
+    """Compact representation-aware evidence; definitions live in the docs."""
+    representation_counts: Counter[str] = Counter(
+        item.representation
+        if item.representation in {"centroid", "profile"}
+        else "unknown"
+        for item in evidence
+    )
+    noise_counts = Counter(item.noise_floor.status for item in evidence)
+    fragment_counts = Counter(item.fragment_region.status for item in evidence)
+    isolation_counts = Counter(item.isolation.status for item in evidence)
+    transmission_counts = Counter(
+        item.isolation.transmission.status for item in evidence
+    )
+    purity_counts = Counter(item.isolation.declared_purity.status for item in evidence)
+    fragment_evaluated = sum(
+        1
+        for item in evidence
+        if item.fragment_region.status
+        in {"evaluated", "evaluated_no_positive_intensity"}
+    )
+    isolation_evaluated = sum(
+        1
+        for item in evidence
+        if item.isolation.status == "observed_ms1_window_composition"
+    )
+    lines = [
+        "### Acquisition-Aware Evidence (bounded; not confidence or purity)",
+        "",
+        f"Noise floor not estimated (no numeric floor or k*MAD): representation "
+        f"{_count_summary(representation_counts)}; statuses "
+        f"{_count_summary(noise_counts)}. Centroid=retained features; profile=no "
+        "validated noise-only model; unknown=ambiguous.",
+        f"Fragment region (centroid MS/MS m/z < unambiguous precursor): evaluated "
+        f"{fragment_evaluated}/{len(evidence)}; statuses "
+        f"{_count_summary(fragment_counts)}; not authenticity.",
+        f"Isolation window (observed centroid MS1 composition; equal-transmission "
+        f"assumption; not purity): evaluated {isolation_evaluated}/{len(evidence)}; "
+        f"statuses {_count_summary(isolation_counts)}; transmission "
+        f"{_count_summary(transmission_counts)}; declared MS:1003167 "
+        f"{_count_summary(purity_counts)}.",
+    ]
+    evaluated_items = [
+        item
+        for item in evidence
+        if item.fragment_region.status
+        in {"evaluated", "evaluated_no_positive_intensity"}
+        or item.isolation.status == "observed_ms1_window_composition"
+    ]
+    row_parts: list[str] = []
+    for item in evaluated_items[:6]:
+        index = "?" if item.spectrum_index is None else str(item.spectrum_index)
+        level = "?" if item.ms_level is None else f"MS{item.ms_level}"
+        representation = (
+            item.representation
+            if item.representation in {"centroid", "profile"}
+            else "unknown"
+        )
+        fragment = item.fragment_region
+        if fragment.status in {"evaluated", "evaluated_no_positive_intensity"}:
+            precursor_mz = (
+                fragment.precursor.mz if fragment.precursor is not None else None
+            )
+            precursor_source = (
+                fragment.precursor.source
+                if fragment.precursor is not None and fragment.precursor.source
+                else "N/A"
+            )
+            fragment_text = (
+                f"below={fragment.fragment_peak_count}/"
+                f"above={fragment.at_or_above_precursor_peak_count} "
+                f"frac={_fmt_optional(fragment.fragment_region_intensity_fraction)} "
+                f"precursor={_fmt_optional(precursor_mz, '.4f')}({precursor_source})"
+            )
+        else:
+            fragment_text = fragment.status
+        isolation = item.isolation
+        if isolation.status == "observed_ms1_window_composition":
+            bounds = (
+                f"[{isolation.isolation_bounds_mz[0]:.3f},"
+                f"{isolation.isolation_bounds_mz[1]:.3f}]"
+                if isolation.isolation_bounds_mz is not None
+                else "N/A"
+            )
+            declared = isolation.declared_purity
+            declared_text = (
+                f"{declared.value:.4f}"
+                if declared.status == "reported" and declared.value is not None
+                else declared.status
+            )
+            isolation_text = (
+                f"ms1=#{isolation.associated_ms1_index} "
+                f"gap={_fmt_optional(isolation.timing_gap_min, '.3f')}min "
+                f"bounds={bounds} n={isolation.window_peak_count} "
+                f"peak={_fmt_optional(isolation.precursor_peak_mz, '.4f')}"
+                f"(res={_fmt_optional(isolation.precursor_peak_residual_da, '+.4f')}) "
+                f"frac={_fmt_optional(isolation.precursor_intensity_fraction)} "
+                f"assoc={isolation.association} "
+                f"tx={isolation.transmission.status} "
+                f"declared={declared_text}"
+            )
+        else:
+            isolation_text = isolation.status
+        row_parts.append(
+            f"#{index} {level} {representation}: noise={item.noise_floor.status}; "
+            f"frag={fragment_text}; iso={isolation_text}"
+        )
+    if row_parts:
+        lines.append("Per spectrum (up to 6 rows): " + " | ".join(row_parts))
+        if len(evaluated_items) > 6:
+            lines.append(
+                f"{len(evaluated_items) - 6} additional evaluated spectra omitted "
+                "from per-spectrum rows; summary counts cover all analysed spectra."
+            )
+    lines.append(
+        "Definitions: docs/science/acquisition-evidence-followup.md; no purity "
+        "score or confidence/ranking/FDR change."
+    )
+    return "\n".join(lines)
+
+
 def _diagnostic_mask(
     mz: np.ndarray,
     intensity: np.ndarray,
@@ -356,15 +493,15 @@ def _interpretation_limits_report() -> str:
             "The statements below apply to the metrics for the processed subset and "
             "source/reader named above.",
             "",
-            "- The intensity table describes recorded values; its provenance rule "
-            "and parameters are stated with the table. It does not estimate background "
-            "noise or calibrated SNR.",
-            "- Diagnostic entries are positive finite m/z coincidences in the stated "
-            "MS-level context. They are not noise-supported detections or an "
+            "- The intensity table describes recorded values; it does not estimate "
+            "background noise or calibrated SNR; noise-floor applicability is reported "
+            "by representation.",
+            "- Diagnostic entries and fragment-region observations are positive finite "
+            "m/z coincidences/recorded peaks, not noise-supported detections or "
             "identification.",
-            "- Isolation purity is not estimated. An isolation-window width alone "
-            "does not report the abundance of co-isolated ions; MS level alone does "
-            "not establish a particular activation pathway.",
+            "- Isolation purity is not estimated. An isolation-window width alone does "
+            "not report co-isolated abundance; observed MS1 window composition assumes "
+            "equal transmission; MS level alone does not establish an activation pathway.",
             "- No identification confidence, probability, or false-discovery rate "
             "is calculated by this QC report.",
         ]
@@ -411,14 +548,23 @@ def register_tools(mcp: Any) -> None:
         spectrum limit and reports when full-acquisition coverage is unconfirmed.
         Metrics include total-ion-current counts, peak density, a per-spectrum
         summary of the observed intensity distribution (median and unscaled MAD
-        over finite positive values), and diagnostic m/z coincidences.
+        over finite positive values), diagnostic m/z coincidences, representation-
+        aware noise-floor applicability, precursor-relative fragment-region
+        observations for centroided tandem spectra, and observed MS1 isolation-
+        window composition where a bounded associated centroid MS1 scan exists.
 
         The intensity statistics are descriptive only. The available arrays do
         not identify background-only observations, so these statistics are not
         interpreted as a noise floor or SNR and no k·MAD cutoff is applied.
-        The `instrument_class` sets only the diagnostic-ion matching window;
-        this is stated in the report. Positive-intensity mass matches are not
-        noise-supported fragment evidence or chemical identification.
+        Noise-floor estimation is explicitly marked unsupported for centroid,
+        profile and unknown-representation inputs. Fragment-region observations
+        use strictly below-precursor centroid m/z and are not noise-supported
+        authenticity. Isolation composition is an observed peak-intensity fraction
+        under an unverified equal-transmission assumption, not a purity score; any
+        source-declared MS:1003167 value is reported without independent
+        verification. The `instrument_class` sets only the diagnostic-ion matching
+        window; this is stated in the report. Positive-intensity mass matches are
+        not noise-supported fragment evidence or chemical identification.
 
         Use it to judge whether an acquisition is worth searching. Unlike
         `load_mzml_summary`, it may scan up to the configured spectrum limit;
@@ -432,6 +578,8 @@ def register_tools(mcp: Any) -> None:
 
         spectrum_limit = DEFAULT_POLICY.max_spectra
         activation_counts: Counter[str] = Counter()
+        evidence_tracker = AcquisitionEvidenceTracker()
+        spectrum_evidence: list[SpectrumEvidence] = []
         n_total = 0
         total_tic = 0.0
         intensity_summaries: list[_PeakIntensitySummary] = []
@@ -449,6 +597,7 @@ def register_tools(mcp: Any) -> None:
             for spectrum in itertools.islice(spectra, spectrum_limit):
                 if n_total < _MAX_INTENSITY_ROWS:
                     activation_counts[activation_summary(spectrum.acquisition)] += 1
+                spectrum_evidence.append(evidence_tracker.observe(spectrum, n_total))
                 n_total += 1
                 tic = spectrum.tic
                 total_tic += tic
@@ -617,6 +766,8 @@ def register_tools(mcp: Any) -> None:
                     n_total=n_total,
                     n_unusable=n_unusable_isolation_windows,
                 ),
+                "",
+                _acquisition_evidence_report(spectrum_evidence),
                 "",
                 _interpretation_limits_report(),
             ]
