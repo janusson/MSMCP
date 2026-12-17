@@ -145,6 +145,7 @@ def test_scoped_groups_multiple_scans_and_precursors(tmp_path: Path) -> None:
     ]
     assert c.scans[2].configuration is None
     assert c.unresolved_groups == ("unresolved",)
+    assert c.unresolved_references == ("instrumentConfigurationRef:missing",)
     first, last = c.precursors
     assert [i[0].value for i in last.selected_ions] == ["2263.62036132812", "100"]
     assert first.collision_energy_ev.value == 22
@@ -216,6 +217,17 @@ def test_load_reference_qc_and_search_reports(
         "value": 22,
         "status": "reported",
     }
+    # The additive acquisition scopes must survive ingestion into tool output.
+    assert record["run_id"] == "ru_0"
+    emitted_scan = record["scans"][0]
+    assert emitted_scan["configuration"]["id"] == "ic_0"
+    assert [c["kind"] for c in emitted_scan["configuration"]["components"]] == [
+        "source",
+        "analyzer",
+        "analyzer",
+        "detector",
+    ]
+    assert len(emitted_scan["scan_windows"]) == 1
     assert "energy 22 eV" in qc_tools["generate_qc_summary"](str(path))
     assert "energy 22 eV" in io_tools["summarise_reference"](loaded.reference)
     library = tmp_path / "library.msp"
@@ -268,3 +280,839 @@ def test_unresolved_activation_and_asymmetric_window(tmp_path: Path) -> None:
     assert p.derived_isolation_bounds_mz == pytest.approx(
         (2262.920361340041, 2265.62036132812)
     )
+
+
+def test_real_acquisition_preserves_configuration_components_and_scan_windows() -> None:
+    let7 = context(LET7)
+    assert let7.run_id == "ru_0"
+    assert let7.run_default_instrument_configuration_ref == "ic_0"
+    assert let7.run_terms == ()
+    assert let7.unresolved_references == ()
+    assert [t.accession for t in let7.scan_list_terms] == ["MS:1000795"]
+    scan = let7.scans[0]
+    assert scan.other_terms == ()
+    start = next(t for t in scan.terms if t.accession == "MS:1000016")
+    assert (start.cv_ref, start.unit_cv_ref) == ("MS", "UO")
+    assert len(scan.scan_windows) == 1
+    window_terms = {t.accession: t for t in scan.scan_windows[0]}
+    assert list(window_terms) == ["MS:1000501", "MS:1000500"]
+    assert (
+        window_terms["MS:1000501"].value,
+        window_terms["MS:1000501"].unit_accession,
+    ) == (
+        "200",
+        "MS:1000040",
+    )
+    assert (
+        window_terms["MS:1000500"].value,
+        window_terms["MS:1000500"].unit_name,
+    ) == (
+        "6000",
+        "m/z",
+    )
+
+    config = scan.configuration
+    assert config is not None and config.id == "ic_0"
+    assert config.scan_settings_ref is None and config.scan_settings is None
+    config_terms = {t.accession: t for t in config.terms}
+    assert config_terms["MS:1001911"].source_name == "Q Exactive"
+    assert config_terms["MS:1000529"].value == "Exactive Series slot #2589"
+    assert [component.kind for component in config.components] == [
+        "source",
+        "analyzer",
+        "analyzer",
+        "detector",
+    ]
+    source, quadrupole, orbitrap, detector = config.components
+    assert {t.accession for t in source.terms} >= {"MS:1000485", "MS:1000398"}
+    accuracy = next(t for t in quadrupole.terms if t.accession == "MS:1000014")
+    assert accuracy.value == "0"
+    assert accuracy.unit_accession == "UO:0000169"
+    assert accuracy.unit_name == "parts per million"
+    assert "MS:1000081" in {t.accession for t in quadrupole.terms}
+    assert "MS:1000484" in {t.accession for t in orbitrap.terms}
+    assert "MS:1000028" in {t.accession for t in detector.terms}
+    assert "MS:1000624" in {t.accession for t in detector.terms}
+
+    yeast = context(YEAST)
+    assert [t.accession for t in yeast.scan_list_terms] == ["MS:1000795"]
+    yeast_config = yeast.scans[0].configuration
+    assert yeast_config is not None
+    assert any(
+        t.accession == "MS:1000855" and t.source_name == "LTQ Velos"
+        for t in yeast_config.terms
+    )
+    assert any(component.kind == "detector" for component in yeast_config.components)
+    precursor = yeast.precursors[0]
+    assert precursor.collision_energy_ev.value is None
+    assert any(
+        t.accession == "MS:1000509" and t.value == "0" for t in precursor.activation
+    )
+
+    sparse = context(DATA / "sparse-conversion.mzML")
+    sparse_config = sparse.scans[0].configuration
+    assert sparse_config is not None and not sparse_config.components
+    assert any(t.accession == "MS:1000031" for t in sparse_config.terms)
+    assert (
+        sparse_config.scan_settings_ref is None and sparse_config.scan_settings is None
+    )
+
+
+def test_absent_metadata_is_not_defaulted(valid_mzml: Path) -> None:
+    record = context(valid_mzml)
+    assert record.run_id == "test"
+    assert record.run_default_instrument_configuration_ref is None
+    assert record.run_terms == ()
+    assert record.scan_list_terms == ()
+    assert record.unresolved_groups == ()
+    assert record.unresolved_references == ()
+    scan = record.scans[0]
+    assert scan.configuration_ref is None
+    assert scan.reference_source is None
+    assert scan.configuration is None
+    assert scan.other_terms == ()
+    assert record.precursors[0].activation == ()
+    assert record.precursors[0].activation_other_terms == ()
+    assert record.precursors[0].derived_isolation_bounds_mz is None
+
+
+def test_multiple_configurations_and_scan_settings_resolve_per_scan(
+    tmp_path: Path,
+) -> None:
+    tree = ET.parse(LET7)
+    root = tree.getroot()
+    configs = root.find("{*}instrumentConfigurationList")
+    assert configs is not None
+    run = root.find("{*}run")
+    assert run is not None
+    scanlist = root.find(".//{*}scanList")
+    assert scanlist is not None
+
+    settings_list = ET.Element(NS + "scanSettingsList", count="2")
+    root.insert(2, settings_list)
+    settings1 = ET.SubElement(settings_list, NS + "scanSettings", id="ss1")
+    ET.SubElement(
+        settings1,
+        NS + "cvParam",
+        accession="MS:1000918",
+        name="target list",
+        value="",
+    )
+    source_list = ET.SubElement(settings1, NS + "sourceFileRefList", count="1")
+    ET.SubElement(source_list, NS + "sourceFileRef", ref="sf_ru_0")
+    targets = ET.SubElement(settings1, NS + "targetList", count="1")
+    target = ET.SubElement(targets, NS + "target")
+    ET.SubElement(
+        target,
+        NS + "cvParam",
+        accession="MS:1000827",
+        name="isolation window target m/z",
+        value="400.2",
+        unitAccession="MS:1000040",
+        unitName="m/z",
+    )
+    settings2 = ET.SubElement(settings_list, NS + "scanSettings", id="ss2")
+    ET.SubElement(
+        settings2,
+        NS + "cvParam",
+        accession="MS:1000014",
+        name="accuracy",
+        value="3",
+        unitAccession="UO:0000169",
+        unitName="parts per million",
+    )
+    settings2_targets = ET.SubElement(settings2, NS + "targetList", count="2")
+    target2 = ET.SubElement(settings2_targets, NS + "target")
+    ET.SubElement(
+        target2,
+        NS + "cvParam",
+        accession="MS:1000828",
+        name="isolation window lower offset",
+        value="0.5",
+        unitAccession="MS:1000040",
+        unitName="m/z",
+    )
+    target3 = ET.SubElement(settings2_targets, NS + "target")
+    ET.SubElement(
+        target3,
+        NS + "cvParam",
+        accession="MS:1000829",
+        name="isolation window upper offset",
+        value="1.5",
+        unitAccession="MS:1000040",
+        unitName="m/z",
+    )
+
+    configs[0].set("scanSettingsRef", "ss1")
+    alt = ET.SubElement(
+        configs,
+        NS + "instrumentConfiguration",
+        id="IC2",
+        scanSettingsRef="ss2",
+    )
+    ET.SubElement(
+        alt,
+        NS + "cvParam",
+        accession="MS:1001911",
+        name="Q Exactive",
+    )
+    component = ET.SubElement(
+        ET.SubElement(alt, NS + "componentList", count="1"),
+        NS + "analyzer",
+        order="1",
+    )
+    ET.SubElement(component, NS + "cvParam", accession="MS:1000084", name="TOF")
+    ET.SubElement(scanlist, NS + "scan", instrumentConfigurationRef="IC2")
+    dangling = ET.SubElement(
+        configs,
+        NS + "instrumentConfiguration",
+        id="IC3",
+        scanSettingsRef="missing-settings",
+    )
+    ET.SubElement(dangling, NS + "cvParam", accession="MS:1000031")
+    third_scan = ET.SubElement(scanlist, NS + "scan", instrumentConfigurationRef="IC3")
+    ET.SubElement(third_scan, NS + "referenceableParamGroupRef", ref="unresolved")
+
+    path = tmp_path / "multiple-configurations.mzML"
+    tree.write(path)
+    record = context(path)
+    assert [scan.configuration_ref for scan in record.scans] == ["ic_0", "IC2", "IC3"]
+    first, second, third = record.scans
+    first_config = first.configuration
+    assert first_config is not None and first_config.scan_settings is not None
+    assert first_config.scan_settings.id == "ss1"
+    assert first_config.scan_settings.source_file_refs == ("sf_ru_0",)
+    assert [t.accession for t in first_config.scan_settings.terms] == ["MS:1000918"]
+    assert len(first_config.scan_settings.targets) == 1
+    target_term = first_config.scan_settings.targets[0].terms[0]
+    assert (target_term.value, target_term.unit_accession) == ("400.2", "MS:1000040")
+
+    second_config = second.configuration
+    assert second_config is not None and second_config.id == "IC2"
+    assert second_config.terms[0].accession == "MS:1001911"
+    assert second_config.scan_settings is not None
+    assert second_config.scan_settings.id == "ss2"
+    assert [t.accession for t in second_config.scan_settings.terms] == ["MS:1000014"]
+    assert [
+        target.terms[0].accession for target in second_config.scan_settings.targets
+    ] == ["MS:1000828", "MS:1000829"]
+    assert [
+        target.terms[0].value for target in second_config.scan_settings.targets
+    ] == ["0.5", "1.5"]
+
+    third_config = third.configuration
+    assert (
+        third_config is not None
+        and third_config.scan_settings_ref == "missing-settings"
+    )
+    assert third_config.scan_settings is None
+    assert "scanSettingsRef:missing-settings" in record.unresolved_references
+    assert third_config.id == "IC3"
+
+
+def test_unknown_cv_terms_are_preserved_without_being_interpreted(
+    tmp_path: Path,
+) -> None:
+    tree = ET.parse(LET7)
+    root = tree.getroot()
+    run = root.find("{*}run")
+    assert run is not None
+    ET.SubElement(
+        run, NS + "cvParam", accession="MS:9999990", name="unknown run", value="r"
+    )
+    spec = root.find(".//{*}spectrum")
+    assert spec is not None
+    ET.SubElement(
+        spec, NS + "cvParam", accession="MS:9999991", name="unknown spectrum", value="s"
+    )
+    scan_elem = spec.find(".//{*}scan")
+    assert scan_elem is not None
+    ET.SubElement(
+        scan_elem,
+        NS + "cvParam",
+        accession="MS:9999992",
+        name="unknown scan",
+        value="1",
+    )
+    window = spec.find(".//{*}isolationWindow")
+    assert window is not None
+    ET.SubElement(
+        window, NS + "cvParam", accession="MS:9999993", name="unknown window", value="x"
+    )
+    ion = spec.find(".//{*}selectedIon")
+    assert ion is not None
+    ET.SubElement(
+        ion, NS + "cvParam", accession="MS:9999994", name="unknown ion", value="7"
+    )
+    activation = spec.find(".//{*}activation")
+    assert activation is not None
+    ET.SubElement(
+        activation,
+        NS + "cvParam",
+        accession="MS:9999999",
+        name="collision energy",
+        value="90",
+    )
+    cfg = root.find(".//{*}instrumentConfiguration")
+    assert cfg is not None
+    ET.SubElement(
+        cfg, NS + "cvParam", accession="MS:9999995", name="unknown config", value="c"
+    )
+    analyzer = cfg.find(".//{*}analyzer")
+    assert analyzer is not None
+    ET.SubElement(
+        analyzer,
+        NS + "cvParam",
+        accession="MS:9999996",
+        name="unknown analyzer",
+        value="a",
+    )
+    settings_list = ET.Element(NS + "scanSettingsList", count="1")
+    root.insert(2, settings_list)
+    settings = ET.SubElement(settings_list, NS + "scanSettings", id="ss")
+    ET.SubElement(
+        settings,
+        NS + "cvParam",
+        accession="MS:9999997",
+        name="unknown settings",
+        value="u",
+    )
+    target = ET.SubElement(
+        ET.SubElement(settings, NS + "targetList", count="1"), NS + "target"
+    )
+    ET.SubElement(
+        target, NS + "cvParam", accession="MS:9999998", name="unknown target", value="t"
+    )
+    cfg.set("scanSettingsRef", "ss")
+    path = tmp_path / "unknown-terms.mzML"
+    tree.write(path)
+    record = context(path)
+    assert [t.accession for t in record.run_terms] == ["MS:9999990"]
+    assert "MS:9999991" in [t.accession for t in record.other_spectrum_terms]
+    assert [t.accession for t in record.spectrum_terms] == [
+        "MS:1000511",
+        "MS:1000129",
+    ]
+    result_scan = record.scans[0]
+    assert [t.accession for t in result_scan.other_terms] == ["MS:9999992"]
+    config = result_scan.configuration
+    assert config is not None
+    assert {t.accession for t in config.terms} >= {"MS:1001911", "MS:9999995"}
+    assert any(t.accession == "MS:9999996" for c in config.components for t in c.terms)
+    assert config.scan_settings is not None
+    assert {t.accession for t in config.scan_settings.terms} == {"MS:9999997"}
+    assert config.scan_settings.targets[0].terms[0].accession == "MS:9999998"
+
+    precursor = record.precursors[0]
+    assert precursor.collision_energy_ev.value == 22
+    assert [t.accession for t in precursor.activation] == [
+        "MS:1000422",
+        "MS:1000045",
+    ]
+    assert [t.accession for t in precursor.activation_other_terms] == ["MS:9999999"]
+    assert [t.accession for t in precursor.isolation_window_other_terms] == [
+        "MS:9999993"
+    ]
+    assert [t.accession for t in precursor.isolation_window] == [
+        "MS:1000827",
+        "MS:1000828",
+        "MS:1000829",
+    ]
+    assert [
+        (index, [t.accession for t in terms])
+        for index, terms in precursor.selected_ion_other_terms
+    ] == [(0, ["MS:1000042", "MS:9999994"])]
+    assert precursor.derived_isolation_bounds_mz == pytest.approx(
+        (2262.920361340041, 2264.320361316199)
+    )
+
+
+def test_conflicting_and_malformed_scoped_parameters_are_retained(
+    tmp_path: Path,
+) -> None:
+    tree = ET.parse(LET7)
+    root = tree.getroot()
+    spec = root.find(".//{*}spectrum")
+    assert spec is not None
+    ET.SubElement(spec, NS + "cvParam", accession="MS:1000130", name="positive scan")
+    window = spec.find(".//{*}isolationWindow")
+    assert window is not None
+    ET.SubElement(
+        window,
+        NS + "cvParam",
+        accession="MS:1000827",
+        name="isolation window target m/z",
+        value="999",
+        unitAccession="MS:1000040",
+        unitName="m/z",
+    )
+    upper = window.find("{*}cvParam[@accession='MS:1000829']")
+    assert upper is not None
+    upper.set("value", "NaN")
+    path = tmp_path / "conflicts.mzML"
+    tree.write(path)
+    record = context(path)
+    assert [t.accession for t in record.spectrum_terms] == [
+        "MS:1000511",
+        "MS:1000129",
+        "MS:1000130",
+    ]
+    precursor = record.precursors[0]
+    targets = [t for t in precursor.isolation_window if t.accession == "MS:1000827"]
+    assert [t.value for t in targets] == ["2263.62036132812", "999"]
+    assert precursor.derived_isolation_bounds_mz is None
+    assert any(
+        t.accession == "MS:1000829" and t.value == "NaN"
+        for t in precursor.isolation_window
+    )
+
+
+def test_old_constructors_and_wire_keys_remain_compatible() -> None:
+    from msmcp.acquisition import (
+        Component,
+        Configuration,
+        Declaration,
+        Precursor,
+        Quantity,
+        Scan,
+    )
+
+    declaration = Declaration("MS:1000511", "ms level", "1", None, None, None)
+    component = Component("analyzer", "1", (declaration,))
+    configuration = Configuration((component,), None)
+    scan = Scan(None, None, None, (), None, None, configuration)
+    quantity = Quantity(None, "unknown")
+    precursor = Precursor(None, None, None, (), (), (), quantity, quantity, None)
+    empty = InstrumentContext(None, (), (scan,), (precursor,), ())
+    payload = empty.to_dict()
+    assert payload["format"] == "mzML"
+    assert "native_id" not in payload
+    assert payload["scans"][0]["configuration"]["components"][0]["kind"] == "analyzer"
+    assert payload["precursors"][0]["collision_energy_ev"] == {"status": "unknown"}
+    assert InstrumentContext(None, (), (), (), ()).to_dict() == {"format": "mzML"}
+    record = context(LET7).to_dict()
+    assert set(record) >= {
+        "format",
+        "native_id",
+        "spectrum_terms",
+        "scans",
+        "precursors",
+    }
+    assert record["format"] == "mzML"
+    scan = record["scans"][0]
+    assert set(scan) >= {
+        "terms",
+        "configuration_ref",
+        "reference_source",
+        "configuration",
+    }
+    assert set(record["precursors"][0]) >= {
+        "selected_ions",
+        "isolation_window",
+        "activation",
+        "collision_energy_ev",
+        "normalized_collision_energy_percent",
+    }
+    assert json.loads(json.dumps(record))["precursors"][0]["collision_energy_ev"] == {
+        "value": 22,
+        "status": "reported",
+    }
+
+
+def test_additional_activation_methods_and_ramps_stay_source_declarations(
+    tmp_path: Path,
+) -> None:
+    tree = ET.parse(LET7)
+    activation = tree.find(".//{*}activation")
+    assert activation is not None
+    ET.SubElement(activation, NS + "cvParam", accession="MS:1002631", name="EThcD")
+    ET.SubElement(activation, NS + "cvParam", accession="MS:1002000", name="LIFT")
+    ET.SubElement(
+        activation,
+        NS + "cvParam",
+        accession="MS:1000134",
+        name="plasma desorption",
+    )
+    ET.SubElement(
+        activation,
+        NS + "cvParam",
+        accession="MS:1002013",
+        name="collision energy ramp start",
+        value="10",
+        unitAccession="UO:0000266",
+        unitName="electronvolt",
+    )
+    path = tmp_path / "methods.mzML"
+    tree.write(path)
+    precursor = context(path).precursors[0]
+    assert [t.accession for t in precursor.activation] == [
+        "MS:1000422",
+        "MS:1000045",
+        "MS:1002631",
+        "MS:1002000",
+        "MS:1000134",
+        "MS:1002013",
+    ]
+    ramp = next(t for t in precursor.activation if t.accession == "MS:1002013")
+    assert (ramp.value, ramp.unit_accession) == ("10", "UO:0000266")
+    assert precursor.collision_energy_ev.value == 22
+    assert precursor.normalized_collision_energy_percent.status == "unknown"
+    assert activation_summary(context(path)) == (
+        "beam-type CID, EThcD, LIFT, plasma desorption, collision energy 22 eV"
+    )
+
+
+def test_referenceable_parameter_groups_resolve_in_supported_scopes(
+    tmp_path: Path,
+) -> None:
+    tree = ET.parse(LET7)
+    root = tree.getroot()
+    groups = ET.Element(NS + "referenceableParamGroupList", count="11")
+    root.insert(2, groups)
+
+    def add_group(identifier: str, params: list[dict[str, str]]) -> None:
+        group = ET.SubElement(groups, NS + "referenceableParamGroup", id=identifier)
+        for attributes in params:
+            ET.SubElement(group, NS + "cvParam", attributes)
+
+    add_group("g-run", [{"accession": "MS:9999901", "value": "r"}])
+    add_group("g-scanlist", [{"accession": "MS:9999902", "value": "s"}])
+    add_group("g-scan", [{"accession": "MS:1000800", "value": "30000"}])
+    add_group(
+        "g-window",
+        [
+            {
+                "accession": "MS:1000501",
+                "value": "100",
+                "unitAccession": "MS:1000040",
+                "unitName": "m/z",
+            },
+            {
+                "accession": "MS:1000500",
+                "value": "900",
+                "unitAccession": "MS:1000040",
+                "unitName": "m/z",
+            },
+        ],
+    )
+    add_group(
+        "g-config",
+        [
+            {"accession": "MS:1001911"},
+            {"accession": "MS:9999903", "value": "c"},
+        ],
+    )
+    add_group("g-component", [{"accession": "MS:1000084"}])
+    add_group(
+        "g-settings",
+        [
+            {"accession": "MS:1000918", "value": ""},
+            {"accession": "MS:9999904", "value": "u"},
+        ],
+    )
+    add_group(
+        "g-target",
+        [
+            {
+                "accession": "MS:1000827",
+                "value": "400.2",
+                "unitAccession": "MS:1000040",
+                "unitName": "m/z",
+            }
+        ],
+    )
+    add_group(
+        "g-ion",
+        [
+            {
+                "accession": "MS:1000744",
+                "value": "123.4",
+                "unitAccession": "MS:1000040",
+                "unitName": "m/z",
+            },
+            {"accession": "MS:1000041", "value": "2"},
+        ],
+    )
+    add_group(
+        "g-isolation",
+        [
+            {
+                "accession": "MS:1000827",
+                "value": "500",
+                "unitAccession": "MS:1000040",
+                "unitName": "m/z",
+            },
+            {
+                "accession": "MS:1000828",
+                "value": "0.5",
+                "unitAccession": "MS:1000040",
+                "unitName": "m/z",
+            },
+            {
+                "accession": "MS:1000829",
+                "value": "0.5",
+                "unitAccession": "MS:1000040",
+                "unitName": "m/z",
+            },
+        ],
+    )
+    add_group(
+        "g-activation",
+        [
+            {
+                "accession": "MS:1000138",
+                "value": "35",
+                "unitAccession": "UO:0000187",
+                "unitName": "percent",
+            }
+        ],
+    )
+
+    run = root.find("{*}run")
+    assert run is not None
+    run.insert(0, ET.Element(NS + "referenceableParamGroupRef", ref="g-run"))
+    spec = root.find(".//{*}spectrum")
+    assert spec is not None
+    scan_list = spec.find("{*}scanList")
+    assert scan_list is not None
+    scan_list.insert(0, ET.Element(NS + "referenceableParamGroupRef", ref="g-scanlist"))
+    scan = scan_list.find("{*}scan")
+    assert scan is not None
+    ET.SubElement(scan, NS + "referenceableParamGroupRef", ref="g-scan")
+    scan_window = scan.find("{*}scanWindowList/{*}scanWindow")
+    assert scan_window is not None
+    scan_window.clear()
+    ET.SubElement(scan_window, NS + "referenceableParamGroupRef", ref="g-window")
+
+    cfg = root.find(".//{*}instrumentConfiguration")
+    assert cfg is not None
+    ET.SubElement(cfg, NS + "referenceableParamGroupRef", ref="g-config")
+    analyzer = cfg.find(".//{*}analyzer")
+    assert analyzer is not None
+    ET.SubElement(analyzer, NS + "referenceableParamGroupRef", ref="g-component")
+    settings_list = ET.Element(NS + "scanSettingsList", count="1")
+    root.insert(2, settings_list)
+    settings = ET.SubElement(settings_list, NS + "scanSettings", id="ss")
+    ET.SubElement(
+        settings,
+        NS + "cvParam",
+        accession="MS:1000927",
+        name="preset scan configuration",
+        value="2",
+    )
+    ET.SubElement(settings, NS + "referenceableParamGroupRef", ref="g-settings")
+    target = ET.SubElement(
+        ET.SubElement(settings, NS + "targetList", count="1"), NS + "target"
+    )
+    ET.SubElement(target, NS + "referenceableParamGroupRef", ref="g-target")
+    ET.SubElement(target, NS + "referenceableParamGroupRef", ref="missing-target-group")
+    cfg.set("scanSettingsRef", "ss")
+
+    precursor = spec.find(".//{*}precursor")
+    assert precursor is not None
+    ion = precursor.find("{*}selectedIonList/{*}selectedIon")
+    assert ion is not None
+    ion.clear()
+    ET.SubElement(ion, NS + "referenceableParamGroupRef", ref="g-ion")
+    window = precursor.find("{*}isolationWindow")
+    assert window is not None
+    window.clear()
+    ET.SubElement(window, NS + "referenceableParamGroupRef", ref="g-isolation")
+    activation = precursor.find("{*}activation")
+    assert activation is not None
+    activation.clear()
+    ET.SubElement(activation, NS + "referenceableParamGroupRef", ref="g-activation")
+
+    path = tmp_path / "groups.mzML"
+    tree.write(path)
+    record = context(path)
+    assert [(t.accession, t.group_ref) for t in record.run_terms] == [
+        ("MS:9999901", "g-run")
+    ]
+    assert [(t.accession, t.group_ref) for t in record.scan_list_terms] == [
+        ("MS:9999902", "g-scanlist"),
+        ("MS:1000795", None),
+    ]
+    scan_result = record.scans[0]
+    assert [(t.accession, t.group_ref) for t in scan_result.terms] == [
+        ("MS:1000016", None),
+        ("MS:1000800", "g-scan"),
+    ]
+    assert [
+        (t.accession, t.value, t.group_ref) for t in scan_result.scan_windows[0]
+    ] == [
+        ("MS:1000501", "100", "g-window"),
+        ("MS:1000500", "900", "g-window"),
+    ]
+    config = scan_result.configuration
+    assert config is not None
+    assert any(
+        t.accession == "MS:9999903" and t.group_ref == "g-config" for t in config.terms
+    )
+    assert any(
+        t.accession == "MS:1000084" and t.group_ref == "g-component"
+        for t in config.components[1].terms
+    )
+    assert config.scan_settings is not None
+    assert [(t.accession, t.group_ref) for t in config.scan_settings.terms] == [
+        ("MS:1000927", None),
+        ("MS:1000918", "g-settings"),
+        ("MS:9999904", "g-settings"),
+    ]
+    assert len(config.scan_settings.targets) == 1
+    target_term = config.scan_settings.targets[0].terms[0]
+    assert (target_term.accession, target_term.value, target_term.group_ref) == (
+        "MS:1000827",
+        "400.2",
+        "g-target",
+    )
+    assert record.unresolved_groups == ("missing-target-group",)
+
+    precursor_result = record.precursors[0]
+    assert [
+        (t.accession, t.value, t.group_ref) for t in precursor_result.selected_ions[0]
+    ] == [
+        ("MS:1000744", "123.4", "g-ion"),
+        ("MS:1000041", "2", "g-ion"),
+    ]
+    assert [
+        (t.accession, t.value, t.group_ref) for t in precursor_result.isolation_window
+    ] == [
+        ("MS:1000827", "500", "g-isolation"),
+        ("MS:1000828", "0.5", "g-isolation"),
+        ("MS:1000829", "0.5", "g-isolation"),
+    ]
+    assert precursor_result.derived_isolation_bounds_mz == pytest.approx((499.5, 500.5))
+    assert [
+        (t.accession, t.value, t.group_ref) for t in precursor_result.activation
+    ] == [("MS:1000138", "35", "g-activation")]
+    assert precursor_result.normalized_collision_energy_percent.value == 35
+    assert precursor_result.collision_energy_ev.status == "unknown"
+
+
+def test_repeated_scan_declarations_and_windows_preserve_order(tmp_path: Path) -> None:
+    tree = ET.parse(LET7)
+    root = tree.getroot()
+    scan = root.find(".//{*}scan")
+    window_list = root.find(".//{*}scanWindowList")
+    assert scan is not None and window_list is not None
+    ET.SubElement(
+        scan,
+        NS + "cvParam",
+        accession="MS:1000016",
+        name="scan start time",
+        value="0.5",
+        unitAccession="UO:0000031",
+        unitName="minute",
+    )
+    second_window = ET.SubElement(window_list, NS + "scanWindow")
+    ET.SubElement(
+        second_window,
+        NS + "cvParam",
+        accession="MS:1000501",
+        name="scan window lower limit",
+        value="150",
+        unitAccession="MS:1000040",
+        unitName="m/z",
+    )
+    ET.SubElement(
+        second_window,
+        NS + "cvParam",
+        accession="MS:1000500",
+        name="scan window upper limit",
+        value="550",
+        unitAccession="MS:1000040",
+        unitName="m/z",
+    )
+    path = tmp_path / "repeated.mzML"
+    tree.write(path)
+    record = context(path)
+    scan_result = record.scans[0]
+    assert [
+        (t.value, t.unit_accession)
+        for t in scan_result.terms
+        if t.accession == "MS:1000016"
+    ] == [("14.10438", "UO:0000010"), ("0.5", "UO:0000031")]
+    assert [
+        [(t.accession, t.value) for t in window] for window in scan_result.scan_windows
+    ] == [
+        [("MS:1000501", "200"), ("MS:1000500", "6000")],
+        [("MS:1000501", "150"), ("MS:1000500", "550")],
+    ]
+    spectrum = next(mzml.iter_spectra(path))
+    assert spectrum.retention_time == pytest.approx(14.10438 / 60)
+
+
+def test_isolation_window_unknown_unit_does_not_supply_bounds(tmp_path: Path) -> None:
+    tree = ET.parse(LET7)
+    lower = tree.find(".//{*}isolationWindow/{*}cvParam[@accession='MS:1000828']")
+    assert lower is not None
+    lower.set("unitAccession", "UO:0000010")
+    lower.set("unitName", "second")
+    path = tmp_path / "unit-mismatch.mzML"
+    tree.write(path)
+    precursor = context(path).precursors[0]
+    term = next(t for t in precursor.isolation_window if t.accession == "MS:1000828")
+    assert (term.unit_accession, term.unit_name) == ("UO:0000010", "second")
+    assert precursor.derived_isolation_bounds_mz is None
+    assert precursor.collision_energy_ev.value == 22
+
+
+def test_dangling_run_default_configuration_is_not_defaulted(tmp_path: Path) -> None:
+    tree = ET.parse(LET7)
+    run = tree.find(".//{*}run")
+    assert run is not None
+    run.set("defaultInstrumentConfigurationRef", "missing-default")
+    path = tmp_path / "missing-default.mzML"
+    tree.write(path)
+    record = context(path)
+    assert record.unresolved_references == (
+        "instrumentConfigurationRef:missing-default",
+    )
+    scan = record.scans[0]
+    assert scan.reference_source == "run"
+    assert scan.configuration_ref == "missing-default"
+    assert scan.configuration is None
+
+
+def test_obsolete_psi_ms_dissociation_term_is_not_classified_as_method(
+    tmp_path: Path,
+) -> None:
+    tree = ET.parse(LET7)
+    activation = tree.find(".//{*}activation")
+    assert activation is not None
+    activation.clear()
+    ET.SubElement(
+        activation,
+        NS + "cvParam",
+        accession="MS:1000440",
+        name="unimolecular dissociation",
+    )
+    path = tmp_path / "obsolete-method.mzML"
+    tree.write(path)
+    record = context(path)
+    precursor = record.precursors[0]
+    assert precursor.activation == ()
+    assert [t.accession for t in precursor.activation_other_terms] == ["MS:1000440"]
+    assert precursor.collision_energy_ev.status == "unknown"
+    assert precursor.normalized_collision_energy_percent.status == "unknown"
+    assert activation_summary(record) == "unknown"
+
+
+def test_instrument_model_does_not_supply_activation_or_energy(tmp_path: Path) -> None:
+    tree = ET.parse(LET7)
+    activation = tree.find(".//{*}activation")
+    assert activation is not None
+    activation.clear()
+    path = tmp_path / "model-only.mzML"
+    tree.write(path)
+    record = context(path)
+    config = record.scans[0].configuration
+    assert config is not None
+    assert any(t.accession == "MS:1001911" for t in config.terms)
+    precursor = record.precursors[0]
+    assert precursor.activation == ()
+    assert precursor.activation_other_terms == ()
+    assert precursor.collision_energy_ev.status == "unknown"
+    assert precursor.normalized_collision_energy_percent.status == "unknown"
+    assert activation_summary(record) == "unknown"
