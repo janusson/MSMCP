@@ -18,24 +18,31 @@ model name supplies no resolving power, source temperature or collision energy.
 
 | mzML scope | Supported PSI-MS declarations | Interpretation |
 | --- | --- | --- |
-| Spectrum | MS level 1000511, positive/negative scan 1000130/1000129 | Preserve each declaration, including contradictions. |
-| Scan | Start time 1000016, mass resolution 1000011, mass resolving power 1000800 | Preserve reported values and units. Resolution and resolving power have distinct meanings. Neither establishes measured performance. |
-| Instrument source | Electrospray 1000073, nanoelectrospray 1000398, inlet temperature 1002040 | Source type and reported condition. Polarity alone supplies neither. |
-| Instrument analyser | Quadrupole 1000081, TOF 1000084, Orbitrap 1000484, linear ion trap 1000291 | Preserve component order and the configuration reference used for that scan. |
-| Selected ion | Selected-ion m/z 1000744, charge state 1000041 | Preserve each ion within its precursor and the source charge value. |
-| Isolation window | Target 1000827, lower offset 1000828, upper offset 1000829 | Offsets are relative to the target. Derived endpoints require all three unambiguous finite quantities in m/z and a physically admissible interval. |
-| Precursor activation | CID 1000133, beam-type CID 1000422, higher energy beam-type CID 1002481, ETD 1000598 | Keep methods grouped by precursor. Multiple methods may describe one dissociation sequence. |
-| Precursor activation energy | Collision energy 1000045, normalized collision energy 1000138, generic activation energy 1000509 | Interpret collision energy in eV and normalized collision energy as a percent setting. Retain generic activation energy as its own declaration. |
+| Run | `@id`, `@defaultInstrumentConfigurationRef` and direct CV declarations | Run-level scope. The default configuration applies only where a scan has no explicit configuration reference. |
+| Spectrum | MS level 1000511, positive/negative scan 1000130/1000129 | Preserve each declaration, including contradictions. Other direct CV declarations are kept in `other_spectrum_terms`. |
+| Scan | Start time 1000016, mass resolution 1000011, mass resolving power 1000800 | Preserve reported values and units. Resolution and resolving power have distinct meanings. Neither establishes measured performance. Other direct scan CV declarations are kept in `other_terms`. |
+| Scan window | Scan window lower/upper limit 1000501/1000500 and any other CV declarations | Preserve each `scanWindow` in source order under `scan_windows` with its stated units. |
+| Instrument configuration | ID, direct CV declarations, `scanSettingsRef` | Configuration-level; includes instrument model and serial declarations when present, plus unknown CV terms. The configuration is attached to each scan that explicitly references it or receives the run default. A dangling reference is reported in `unresolved_references` and is not replaced by the run default. |
+| Instrument source, analyser and detector | Ordered components (source, analyzer, detector) and all CV declarations on each component | Preserve component order, CV accessions, values and units, including source/analyser/detector settings and unknown CV terms. Category membership alone supplies no measurement. |
+| Scan settings | Resolved `scanSettings` `id`, direct CV declarations, `sourceFileRef`s and `targetList/target` CV declarations | Linked only through the referenced configuration's `scanSettingsRef`. Planned inclusion-list targets remain raw CV declarations and are not interpreted. A dangling reference is reported in `unresolved_references`. |
+| Selected ion | Selected-ion m/z 1000744, charge state 1000041 | Preserve each ion within its precursor and the source charge value. Other selected-ion CV declarations are retained per ion in `selected_ion_other_terms`. |
+| Isolation window | Target 1000827, lower offset 1000828, upper offset 1000829 | Offsets are relative to the target. Derived endpoints require all three unambiguous finite quantities in m/z and a physically admissible interval. Other isolation CV declarations are kept in `isolation_window_other_terms`. |
+| Precursor activation | CID 1000133, beam-type CID/HCD 1000422, higher energy beam-type CID 1002481, ETD 1000598 and other common PSI-MS dissociation methods | Keep methods grouped by precursor. Multiple methods may describe one dissociation sequence. Other activation CV declarations, including unknown CV terms, are kept in `activation_other_terms`. |
+| Precursor activation energy | Collision energy 1000045, normalized collision energy 1000138, generic activation energy 1000509, collision-energy ramp bounds and supplemental collision energy | Interpret collision energy in eV and normalized collision energy as a percent setting. Retain generic activation energy and ramp/supplemental terms as source declarations; they are not normalized into the typed quantities. |
 
 The numeric identifiers in the table have the `MS:` prefix. Each retained term
-carries its accession and any source name, lexical value, unit accession, unit
-name and parameter-group reference. The model preserves local and external
-spectrum references as identifiers. It follows local parameter groups and the
-scan/run configuration reference. A dangling configuration reference yields no
-components. Unresolved parameter-group IDs are listed in `unresolved_groups`.
-A recorded value describes the declarations that could be read.
+carries its accession, owning `cvRef`, any source name, lexical value, unit
+accession, unit name, unit CV reference and parameter-group reference. The model
+preserves local and external spectrum references as identifiers. It follows
+local parameter groups and the scan/run configuration reference. A dangling
+configuration reference yields no components. Unresolved parameter-group IDs are
+listed in `unresolved_groups`; dangling configuration and scan-settings
+references are listed separately in `unresolved_references`. A recorded value
+describes the declarations that could be read.
 
-The wire record omits empty optional fields. An empty precursor or scan still
+The wire record omits empty optional fields, so existing records and clients see
+the same keys for the metadata they already carried; the new scope fields are
+additive and appear only when present. An empty precursor or scan still
 occupies its original position. Each precursor has separate
 `collision_energy_ev` and `normalized_collision_energy_percent` records.
 `reported` has a numeric value. `unknown`, `invalid_value`, `unknown_unit`
@@ -56,10 +63,10 @@ mzML/MGF acquisition record.
 
 | Criterion or boundary | Implementation and evidence | Qualification |
 | --- | --- | --- |
-| Report acquisition parameters bearing on comparability | Optional immutable record on `Spectrum`. `test_source_oracle` checks two external mzMLs. `test_load_reference_qc_and_search_reports` exercises registered I/O and QC tools, reference resolution and the search worker. | Partial. See the supported CV subset above. |
+| Report acquisition parameters bearing on comparability | Optional immutable record on `Spectrum`. `test_source_oracle` checks two external mzMLs. `test_load_reference_qc_and_search_reports` exercises registered I/O and QC tools, reference resolution and the search worker. | Partial. See the supported CV subset above. Configuration, component, scan-window and scan-settings scopes preserve source declarations; they do not establish delivered instrument performance. |
 | Expose absence without implying query/library comparability | Each precursor reports unknown collision energy when the supported CV evidence is missing. The library report explicitly labels activation comparability unknown. Sparse upstream conversion, sparse MGF, invalid energy and multiple-scan tests exercise missingness and grouping. | Library entries have no unified activation record. MSP retains free-text metadata, the MGF provider projects selected fields and SQLite reads its store schema. |
 | Record parameters in provenance for the result using them | The source record sits alongside operation parameters. Search retains its existing eligibility projection, declared precursor tolerance and actual comparison flag. The configured fragment window and the window used in classical scoring have distinct keys. | File and stored-reference queries carry acquisition evidence. New activation and instrument fields are descriptive. They supply no additional score, exclusion, probability or calibration. |
-| Issue 16 dependency and compatibility criteria | Standard library XML and dataclasses. Existing scalar fields and constructors continue to work. Existing search eligibility and reader tests run in the repository gate. | Independently checked source declarations establish parser fidelity only. |
+| Issue 16 dependency and compatibility criteria | Standard library XML and dataclasses. Existing scalar fields and constructors continue to work; new fields are optional and additive. Existing search eligibility and reader tests run in the repository gate. `test_acquisition.py` additionally covers run/scan/config/component/scan-window/scan-settings scopes, multiple configurations, unknown CV terms, conflicting/malformed values and old constructors. | Independently checked source declarations establish parser fidelity only. The new XML-edited cases exercise parser behavior and are not independent experimental observations. |
 
 `QueryContext` still carries the released scalar projection for candidate
 eligibility. It can represent fewer precursors and scans than the full source
@@ -68,15 +75,17 @@ before interpreting a match. `InstrumentProfile` supplies software choices,
 including the diagnostic-ion window used by QC. Those choices provide no
 evidence of the instrument that acquired the file.
 
-The reader preserves `scanSettingsRef` as a link. Planned inclusion lists,
-external scan dereferencing, vendor filter strings, other activation methods,
-energy ramps and inferred parameters remain outside this slice. No pinned
-acquisition here independently verifies normalized collision energy, resolution,
-inlet temperature, ETD or explicit scan-level configuration overrides. The
-tests with edited XML exercise parser behavior. The upstream fixtures cannot
-establish actual delivered energy, instrument calibration, identification
-accuracy or consistency of an instrument's exported annotations.
+The reader preserves declarations as raw CV evidence. `userParam` records,
+software/data-processing metadata, external scan dereferencing, vendor filter
+strings and inferred parameters remain outside this slice. Planned inclusion
+lists are preserved as scan-settings target CV terms without interpreting their
+selection semantics. Per-library activation and experimental validation of
+additional CV branches remain open. The upstream fixtures cannot establish
+actual delivered energy, instrument calibration, identification accuracy or
+consistency of an instrument's exported annotations; the added scope tests with
+edited XML establish parser behavior only.
 
-The schema defines the scan override and run default. Term meanings and units
-follow the pinned PSI-MS CV. [mzML 1.1.1 schema](https://github.com/HUPO-PSI/mzML/blob/47c499dad822c63e86c0c2d030ccfffa9f6c28f5/schema/schema_1.1/mzML1.1.1.xsd)
+The schema defines the scan override, run default, scan windows and scan
+settings. Term meanings and units follow the pinned PSI-MS CV.
+[mzML 1.1.1 schema](https://github.com/HUPO-PSI/mzML/blob/47c499dad822c63e86c0c2d030ccfffa9f6c28f5/schema/schema_1.1/mzML1.1.1.xsd)
 and [PSI-MS controlled vocabulary](https://github.com/HUPO-PSI/psi-ms-CV/blob/a40cf7541ee1dd61cc79c64a24da3bd73b91b746/psi-ms.obo).
