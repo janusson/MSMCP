@@ -9,6 +9,11 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- **Documentation reconciled with qualified behaviour.** Corrected
+  library-format/Numpress coverage, executor cancellation and recovery guidance,
+  source-digest limits, distribution status, query-validation descriptions,
+  agent-workflow instructions and significance/ranking references. Historical
+  1.0.2 qualification records remain labelled as historical evidence.
 - **Library search retains only the displayed top 20 candidate records.** The
   scan still counts every ranked candidate, reports and summarises the full
   total, and records `n_hits` in provenance; discarded candidates, peak arrays

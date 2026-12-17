@@ -75,8 +75,10 @@ you should carry into any interpretation:
 - it is **order sensitive** — the greedy step sees query peaks in file order,
   which is a documented difference from `matchms` `CosineGreedy`'s maximum-product
   choice (`ARCHITECTURE.md` §Known limitations, `VALIDATION_SIMILARITY.md`);
-- how much that reorders near-ties at the level of a *ranking* is not yet
-  measured. Until it is, treat adjacent scores as tied.
+- on the pinned MassBank slice, that difference changed the top-1 reference
+  record for 11/250 queries (4.4%) and the top-1 compound identity for 6/250
+  (2.4%) in the naive variant. Ranking impact outside that slice is still
+  unmeasured, so treat adjacent scores as tied.
 
 `ClassicalScorer` was independently compared against `matchms` on a pinned
 MassBank release — agreement and held-out recovery are in
@@ -87,10 +89,10 @@ qualify identification confidence.
 
 The report says: *wrong-compound null admissibility and false-discovery-rate
 control have not been validated; no p-values, q-values, or 5% error-rate
-guarantee are provided.* This is deliberate. MSMCP fits a null from decoy scores
-(`msmcp.models.null_model`), but a null fitted that way is an approximation, and
-the project does not publish significance it cannot defend
-(`SCIENTIFIC_VALIDATION.md` §6).
+guarantee are provided.* This is deliberate. Production search neither samples
+decoys nor fits a null tail; the fitted-null code in `msmcp.models.null_model`
+remains offline research only, and the project does not publish significance it
+cannot defend (`SCIENTIFIC_VALIDATION.md` §6).
 
 So: no threshold, no "significant hit", no FDR. If your workflow needs a
 confidence statement, this tool does not provide one yet, and a higher score does

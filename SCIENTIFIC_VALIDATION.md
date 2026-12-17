@@ -10,7 +10,7 @@ Owner: scientific validation. Audience: maintainers and the analytical-chemist
 reviewer. Scope: the capabilities MSMCP ships today; it does not describe
 planned work except where a gap is a release blocker.
 
-Last updated: 2026-10-18. This document records the evidence for current
+Last updated: 2026-12-16. This document records the evidence for current
 capabilities and historical search behavior. The accompanying search-significance
 withdrawal removes production p/q reporting and filtering; §6's decoy findings
 remain evidence against restoring an error-rate claim.
@@ -28,7 +28,9 @@ remain evidence against restoring an error-rate claim.
      masses).
    * **Independent software comparison** — agreement with a different,
      established implementation (e.g. `pyteomics` for mzML, `matchms` for
-     scoring). None is wired in yet.
+     scoring). The opt-in similarity harness uses `matchms` for scoring
+     (`VALIDATION_SIMILARITY.md`); no independent parser comparison is wired in
+     yet.
    * **Experimental validation** — agreement with measured instrument data.
      None is wired in yet.
 3. **An LLM's opinion is never ground truth.** Neither is a second MSMCP-family
@@ -280,12 +282,15 @@ SHA-256 pinned): MSMCP's `ClassicalScorer` compared against matchms 0.33.1
 spectra. Headline results — agreement is **exact on every uncontested pair**
 (median |Δ| = 0, Spearman ρ = 0.9995, **tie-aware**); all divergence is explained
 by window *competition*, where the two greedy rules legitimately differ (max
-|Δ| = 0.42 on a single pair; consequences not yet quantified); and recovery
-agrees with matchms **only on particular aggregate metrics** — the naive top-k
-proportions coincide, but the strict top-5 differs (MSMCP 0.8508 vs matchms
-0.8548 conditional), so "identical rankings" would be too strong. Self-matches
-and near-duplicate leakage are removed, and recovery is reported on both the
-answerable subset and the original denominator.
+|Δ| = 0.42 on a single pair). On the same pinned slice, paired ranking impact
+was measured: top-1 reference record differed for 11/250 queries (4.4%) and
+top-1 compound identity for 6/250 (2.4%) in the naive variant; that impact
+outside this slice remains unmeasured. Recovery agrees with matchms **only on
+particular aggregate metrics** — the naive top-k proportions coincide, but the
+strict top-5 differs (MSMCP 0.8508 vs matchms 0.8548 conditional), so "identical
+rankings" would be too strong. Self-matches and near-duplicate leakage are
+removed, and recovery is reported on both the answerable subset and the original
+denominator.
 
 **Known limitations / unvalidated assumptions.** Recovery measures retrieval of
 compounds **deliberately represented** in the library, not accuracy on absent
@@ -406,9 +411,13 @@ launches a real server and runs `load_spectrum` → `summarise_reference` →
 **Known limitations / unvalidated assumptions.**
 * Provenance records *which* reader and file, but not a scientific assessment of
   fitness; a digest proves identity, not correctness.
-* The digest is intentionally skipped for files above 64 MiB
-  (`DEFAULT_DIGEST_LIMIT_BYTES`); the record then reports `digest=None`. That
-  behaviour is documented but not independently exercised here.
+* `load_spectrum` and `extract_chromatograms` require a complete SHA-256 content
+  digest up to the configured file-size policy (`MSMCP_MAX_FILE_SIZE_BYTES`) and
+  refuse a source whose digest cannot be completed. Other provenance capture
+  (including search/library source records) uses the 64 MiB
+  `DEFAULT_DIGEST_LIMIT_BYTES` budget and reports `digest=None` above it. The
+  oversized-source and refusal paths are tested, but this validation slice does
+  not independently exercise every capture path.
 * No validation that the same operation on the same file is byte-for-byte
   reproducible across runs (determinism), beyond the digest equality above.
 
@@ -424,17 +433,19 @@ every operation is **NOT VALIDATED**.
 fast suite, so `make test` (and CI) already executes the isotope, mzML and
 end-to-end MCP validation. It adds no dependency, no network and no large data.
 
-**Proposed shape** (keep CI fast; heavy work opt-in):
+**Validation layers** (keep CI fast; heavy work opt-in):
 
 | Layer | Command | Contents | Cost |
 |---|---|---|---|
 | Fast (every commit, CI) | `make test` | everything above; runs in seconds | low |
-| Heavy / opt-in | `make validate` (proposed) | independent software comparisons (matchms), public-library ground-truth recovery, decoy-calibration measurements from #51 | minutes+, external data |
+| Heavy / opt-in (implemented) | `make validate-similarity` | independent similarity comparison against `matchms`, public-library ground-truth recovery; requires pinned data via `MSMCP_VALIDATION_DATA`, skips cleanly when absent | minutes+, external data |
+| Not implemented | decoy-calibration harness for #51 | realistic held-out decoy distributions and fitted-vs-empirical survival across the upper range | blocked on dataset/licensing and protocol |
 
-`make validate` should **not** join `make all` while external datasets are
-unspecified. When it is added it must be documented as requiring pinned data via
-an env var (e.g. `MSMCP_VALIDATION_DATA`), skipping cleanly when the data is
+`make validate-similarity` is deliberately **not** part of `make all` and
+supplies `matchms` only for that command; it skips cleanly when the dataset is
 absent — mirroring how the imzML fixture already `importorskip`s its dependency.
+Any future decoy-calibration harness must follow the same opt-in, pinned-data
+pattern.
 
 **Gate discipline.** These tests are ordinary unit tests, not markers, so they
 cannot be silently deselected; a scientific regression fails CI the same way a

@@ -129,10 +129,13 @@ and what would have to change first.
 
 ## Version policy
 
-The latest release is `1.0.2`, and it already contains the library reader; the version stays at
-the latest tag until the v1.1 format-coverage and acquisition-context criteria are met. Those
-criteria are declared in `ARCHITECTURE.md`; `#12` meets its three, but the remaining ones are
-still open, and nothing here bumps a version or cuts a release.
+The latest published release is `1.0.2` (tag `4aa0520`), and it already contains the MSP, MGF
+and SQLite library readers. A qualified maintenance tree (PR #121 successor) declares the
+unreleased version `1.0.3`; it is not tagged or published pending owner approval. The version
+stays at the latest published tag until the v1.1 acquisition-context criteria are met; format
+coverage is already implemented. Calibrated significance (`#12`/`#51`) is explicitly deferred
+beyond v1.1 and remains a research question, not a v1.1 criterion. Nothing here bumps a version
+or cuts a release.
 
 ## Source material
 

@@ -110,14 +110,15 @@ Constraints that follow from the offline posture:
 The table below describes the current core of the server. Everything it lists —
 including the spectral library reader (`library.py`) and the instrument-class
 defaults (`instruments.py`) — is present in the released `1.0.2`; both arrived after
-`1.0.0`. What v1.1 still owes is the reader's format coverage and acquisition
-context, not the reader itself (see [`docs/roadmap.md`](docs/roadmap.md)).
+`1.0.0`. The library reader shipped with MSP/NIST text, MGF and local SQLite
+support; what v1.1 still owes is acquisition context, not the reader or its
+format coverage (see [`docs/roadmap.md`](docs/roadmap.md)).
 
 | Capability | Where | Notes |
 |---|---|---|
 | Optional imaging ingestion | `massflow_io.py`, `ingest.py` | imzML via lowercase `massflow`; requires the `imaging` extra |
 | MSMCP-owned readers | `mzml.py`, `mgf.py` | core mzML/MGF; independent of MassFlow |
-| Spectral library reader | `library.py` | `LibraryProvider`; MSP/NIST text libraries, behind the same security boundary as acquisitions (shipped in `1.0.2`) |
+| Spectral library reader | `library.py` | `LibraryProvider`; MSP/NIST text, MGF and local SQLite peak stores, behind the same security boundary as acquisitions (shipped in `1.0.2`) |
 | Core scientific tools | `tools/chem.py`, `tools/similarity.py`, `tools/qc.py`, `tools/io.py`, `tools/chromatograms.py` | exact mass, isotopes, ppm validation, cosine, QC and bounded scan-level TIC/BPC/XIC |
 | Spectral scoring contract | `models/scoring.py` | `SpectrumScorer`; classical (in-house, reference implementation) and embedding scorers behind one interface |
 | Instrument-class defaults | `instruments.py` | every experimental threshold, its default per instrument class, and the provenance of each default (in `1.0.2`) |
@@ -262,12 +263,14 @@ identifier strings so that `provenance` has no dependency on the reference
 store — the store depends on provenance, not the reverse.
 
 Experimental thresholds are parameters, not literals. `instruments.py` is the
-single home for the precursor gate, the MS2 and diagnostic-ion windows, the SNR
-bands and the FDR / small-library thresholds; each instrument class carries its
-own defaults and the basis for them, and the tool that applies one records the
-class and the values used — in the report body for the string-returning tools,
-and in `Provenance.parameters` for `search_library`. A result therefore states
-the assumption it was produced under instead of hiding it in the source.
+single home for the precursor gate, the MS2 and diagnostic-ion windows, and the
+legacy SNR/FDR/small-library fields retained for compatibility; each instrument
+class carries its own defaults and the basis for them, and the tool that applies
+one records the class and the values used — in the report body for the
+string-returning tools, and in `Provenance.parameters` for `search_library`. The
+legacy FDR/small-library fields are metadata only and are not applied by
+production search. A result therefore states the assumption it was produced
+under instead of hiding it in the source.
 
 ## Execution
 
@@ -326,7 +329,7 @@ Every limit is enforced at one place, and fails loudly rather than degrading sil
 | Filesystem root (symlinks resolved) | `security.resolve_path` | `MSMCP_ALLOWED_ROOT` |
 | Per-file size | `security.validate_file_size` | `MSMCP_MAX_FILE_SIZE_BYTES` |
 | Spectra per request | `security.validate_spectrum_count` (refuse) / `tools.qc.generate_qc_summary` (cap + disclose) | `MSMCP_MAX_SPECTRA` |
-| Chromatogram scans per request | `chromatograms.extract_chromatograms` (refuse, no partial result) | per-call `max_spectra`, hard ceiling 5,000 |
+| Chromatogram scans per request | `chromatograms.extract_chromatograms` (refuse, no partial result) | per-call `max_spectra`, hard ceiling 10,000 |
 | Live references | `state.pointers.PointerStore` | `MSMCP_MAX_REFERENCES` |
 | Reference bytes | `state.pointers.PointerStore` | `MSMCP_MAX_TOTAL_BYTES` |
 | Reference lifetime | `state.pointers.PointerStore` | `MSMCP_REFERENCE_TTL_SECONDS` |
@@ -528,8 +531,10 @@ about making comparability **visible**, never about asserting it.
 
 ### Release
 
-- [ ] A release containing the library reader is tagged. The `CHANGELOG`'s
-      `[1.0.0]` section stays byte-identical to tag `1.0.0`; new work sits under
-      a new version heading.
-- [ ] *Known limitations* above reflects what is real: which formats are
-      genuinely readable, and what the null does at library scale.
+- [x] A release containing the library reader is tagged (`1.0.2`, commit
+      `4aa052001b4449f575ea13c0a7907394479a3dae`). The `CHANGELOG`'s `[1.0.0]`
+      section stays byte-identical to tag `1.0.0`; new work sits under a new
+      version heading. The unreleased `1.0.3` maintenance tree is not yet tagged.
+- [x] *Known limitations* above reflects what is real: library readers cover
+      MSP, MGF and SQLite, and production search reports no calibrated p/q or
+      FDR claim; the legacy null model is offline research only.

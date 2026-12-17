@@ -178,7 +178,9 @@ performance across instruments.
    full 139k-record set are untested.
 5. **Agreement ≠ end-to-end equality.** Identical peak lists are fed to both
    scorers, isolating the *scoring* step. It does **not** test matchms's own MSP
-   parsing, nor MSMCP's full search pipeline (null model, FDR, report).
+   parsing, nor MSMCP's full search pipeline (eligibility gate, bounded-hit
+   report, provenance). Production search has no calibrated FDR; the legacy
+   null-model code is offline research only (#12/#51).
 6. **The 20,000 agreement pairs are not independent observations** — sampled with
    replacement from a 250 × 3,499 grid, with queries and references recurring
    across pairs. Treat them as a descriptive distribution, not 20,000 trials.

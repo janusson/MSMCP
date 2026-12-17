@@ -19,9 +19,12 @@ Every derived object carries an immutable record: operation, parameters, source 
 ## Limitations
 
 - Search is exhaustive and linear in library size; large libraries take time.
+  Displayed hits are bounded to the top 20, while report, summary and provenance
+  retain the full ranked candidate count.
 - Library search ranks candidates; it does not identify compounds.
 - Synthetic decoy permutations cannot establish wrong-compound calibration.
-- Optional imaging (imzML) requires the `imaging` extra.
+- Optional imaging (imzML) requires the `imaging` extra; MS-Numpress decoding
+  requires the `numpress` extra.
 
 ## Where the science is documented
 

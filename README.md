@@ -151,8 +151,8 @@ MSMCP's dispatcher/poller split changes the failure model:
 |---|---|
 | Tool call exceeds the host timeout | `submit` returns in milliseconds; the scan continues on a worker thread via `asyncio.to_thread` |
 | Server restarts mid-search | Job state is in-memory and is lost — the price of zero infrastructure (see [limitations](#known-limitations--roadmap)) |
-| Too many concurrent searches | A semaphore limits active job coroutines. A cancelled coroutine can leave its worker thread running |
-| Failure with no signal | The poller reports failure. The full traceback goes to server stderr |
+| Too many concurrent searches | A semaphore limits active job coroutines. A cancelled running job keeps its slot until its worker thread exits |
+| Failure with no signal | The poller reports fixed recovery guidance or a generic internal error. The full diagnostic goes to server stderr |
 | "Is it done yet?" | Status transitions (queued → running → completed/failed/cancelled) are queryable by job ID at any time |
 
 Finished jobs are expired from the executor after a one-hour TTL, so a long-running server never accumulates unbounded state.
@@ -300,7 +300,7 @@ MSMCP keeps its *scientific* claims, its software tests and its identification c
 
 `make validate-similarity` runs that experiment **opt-in**: it needs the external dataset (`MSMCP_VALIDATION_DATA`) and supplies `matchms` for the one command, so neither the runtime nor the fast test suite depends on it. With no dataset it skips cleanly and downloads nothing.
 
-For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the current release is `1.0.2` (`uv pip install msmcp==1.0.2`).
+For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the latest published release is `1.0.2` (`uv pip install msmcp==1.0.2`). The qualified maintenance tree declares the unreleased `1.0.3` version; it is not tagged or published.
 
 ## Connecting an LLM client
 
@@ -461,7 +461,7 @@ The reader is chosen from the file extension; every reader produces the same spe
 
 The optional imaging distribution `massflow` (0.1.x) exposes `massflow.data_manager.MSDataManagerImzML`. It is unrelated to the analytical `MassFlow` engine, despite sharing a distribution name; keep them in separate environments. The `imaging` extra retains the existing imzML importer. It does not add an analytical-engine integration or zarr/HDF5 input support. Core mzML/MGF behavior is independent of both projects.
 
-Without the extra, imzML reads raise `MissingDependencyError` with source-install guidance rather than fabricating spectra. `ping` still reports `status="ok"`; its legacy `massflow_available` and `massflow_version` fields inventory installed distribution metadata only and do not verify the imaging importer or analytical engine. In the current MCP SDK the exception detail is masked in the wire-level tool error and remains in stderr logs.
+Without the extra, imzML reads raise `MissingDependencyError` with source-install guidance rather than fabricating spectra. `ping` still reports `status="ok"`; its legacy `massflow_available` and `massflow_version` fields inventory installed distribution metadata only and do not verify the imaging importer or analytical engine. At the MCP boundary, known domain failures (including missing optional dependencies) return fixed recovery guidance; unexpected failures return a generic tool error, while diagnostics remain in server stderr logs.
 
 Two imaging-backend behaviours are worth knowing; the import is lazy and neither occurs during core startup or `ping`:
 
