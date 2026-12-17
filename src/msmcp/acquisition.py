@@ -15,10 +15,13 @@ ION = {"MS:1000744", "MS:1000041"}
 WINDOW = {"MS:1000827", "MS:1000828", "MS:1000829"}
 METHODS = {
     "MS:1000133": "CID",
+    "MS:1000134": "plasma desorption",
+    "MS:1000135": "post-source decay",
     "MS:1000136": "SID",
     "MS:1000242": "BIRD",
     "MS:1000250": "ECD",
     "MS:1000262": "IRMPD",
+    "MS:1000282": "SORI",
     "MS:1000422": "beam-type CID",
     "MS:1000433": "low-energy CID",
     "MS:1000435": "photodissociation",
@@ -26,6 +29,7 @@ METHODS = {
     "MS:1000598": "ETD",
     "MS:1000599": "PQD",
     "MS:1001880": "in-source CID",
+    "MS:1002000": "LIFT",
     "MS:1002472": "trap-type CID",
     "MS:1002481": "higher energy beam-type CID",
     "MS:1002631": "EThcD",
@@ -222,6 +226,7 @@ class InstrumentContext:
     run_terms: Terms = ()
     other_spectrum_terms: Terms = ()
     unresolved_references: tuple[str, ...] = ()
+    scan_list_terms: Terms = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {"format": "mzML", **asdict(self, dict_factory=_present_fields)}
@@ -412,6 +417,11 @@ class AcquisitionReader:
         )
         spectrum_other: list[Declaration] = []
         spectrum_terms = self.terms(elem, SPECTRUM, missing, spectrum_other)
+        scan_list_terms = tuple(
+            term
+            for scan_list in elem.findall("{*}scanList")
+            for term in self.terms(scan_list, None, missing)
+        )
         scans = tuple(
             self.scan(s, missing, unresolved)
             for s in elem.findall("{*}scanList/{*}scan")
@@ -480,4 +490,5 @@ class AcquisitionReader:
             run_terms,
             tuple(spectrum_other),
             tuple(unresolved),
+            scan_list_terms,
         )
