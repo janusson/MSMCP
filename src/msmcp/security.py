@@ -33,6 +33,7 @@ from msmcp.errors import InaccessiblePathError, MalformedFileError, MsmcpError
 
 __all__ = [
     "DEFAULT_MAX_FILE_SIZE_BYTES",
+    "DEFAULT_MAX_IMZML_PIXELS",
     "DEFAULT_MAX_SPECTRA",
     "DEFAULT_POLICY",
     "FileSizeExceededError",
@@ -58,9 +59,21 @@ DEFAULT_MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024  # 500 MiB
 DEFAULT_MAX_SPECTRA = 1_000
 """Default per-request spectrum ceiling."""
 
+DEFAULT_MAX_IMZML_PIXELS = 262_144
+"""Default ceiling on imzML pixels materialised by the imaging backend.
+
+The imaging backend creates one placeholder object per pixel before any
+spectrum is resolved, so a file-size limit alone does not bound placeholder
+memory for acquisitions with very small binary payloads. 262,144 pixels is
+512x512; larger acquisitions require an explicit
+``MSMCP_MAX_IMZML_PIXELS`` override and should be benchmarked on the target
+hardware.
+"""
+
 ENV_ALLOWED_ROOT = "MSMCP_ALLOWED_ROOT"
 ENV_MAX_FILE_SIZE = "MSMCP_MAX_FILE_SIZE_BYTES"
 ENV_MAX_SPECTRA = "MSMCP_MAX_SPECTRA"
+ENV_MAX_IMZML_PIXELS = "MSMCP_MAX_IMZML_PIXELS"
 
 
 # ---------------------------------------------------------------------------
@@ -112,6 +125,7 @@ class SecurityPolicy:
     allowed_root: Path = field(default_factory=Path.cwd)
     max_file_size_bytes: int = DEFAULT_MAX_FILE_SIZE_BYTES
     max_spectra: int = DEFAULT_MAX_SPECTRA
+    max_imzml_pixels: int = DEFAULT_MAX_IMZML_PIXELS
 
     def __post_init__(self) -> None:
         root = Path(self.allowed_root).expanduser().resolve(strict=False)
@@ -120,6 +134,8 @@ class SecurityPolicy:
             raise ValueError("max_file_size_bytes must be a positive integer")
         if self.max_spectra <= 0:
             raise ValueError("max_spectra must be a positive integer")
+        if self.max_imzml_pixels <= 0:
+            raise ValueError("max_imzml_pixels must be a positive integer")
 
     @classmethod
     def from_env(cls, **overrides: Any) -> SecurityPolicy:
@@ -147,6 +163,13 @@ class SecurityPolicy:
             if raw_spectra:
                 kwargs["max_spectra"] = _parse_positive_int(
                     raw_spectra, ENV_MAX_SPECTRA
+                )
+
+        if "max_imzml_pixels" not in kwargs:
+            raw_pixels = os.environ.get(ENV_MAX_IMZML_PIXELS)
+            if raw_pixels:
+                kwargs["max_imzml_pixels"] = _parse_positive_int(
+                    raw_pixels, ENV_MAX_IMZML_PIXELS
                 )
 
         return cls(**kwargs)

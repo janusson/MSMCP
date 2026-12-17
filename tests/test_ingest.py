@@ -22,7 +22,11 @@ from msmcp.errors import (
 )
 from msmcp.ingest import SUPPORTED_FORMATS, resolve_source
 from msmcp.mzml import Spectrum
-from msmcp.security import PathEscapeError, SecurityPolicy
+from msmcp.security import (
+    PathEscapeError,
+    SecurityPolicy,
+    SpectrumCountExceededError,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -196,3 +200,18 @@ class TestMassFlowImzML:
         imzml_fixture.with_suffix(".ibd").write_bytes(b"\x00\x01\x02")
         with pytest.raises(MalformedFileError):
             list(massflow_io.iter_spectra(imzml_fixture))
+
+    def test_configured_pixel_ceiling_is_enforced_before_spectrum_use(
+        self, imzml_fixture: Path
+    ) -> None:
+        policy = SecurityPolicy(allowed_root=imzml_fixture.parent, max_imzml_pixels=1)
+        with pytest.raises(SpectrumCountExceededError, match="max_imzml_pixels"):
+            massflow_io.declared_spectrum_count(imzml_fixture, policy=policy)
+        with pytest.raises(SpectrumCountExceededError, match="max_imzml_pixels"):
+            list(massflow_io.iter_spectra(imzml_fixture, policy=policy))
+
+    def test_pixel_ceiling_within_limit_still_reads(self, imzml_fixture: Path) -> None:
+        policy = SecurityPolicy(allowed_root=imzml_fixture.parent, max_imzml_pixels=2)
+        assert massflow_io.declared_spectrum_count(imzml_fixture, policy=policy) == 2
+        spectra = list(massflow_io.iter_spectra(imzml_fixture, policy=policy))
+        assert [spectrum.n_peaks for spectrum in spectra] == [3, 3]
