@@ -108,9 +108,11 @@ MSMCP's `ClassicalScorer` was compared against `matchms` `CosineGreedy` on a
 pinned MassBank release (release, DOI and SHA-256 fixed; the dataset stays
 outside the repository) and held-out library recovery was measured. It does
 **not** establish identification confidence, a calibrated FDR, or end-to-end
-analytical correctness, and the greedy-matching discrepancy is documented, not
-resolved. `#12`/`#51` (the search-null floor) stays a separate research problem
-and the null model is unchanged until held-out decoy data exists.
+analytical correctness, and the matching-policy discrepancy is quantified in
+`VALIDATION_MATCHING_59.md` (issue #59), including product-greedy and optimal
+one-to-one assignment comparisons; production semantics remain unchanged pending
+owner approval. `#12`/`#51` (the search-null floor) stays a separate research
+problem and the null model is unchanged until held-out decoy data exists.
 
 The harness is opt-in (`make validate-similarity`); `matchms` is not a runtime
 dependency.

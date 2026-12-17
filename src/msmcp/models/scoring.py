@@ -50,7 +50,12 @@ from msmcp.instruments import get_profile
 from msmcp.models.backends import get_embedder
 
 PeakList = Sequence[tuple[float, float]]
-"""Peaks as ``(m/z, intensity)`` pairs.  Order is not significant."""
+"""Peaks as ``(m/z, intensity)`` pairs.
+
+``ClassicalScorer`` visits query peaks in their supplied order (so query order
+is significant under the current query-order nearest matching rule); reference
+peaks are sorted internally.
+"""
 
 
 def _validate_peak_list(peaks: Sequence[Sequence[float]], label: str) -> None:
