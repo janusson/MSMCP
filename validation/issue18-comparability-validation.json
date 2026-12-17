@@ -1,0 +1,234 @@
+{
+  "checks": [
+    {
+      "detail": "fitted offset 18.000000 ppm vs injected 18.0 ppm",
+      "name": "mass_offset_recovers_known_drift",
+      "passed": true
+    },
+    {
+      "detail": "held-out median |ppm| before=18.000000000023938 after=0.4999910001315859",
+      "name": "mass_offset_held_out_improves",
+      "passed": true
+    },
+    {
+      "detail": "OLS held-out median |ppm|=12.030051127926289 Huber=3.998181482290276",
+      "name": "mass_huber_beats_ols_under_outlier_on_held_out",
+      "passed": true
+    },
+    {
+      "detail": "generalization=not_improved_on_held_out overfit_suspected=True",
+      "name": "mass_overfit_diagnostic_detects_opposite_held_out_drift",
+      "passed": true
+    },
+    {
+      "detail": "mass=insufficient_anchors, rt=ambiguous_correspondence",
+      "name": "insufficient_and_ambiguous_cases_refuse_fit",
+      "passed": true
+    },
+    {
+      "detail": "alpha=0.39999999999999936, held-out=improved_on_held_out",
+      "name": "rt_constant_shift_recovers_known_drift",
+      "passed": true
+    },
+    {
+      "detail": "alpha=0.6999999999999922, beta=1.0300000000000002",
+      "name": "rt_affine_parameters_match_injected_equation",
+      "passed": true
+    },
+    {
+      "detail": "fit=evaluated, held-out=evaluated, extrapolated=extrapolation_unsupported",
+      "name": "rt_piecewise_exact_interpolation_and_extrapolation_refusal",
+      "passed": true
+    },
+    {
+      "detail": "self=comparable_declared_fields_match, cross=non_comparable_conflict",
+      "name": "real_acquisition_context_self_comparable_cross_conflict",
+      "passed": true
+    },
+    {
+      "detail": "n_rt=3, alpha=0.15000000000000333",
+      "name": "real_rt_layout_with_synthetic_drift_recovers_shift",
+      "passed": true
+    },
+    {
+      "detail": "ok=comparable_within_declared_criteria, non=non_comparable, insufficient=insufficient_evidence",
+      "name": "comparability_separates_outcomes_and_refuses_insufficient",
+      "passed": true
+    }
+  ],
+  "checks_passed": true,
+  "environment": {
+    "numpy": "2.5.5",
+    "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+    "python": "3.13.18"
+  },
+  "issue": 18,
+  "purpose": "Deterministic synthetic known-drift validation plus real OpenMS acquisition-context/RT-layout checks. Software/primitive verification only; not independent calibrant or clinical validation.",
+  "real_experimental_fixtures": {
+    "let7.mzML": {
+      "license": "BSD-3-Clause (tests/data/acquisition/OpenMS-LICENSE.txt)",
+      "lineage": "OpenMS nucleic acid search example spectrum from minimal_01a.raw",
+      "path": "tests/data/acquisition/let7.mzML",
+      "retention_times_min": [
+        0.235073
+      ],
+      "sha256": "77da1ed84210d5ef6fdec15304f1bb6ffbb4259117fba5e8c1e2a17326e8080a",
+      "spectra_count": 1,
+      "upstream": "doc/pyopenms/src/data/NucleicAcidSearchEngine_1.mzML"
+    },
+    "sparse-conversion.mzML": {
+      "license": "BSD-3-Clause (tests/data/acquisition/OpenMS-LICENSE.txt)",
+      "lineage": "OpenMS conversion fixture; original experimental lineage unverified",
+      "path": "tests/data/acquisition/sparse-conversion.mzML",
+      "retention_times_min": [
+        0.0,
+        0.016666666666666666,
+        0.03333333333333333,
+        0.05,
+        0.06666666666666667,
+        0.08333333333333333,
+        0.1,
+        0.03333333333333333
+      ],
+      "sha256": "c5f4d98e9d0b4ca6d8df49a309dfd5e237b2eeac340f3587278ffce5617c1935",
+      "spectra_count": 8,
+      "upstream": "src/tests/topp/FileConverter_2_output.mzML"
+    },
+    "yeast.mzML": {
+      "license": "BSD-3-Clause (tests/data/acquisition/OpenMS-LICENSE.txt)",
+      "lineage": "OpenMS yeast tryptic digest example spectra",
+      "path": "tests/data/acquisition/yeast.mzML",
+      "retention_times_min": [
+        44.25159505208333,
+        76.46114908854166,
+        82.06295572916666
+      ],
+      "sha256": "e281957d38c443e9459ba86d717eb06b17fd90b3f27afe74d2fac2cc160c62ea",
+      "spectra_count": 3,
+      "upstream": "doc/pyopenms/src/data/SimpleSearchEngine_1.mzML"
+    }
+  },
+  "results": {
+    "mass_huber_outlier_held_out_after": {
+      "mad": 0.3807791885730034,
+      "max_absolute": 4.468555774190677,
+      "mean": -4.028046516732743,
+      "median_absolute": 3.998181482290276,
+      "n": 3,
+      "rmse": 4.04306176170868,
+      "sample_standard_deviation": 0.4263619378441102,
+      "signed_max": -3.6174022937172725,
+      "signed_median": -3.998181482290276,
+      "signed_min": -4.468555774190677,
+      "signed_q25": -4.233368628240477,
+      "signed_q75": -3.8077918880037744,
+      "unit": "ppm"
+    },
+    "mass_offset_held_out_after": {
+      "mad": 0.4999910001315859,
+      "max_absolute": 0.5999892003829801,
+      "mean": -6.832695520486709e-11,
+      "median_absolute": 0.4999910001315859,
+      "n": 4,
+      "rmse": 0.5098927733232065,
+      "sample_standard_deviation": 0.5887734598719961,
+      "signed_max": 0.5999892001303426,
+      "signed_median": -1.0335177158538045e-11,
+      "signed_min": -0.5999892003829801,
+      "signed_q25": -0.44999190019536695,
+      "signed_q75": 0.4499919001167048,
+      "unit": "ppm"
+    },
+    "mass_offset_held_out_before": {
+      "mad": 0.5000000000122924,
+      "max_absolute": 18.600000000030075,
+      "mean": 17.99999999999494,
+      "median_absolute": 18.000000000023938,
+      "n": 4,
+      "rmse": 18.00722077389689,
+      "sample_standard_deviation": 0.5887840578071117,
+      "signed_max": 18.600000000030075,
+      "signed_median": 18.000000000023938,
+      "signed_min": 17.399999999901816,
+      "signed_q25": 17.549999999979573,
+      "signed_q75": 18.450000000039307,
+      "unit": "ppm"
+    },
+    "mass_offset_training_after": {
+      "mad": 0.7999856002622134,
+      "max_absolute": 0.799985600394848,
+      "mean": 2.6899107941069644e-11,
+      "median_absolute": 0.7999856002764243,
+      "n": 8,
+      "rmse": 0.7999856002914809,
+      "sample_standard_deviation": 0.8552205801838301,
+      "signed_max": 0.799985600394848,
+      "signed_median": -1.4210854715202004e-11,
+      "signed_min": -0.799985600300109,
+      "signed_q25": -0.7999856002527395,
+      "signed_q75": 0.7999856003136432,
+      "unit": "ppm"
+    },
+    "mass_offset_training_before": {
+      "mad": 0.8000000000170822,
+      "max_absolute": 18.800000000140926,
+      "mean": 18.000000000069196,
+      "median_absolute": 18.000000000057526,
+      "n": 8,
+      "rmse": 18.01776900735895,
+      "sample_standard_deviation": 0.8552359741555635,
+      "signed_max": 18.800000000140926,
+      "signed_median": 18.000000000057526,
+      "signed_min": 17.19999999996465,
+      "signed_q25": 17.20000000005939,
+      "signed_q75": 18.800000000100322,
+      "unit": "ppm"
+    },
+    "mass_ols_outlier_held_out_after": {
+      "mad": 1.1457191548240537,
+      "max_absolute": 13.445351260489748,
+      "mean": -12.119911453839423,
+      "median_absolute": 12.030051127926289,
+      "n": 3,
+      "rmse": 12.16509053479353,
+      "sample_standard_deviation": 1.2828722096228533,
+      "signed_max": -10.884331973102235,
+      "signed_median": -12.030051127926289,
+      "signed_min": -13.445351260489748,
+      "signed_q25": -12.737701194208018,
+      "signed_q75": -11.457191550514262,
+      "unit": "ppm"
+    },
+    "rt_constant_training_after": {
+      "mad": 0.0,
+      "max_absolute": 1.7763568394002505e-15,
+      "mean": -6.344131569286609e-16,
+      "median_absolute": 0.0,
+      "n": 7,
+      "rmse": 1.0070996650203782e-15,
+      "sample_standard_deviation": 8.448261923022765e-16,
+      "signed_max": 0.0,
+      "signed_median": 0.0,
+      "signed_min": -1.7763568394002505e-15,
+      "signed_q25": -1.3322676295501878e-15,
+      "signed_q75": 0.0,
+      "unit": "min"
+    },
+    "rt_constant_training_before": {
+      "mad": 0.0,
+      "max_absolute": 0.40000000000000036,
+      "mean": -0.39999999999999936,
+      "median_absolute": 0.3999999999999986,
+      "n": 7,
+      "rmse": 0.3999999999999993,
+      "sample_standard_deviation": 9.49657198831099e-16,
+      "signed_max": -0.3999999999999986,
+      "signed_median": -0.3999999999999986,
+      "signed_min": -0.40000000000000036,
+      "signed_q25": -0.40000000000000036,
+      "signed_q75": -0.3999999999999986,
+      "unit": "min"
+    }
+  },
+  "schema": "msmcp.issue18_comparability_validation.v1"
+}

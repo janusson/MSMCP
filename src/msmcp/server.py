@@ -13,6 +13,7 @@ from msmcp.provenance import package_version
 from msmcp.recovery import recovery_message
 from msmcp.tools.chem import register_tools as _register_chem_tools
 from msmcp.tools.chromatograms import register_tools as _register_chromatogram_tools
+from msmcp.tools.comparability import register_tools as _register_comparability_tools
 from msmcp.tools.io import register_tools as _register_io_tools
 from msmcp.tools.qc import register_tools as _register_qc_tools
 from msmcp.tools.search import register_tools as _register_search_tools
@@ -79,6 +80,11 @@ mcp = MSMCPServer(
         "precursor-mass validation, and spectral similarity.\n\n"
         "extract_chromatograms returns structured scan-level TIC, base-peak, "
         "and optional multiple XIC traces from mzML in one bounded pass.\n\n"
+        "assess_acquisition_comparability is a pure offline numerical tool for "
+        "explicit mass/RT anchors and declared acquisition profiles: it reports "
+        "separate evidence intervals, fitted-anchor and held-out validation "
+        "results, and insufficient-evidence/non-comparable statuses without "
+        "modifying spectra or producing a composite confidence score.\n\n"
         "Supported input formats: .mzML/.mzML.gz, .mgf/.mgf.gz and .imzML (imaging, "
         "requires the optional imaging extra, not the analytical MassFlow "
         "engine); search_library additionally reads MSP/NIST text "
@@ -114,6 +120,7 @@ mcp = MSMCPServer(
 # ---------------------------------------------------------------------------
 _register_io_tools(mcp)
 _register_chromatogram_tools(mcp)
+_register_comparability_tools(mcp)
 _register_chem_tools(mcp)
 _register_sim_tools(mcp)
 _register_search_tools(mcp)
