@@ -22,7 +22,7 @@ limitations**.
 | Base | `origin/main` @ `a56ae15296e267b6a9d737bf1690663ddc7c29b5` |
 | Integration stack | Draft PR [#143](https://github.com/janusson/MSMCP/pull/143) (`feat/release-candidate-1.1.0` @ `888b68e`) plus stacked draft PR [#148](https://github.com/janusson/MSMCP/pull/148) (`feat/release-hardening-1.1.0`) carrying the consolidated 1.1.0 candidate |
 | Consolidated candidate branch | `feat/release-hardening-1.1.0` (draft PR #148; integration commits from mission branches #145, #150, #144, #146, #149, #147 and #151 merged non-destructively on top of hardening head `20bbeaf`) |
-| Qualified code SHA | `PENDING_CODE_SHA` (last commit changing package-affecting content; later documentation-only readiness commit is excluded from wheel/sdist) |
+| Qualified code SHA | `e75d31ac7173c2e5e06c055d58e3cc63108b4172` (last commit changing package-affecting content; later documentation-only readiness commit is excluded from wheel/sdist) |
 | Release state | Not merged to `main`, not tagged, not published, no public registry entry |
 | Latest published release | `1.0.4` (tag `1.0.4` → `106e5ca19fdd5b8113d0cf520ba449e78888e803`, PyPI and GitHub Release, 2026-12-17); release 1.0.4 only from tag/released artifacts |
 | Package version | `1.1.0` (`pyproject.toml`, `uv.lock`, `CITATION.cff`, `server.json`) |
@@ -168,8 +168,8 @@ both builds were byte-identical:
 
 | Artifact | SHA-256 |
 |---|---|
-| `msmcp-1.1.0-py3-none-any.whl` | `PENDING_WHEEL_SHA` |
-| `msmcp-1.1.0.tar.gz` | `PENDING_SDIST_SHA` |
+| `msmcp-1.1.0-py3-none-any.whl` | `57805fcb5b6e44dacb6916ead5f5a1bd6cb1aa2300b1fc441c820fb7463c6e4d` |
+| `msmcp-1.1.0.tar.gz` | `086f46475db53cd058b6ab58d01a8f0ba9e00ec94e116f2a1f89b8b7c98e3d7e` |
 
 - Wheel metadata: `Name: msmcp`, `Version: 1.1.0`, `License-Expression: MIT`,
   `License-File: LICENSE`, bundled `LICENSE`, `Requires-Python: >=3.13`,
