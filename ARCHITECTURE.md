@@ -4,13 +4,17 @@ This document describes what MSMCP is, what it is not, and how the pieces fit
 together. It is the reference for deciding whether a change belongs in the
 released version, in an optional capability, or outside the project for now.
 
-`1.0.4` is the current published release (PyPI, 2026-12-17). The `1.0.0`
-acceptance criteria are met below. The `1.1.0` release candidate integrates the
-qualified v1.1 scope plus the protocol/security/distribution hardening pass; see
-[`docs/distribution.md`](docs/distribution.md) and `RELEASE_READINESS.md`.
-`v1.1` criteria are at the end of this document, and its narrative — why the
-milestone exists and what is deliberately excluded — is in
-[`docs/roadmap.md`](docs/roadmap.md).
+`1.0.4` is the current published release (PyPI and GitHub Release, 2026-12-17;
+tag `1.0.4` at commit `106e5ca`). The `1.0.0` acceptance criteria are met
+below. The validated MCP Registry manifest is in that released tree; the public
+registry entry awaits owner interactive publication. The unreleased `1.1.0`
+release candidate integrates the qualified v1.1 scope plus the
+protocol/security/distribution hardening pass; see
+[`docs/distribution.md`](docs/distribution.md),
+[`docs/deployment-handoff-issue19.md`](docs/deployment-handoff-issue19.md) and
+`RELEASE_READINESS.md`. `v1.1` criteria are at the end of this document, and
+its narrative — why the milestone exists and what is deliberately excluded — is
+in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## The product in one sentence
 
@@ -431,16 +435,21 @@ during the v1.0 work:
    its report once before digesting. Durable job records preserve the report
    itself, but delivery-once memory is not persisted, so a report may be sent
    once again after restart before digesting.
-8. **PyPI distribution is published; registry manifest is prepared; container
-   publication is not.** `msmcp` 1.0.3 is on PyPI. The `1.0.4` candidate adds
-   `server.json` (validated against the 2025-12-11 MCP Registry schema) and the
-   PyPI README ownership token; publication requires releasing 1.0.4 and owner
-   authorization. The repository's `Dockerfile` remains an optional local,
-   stdio-only packaging starting point and is not published or registered: the
-   core wheel is small and supports tested offline wheelhouse installation, so
-   a separately maintained OCI image is not justified now. Published image,
-   signed artifact, hosted runtime and registry registration remain separate
-   owner decisions; see [`docs/distribution.md`](docs/distribution.md).
+8. **PyPI distribution is published; public MCP Registry entry is pending;
+   container publication is not.** `msmcp` 1.0.4 is on PyPI and GitHub Release
+   from tag `1.0.4` (`106e5ca`), with validated `server.json` (2025-12-11 MCP
+   Registry schema) and the PyPI README ownership token; the public registry
+   entry requires owner interactive GitHub authorization and publication. Current
+   `main` is ahead of tag `1.0.4` with unreleased acquisition-context changes
+   while still declaring version 1.0.4, so release validation/rebuilds must use
+   tag `1.0.4` until a future version bump. The repository's `Dockerfile`
+   remains an optional local, stdio-only packaging starting point and is not
+   published or registered: the core wheel is small and supports tested offline
+   wheelhouse installation, so a separately maintained OCI image is not
+   justified now. Published image, signed artifact, hosted runtime and registry
+   registration remain separate owner decisions; see
+   [`docs/distribution.md`](docs/distribution.md) and
+   [`docs/deployment-handoff-issue19.md`](docs/deployment-handoff-issue19.md).
 
 ## Scientific validation
 

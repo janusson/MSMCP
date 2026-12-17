@@ -4,7 +4,7 @@
 
 **A Model Context Protocol server that turns mass spectrometry into a first-class tool for agentic AI workflows — without ever stuffing spectral data into a context window.**
 
-> **Status.** `1.0.4` is the current release on PyPI, with an MCP Registry manifest (`server.json`); `make lint`, `make test` and
+> **Status.** `1.0.4` is the current release on PyPI (tag `1.0.4`, commit `106e5ca`). The validated MCP Registry manifest (`server.json`) is prepared in that release tree; the public MCP Registry entry awaits owner interactive publication. `make lint`, `make test` and
 > `make eval` run the same gate as CI.
 >
 > **Read this before trusting a number.** Search returns ranked similarity candidates
@@ -238,9 +238,11 @@ msmcp
 ```
 
 For an air-gapped/onsite machine, build a wheelhouse on a connected machine with
-the same Python 3.13 OS and architecture, transfer it, and install with
-`pip --no-index --find-links wheelhouse`. The tested procedure, registry manifest
-notes and container assessment are in [docs/distribution.md](docs/distribution.md).
+the same Python 3.13+ OS and architecture, transfer it, and install with
+`pip --no-index --find-links wheelhouse`. The verified procedure, registry
+manifest status, deployment handoff and container assessment are in
+[docs/distribution.md](docs/distribution.md) and
+[docs/deployment-handoff-issue19.md](docs/deployment-handoff-issue19.md).
 The core server makes no runtime network calls and needs no credentials. The
 optional ML extras are separate: `dreams` downloads its checkpoint from upstream
 on first use unless `MSMCP_DREAMS_CKPT` points at a pre-provisioned local file,

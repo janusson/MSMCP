@@ -16,8 +16,14 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 ## Where the repository is
 
 - **`1.0.4` is the current release** — published on PyPI on 2026-12-17 (tag `1.0.4`,
-  commit `106e5ca`). `1.0.3` (commit `98b79b2`), `1.0.2` (commit `4aa0520`) and `1.0.0`
-  (commit `a58e50a`) are earlier tagged releases; see [`distribution.md`](distribution.md).
+  commit `106e5ca`), with GitHub Release `1.0.4` and a schema-validated
+  `server.json`; the public MCP Registry entry awaits owner interactive
+  publication. `1.0.3` (commit `98b79b2`), `1.0.2` (commit `4aa0520`) and
+  `1.0.0` (commit `a58e50a`) are earlier tagged releases. Current `main` is
+  ahead of tag `1.0.4` with unreleased acquisition-context changes while still
+  declaring 1.0.4; release validation uses tag `1.0.4`. See
+  [`distribution.md`](distribution.md) and
+  [`deployment-handoff-issue19.md`](deployment-handoff-issue19.md).
   `main` is protected by a required `gate` status check (`ruff format --check`,
   `ruff check`, `mypy`, `basedpyright`, `pytest`, `make eval`) and forbids deletion
   and force-push. The `1.1.0` candidate on the integration branch adds acquisition-context
@@ -87,7 +93,7 @@ and this repository has already been bitten by exactly that.
 | `#12`, `#51` calibrated significance, identification confidence, FDR estimation | Deferred beyond v1.1 by explicit scope decision. Restoration needs independently confirmed identities and held-out validation; see `ARCHITECTURE.md`. Research questions, not release work. |
 | `#3` whole-slide imzML benchmark | Measured and bounded in the 1.1.0 candidate (`MSMCP_MAX_IMZML_PIXELS` ceiling and benchmark receipt). |
 | `#6` durable job execution | Optional local SQLite durable records implemented (`MSMCP_JOB_DB`, `SqliteJobExecutor`); default remains zero-infrastructure `LocalAsyncExecutor`; interrupted work is reported failed, never falsely resumed. |
-| `#19` distribution: `server.json`, container, release signing | PyPI publication (1.0.4) and the validated registry manifest/ownership token/offline install docs are done; official MCP Registry registration awaits owner interactive authentication. Container publication is not justified now (see [`distribution.md`](distribution.md)); release signing remains separate. |
+| `#19` distribution: `server.json`, container, release signing | PyPI `1.0.4`, GitHub Release/tag, validated `server.json`, ownership token and verified offline install are complete; public MCP Registry publication awaits owner interactive GitHub authorization. Container publication remains deferred/not justified (see [`distribution.md`](distribution.md)); release signing remains separate. |
 
 ---
 
@@ -147,13 +153,19 @@ and what would have to change first.
 
 ## Version policy
 
-The latest published release is `1.0.4` (tag `106e5ca`, published 2026-12-17), containing the
-MSP, MGF and SQLite library readers, registry manifest, ownership token and 1.0.3/1.0.4
-maintenance corrections. The 1.1.0 candidate on the integration branch declares version `1.1.0`
-in `pyproject.toml`, `uv.lock`, `CITATION.cff` and `server.json`; it is not tagged or published
-pending owner approval. Format coverage and acquisition-context criteria are implemented in this
-candidate. Calibrated significance (`#12`/`#51`) is explicitly deferred beyond v1.1 and remains a
-research question, not a v1.1 criterion. Nothing here tags or publishes a release.
+The latest published release is `1.0.4` (tag `106e5ca`, published to PyPI and
+GitHub Release on 2026-12-17), containing the MSP, MGF and SQLite library
+readers, registry manifest, ownership token and 1.0.3/1.0.4 maintenance
+corrections. The public MCP Registry publication is the only remaining
+issue-#19 owner action. Current `main` has post-tag acquisition-context changes
+and still declares version 1.0.4; build/validate release 1.0.4 from tag `1.0.4`,
+and bump the version before any future release. The 1.1.0 candidate on the
+integration branch declares version `1.1.0` in `pyproject.toml`, `uv.lock`,
+`CITATION.cff` and `server.json`; it is not tagged or published pending owner
+approval. Format coverage and acquisition-context criteria are implemented in
+this candidate. Calibrated significance (`#12`/`#51`) is explicitly deferred
+beyond v1.1 and remains a research question, not a v1.1 criterion. Nothing here
+tags or publishes a release.
 
 ## Source material
 
