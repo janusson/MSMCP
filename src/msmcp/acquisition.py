@@ -25,7 +25,6 @@ METHODS = {
     "MS:1000422": "beam-type CID",
     "MS:1000433": "low-energy CID",
     "MS:1000435": "photodissociation",
-    "MS:1000440": "unimolecular dissociation",
     "MS:1000598": "ETD",
     "MS:1000599": "PQD",
     "MS:1001880": "in-source CID",

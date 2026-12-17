@@ -1062,3 +1062,46 @@ def test_dangling_run_default_configuration_is_not_defaulted(tmp_path: Path) -> 
     assert scan.reference_source == "run"
     assert scan.configuration_ref == "missing-default"
     assert scan.configuration is None
+
+
+def test_obsolete_psi_ms_dissociation_term_is_not_classified_as_method(
+    tmp_path: Path,
+) -> None:
+    tree = ET.parse(LET7)
+    activation = tree.find(".//{*}activation")
+    assert activation is not None
+    activation.clear()
+    ET.SubElement(
+        activation,
+        NS + "cvParam",
+        accession="MS:1000440",
+        name="unimolecular dissociation",
+    )
+    path = tmp_path / "obsolete-method.mzML"
+    tree.write(path)
+    record = context(path)
+    precursor = record.precursors[0]
+    assert precursor.activation == ()
+    assert [t.accession for t in precursor.activation_other_terms] == ["MS:1000440"]
+    assert precursor.collision_energy_ev.status == "unknown"
+    assert precursor.normalized_collision_energy_percent.status == "unknown"
+    assert activation_summary(record) == "unknown"
+
+
+def test_instrument_model_does_not_supply_activation_or_energy(tmp_path: Path) -> None:
+    tree = ET.parse(LET7)
+    activation = tree.find(".//{*}activation")
+    assert activation is not None
+    activation.clear()
+    path = tmp_path / "model-only.mzML"
+    tree.write(path)
+    record = context(path)
+    config = record.scans[0].configuration
+    assert config is not None
+    assert any(t.accession == "MS:1001911" for t in config.terms)
+    precursor = record.precursors[0]
+    assert precursor.activation == ()
+    assert precursor.activation_other_terms == ()
+    assert precursor.collision_energy_ev.status == "unknown"
+    assert precursor.normalized_collision_energy_percent.status == "unknown"
+    assert activation_summary(record) == "unknown"
