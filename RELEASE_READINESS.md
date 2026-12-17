@@ -1,396 +1,206 @@
-# MSMCP 1.0.2 release readiness
+# MSMCP 1.1.0 release-candidate readiness
 
-> **Historical record — 1.0.2 only.** This document preserves the 1.0.2 release
-> qualification and its dated outcome clarifications. Pre-publication sections
-> below (candidate identity, remaining blockers, recommendation, stop point) are
-> historical state, not current status. Current maintained documentation is
-> `README.md`, `ARCHITECTURE.md` and `docs/roadmap.md`; post-1.0.2 maintenance
-> work is tracked under `CHANGELOG.md` `[Unreleased]`. The tagged 1.0.2 tree
-> already includes MSP, MGF and SQLite library providers; older candidate scope
-> summaries that mention only MSP/MGF predate that integration.
+**Status: CONDITIONAL GO.** Autonomous engineering for the 1.1.0 candidate is
+complete; the candidate passes the local and hosted gates, builds reproducibly,
+and passes real stdio qualification from freshly installed wheel and sdist
+environments. Owner approval is still required to merge the draft PRs, tag and
+publish `1.1.0`, and complete official MCP Registry registration. No critical
+production defect is known. No merge, tag, release or registry publication was
+performed during this work.
 
-Status: **published — `msmcp 1.0.2` is on PyPI as of 2026-11-09.**
-
-`main` is at `4aa052001b4449f575ea13c0a7907394479a3dae` (the 1.0.2 candidate plus PR #89) and the annotated tag `1.0.2` names exactly that commit. The tag run ([`42564654644`](https://github.com/janusson/MSMCP/actions/runs/42564654644)) passed `gate and build` — the full gate, the tag-names-the-packaged-version check, and `uv build` — then the `upload to PyPI` job was approved and published. Both artifacts match byte for byte the ones that run built, and an independent rebuild from the tagged tree reproduces the same digests:
-
-| File | sha256 | Uploaded |
-|---|---|---|
-| `msmcp-1.0.2-py3-none-any.whl` | `92500b39002a4676395f9264fa952bab55bd6e32755952eb1ad8ac679c6c9bdf` | 2026-11-09T17:57:19Z |
-| `msmcp-1.0.2.tar.gz` | `99a6ec43c7361b4357699900d5eabe0bcb7f60a2b1e22080fd089f9048f3812e` | 2026-11-09T17:57:21Z |
-
-PyPI lists `1.0.2` as the only release (`requires-python >=3.13`). A clean Python 3.13 install from the index advertises 15 tools, answers `ping`, and returns the expected chemistry (`[M+H]+` = +1.007276 Da; caffeine `C8H10N4O2` monoisotopic 194.0804 Da; a 0.0006 Da precursor error reported as 3.09 ppm).
-
-### Installed-package qualification
-
-`make validate-installed QUALIFY_SERVER=<venv>/bin/msmcp` runs
-[`validation/installed_mcp_qualification.py`](validation/installed_mcp_qualification.py)
-— the evidence script that drives the *installed* server with a real MCP stdio
-client, rather than importing the source tree — against the artifact installed
-from the index. The 1.0.2 run is committed as
-[`validation/installed-1.0.2-2026-11-09.json`](validation/installed-1.0.2-2026-11-09.json)
-with machine paths scrubbed. It records: 15 tools; an MGF query searched against
-a real MSP library read from disk with the precursor gate enabled; provenance
-naming `msmcp 1.0.2`, `mcp 2.3.0`, `numpy 2.5.4` and Python 3.13.12; adduct
-chemistry for `[M+2H]2+`, `[M+2Na-H]+`, `[M+3H]3+` and `[M+Na-2H]-`;
-`C6H12O6` at 180.0634 Da; and structured errors for an out-of-root path, a
-malformed library, an MS1 query and an over-budget indexed read, with the
-session still healthy afterwards. It characterizes packaging, protocol and
-error-path behaviour: it is not a compound-identification or false-discovery
-validation.
-
-The receipt is evidence about the **published artifact** — installed from the
-index into a clean virtual environment. The unit, evaluation and coverage
-figures elsewhere in this repository come from the **development checkout** and
-say nothing about the contents of the published wheel, or the reverse.
-
-The four earlier `workflow_dispatch` attempts (2026-10-21 ×3, 2026-10-25) failed at the upload step with `invalid-publisher`; registering the pending trusted publisher for `janusson` / `MSMCP` / `publish.yml` / `pypi` resolved it. No owner action remains for 1.0.2.
-
-### Tag history correction
-
-Two tags were deleted on 2026-11-09 because their trees did not declare the version they named: `1.0.1`, and the earlier `1.0.2`. Both pointed at commits whose `pyproject.toml` reads `version = "1.0.0"`, so `publish.yml`'s tag/version guard would have rejected either. Restore one with `git push origin <commit>:refs/tags/<name>` if it is needed:
-
-| Deleted tag | Tag object | Commit |
-|---|---|---|
-| `1.0.1` | `f07ce092dbe43aae6f8210600830380d0d1017a6` | `3d031cf7d854c6a24742af5a89d283ca8c3272ae` |
-| `1.0.2` (pre-correction) | `8af8b905b563905e61f81a0077653df02afe5094` | `8e34387f12dfe7de1ace6fa13aa8105480317407` |
-
-*Historical:* the qualification packet was refreshed on 2026-10-31 after PR #86. The corrected code tree was identical to the reviewed PR #86 source tree `af1d79a4cfeecb0b451ba522ffac2bd7ba87e82f`; that merge added no code changes, and hosted gate run `41253058734` passed on it. The detailed packet is [`docs/release-qualification/QUALIFICATION_REPORT.md`](docs/release-qualification/QUALIFICATION_REPORT.md). The identity and scope sections below still describe the released tree.
+This is the current readiness record. The historical 1.0.2 record is preserved
+at [`docs/release-qualification/RELEASE_READINESS_1.0.2.md`](docs/release-qualification/RELEASE_READINESS_1.0.2.md).
+Software verification below is separate from analytical validation; see
+**Scientific limitations**.
 
 ## Candidate identity
-
-> **Dated clarification (2026-11-12).** The table below records the candidate as
-> it stood *before* the upload, and its `PyPI` row — "not published — no trusted
-> publisher registered" — describes the 2026-10 state, not the outcome. The
-> header at the top of this file is the outcome: registering the pending trusted
-> publisher resolved the earlier `invalid-publisher` failures, the tag run was
-> approved, and `1.0.2` has been on PyPI since 2026-11-09. The row is left as
-> written because this file is a record; only this note is new.
 
 | Item | Value |
 |---|---|
 | Repository | `janusson/MSMCP` |
-| Candidate branch | `release/1.0.2-candidate` |
-| Base | `origin/main` @ `18e183a5873d6622b0cd09432b4056d13b0f3499` |
-| Qualified code tree SHA | `e9a1599402143dd211fa64adb2b3f260ea574836` (merge tree equals PR #86 source tree `af1d79a4cfeecb0b451ba522ffac2bd7ba87e82f`) |
-| Released commit | `main` @ `4aa052001b4449f575ea13c0a7907394479a3dae` (1.0.2 candidate + PR #89) |
-| Version tag | `1.0.2` (annotated, pushed 2026-11-09) |
-| Package version | `1.0.2` |
-| PyPI | **not published** — no trusted publisher registered |
+| Base | `origin/main` @ `a56ae15296e267b6a9d737bf1690663ddc7c29b5` |
+| Qualified candidate code commit | `e9c1afe16bbd8f4dfed71a43dce2f21c05724121` |
+| Candidate branch / draft PR | `feat/release-candidate-1.1.0` / [#143](https://github.com/janusson/MSMCP/pull/143) (draft) |
+| Package version | `1.1.0` (`pyproject.toml`, `uv.lock`, `CITATION.cff`, `server.json`) |
+| Latest published release | `1.0.4` (tag `1.0.4` @ `106e5ca19fdd5b8113d0cf520ba449e78888e803`; PyPI, 2026-12-17) |
+| Candidate release state | Not tagged, not published, not merged |
 | Python requirement | `>=3.13` |
-| Core dependencies | `mcp[cli]>=2.2.0`, `pydantic>=2.12.5`, `numpy>=1.26.4` |
-| Optional extras | `imaging` (`massflow>=0.1.2,<0.2`), `chem`, `ml`, `test`, `dev` |
+| Core dependencies | `mcp[cli]>=2.2.0`, `pydantic>=2.12.5`, `numpy>=1.26.4` (unchanged) |
+| Optional extras | `imaging` (`massflow>=0.1.2,<0.2`), `chem`, `numpress`, `ml` |
+| Advertised tools | 16 (existing 15 plus `assess_acquisition_comparability`) |
+| Installed qualification receipt | [`docs/release-qualification/installed-1.1.0-candidate-2026-12-17.json`](docs/release-qualification/installed-1.1.0-candidate-2026-12-17.json) |
 
-The tagged tree declares `1.0.2`, which is what the tag names. Earlier candidate branches (`release/1.0.2-candidate`, PR #82) are superseded by the merge onto `main`.
+The readiness document and receipt are under paths excluded from the wheel and
+sdist (`RELEASE_READINESS.md` and `docs/release-qualification/`), so they do not
+alter the qualified package artifact contents.
 
-## Supported core server
+## Integrated work
 
-The candidate advertises 15 tools on stdio:
+The candidate integrates the open reviewable draft PRs without rebuilding their
+functionality; the underlying PRs remain open for owner review.
 
-`ping`, `load_mzml_summary`, `list_spectra`, `extract_chromatograms`,
-`load_spectrum`, `summarise_reference`, `release_reference`,
-`predict_adduct_offset`, `annotate_isotopes`, `validate_precursor`,
-`compute_cosine`, `generate_qc_summary`, `search_library`,
-`check_search_status`, `cancel_search`.
+| Source | Issue | Integrated result | Scientific/applicability limit |
+|---|---|---|---|
+| #138 / #139 | #17 | Bounded acquisition-aware QC evidence in `generate_qc_summary`: representation-aware noise-floor applicability, centroided fragment-region observations, observed prior-MS1 isolation-window composition, source-declared isolation terms; deterministic background/diagnostic/isolation-interference primitives and validation receipt | No numeric noise floor/SNR or isolation purity is estimated without declared background/transmission data; observations are not confidence, identity or FDR |
+| #140 | #16 | Real-fixture acquisition-context validation (eight pinned OpenMS fixtures, independent ElementTree oracle receipt), spectrum-level `sourceFileRef`/`dataProcessingRef`, docs acceptance reconciliation | Parser fidelity on source declarations only; `userParam`/software/data-processing lists and delivered instrument performance are not inferred |
+| #141 | #18 | Pure `msmcp.comparability` calibration/alignment/comparability primitives and read-only `assess_acquisition_comparability`; known-drift synthetic validation and real-fixture context/RT checks | First bounded vertical slice; explicit anchors/residuals only, observed residual ranges are not confidence intervals, no automatic feature correspondence or real calibrant validation |
+| #142 | #10, #3 | Dated MassFlow compatibility probe/handoff and decision to keep MSMCP readers; reproducible synthetic imzML benchmark, boundary-failure verification, enforced `MSMCP_MAX_IMZML_PIXELS` ceiling | #10 remains upstream-blocked (analytical MassFlow `cd1bbc8` drops MS1/acquisition context); benchmark is descriptive on one host, pixel ceiling above measured 256×256 is an engineering guard |
+| Integration | various | 1.1.0 metadata/version reconciliation; README 16-tool surface; updated installed/release qualification scripts plus schema-drift regression test; `docs/interop-boundaries.md`; stale roadmap/architecture/interop/QC/distribution status reconciled | No scoring, ranking, confidence, FDR or search-contract semantics changed; no new dependency or network surface |
+| #144 (separate draft) | #59 | Bounded MassBank 2026.03 greedy-matching discrepancy and ranking-impact investigation record and synthetic tests | Investigation only; production scorer unchanged; one positive ESI MS2 slice; agreement is not accuracy |
 
-Core scope: local stdio MCP, deterministic chemistry and scoring, supported
-mzML/MGF ingestion (plus bounded chromatogram extraction), MSP/MGF library search
-with explicit acquisition-context gating, bounded data references and provenance,
-bounded resource/security limits, and a documented real-client workflow.
+## Capability and validation matrix
 
-Optional and explicitly not release-blocking: imzML via `msmcp[imaging]`,
-foundation-model scorers with real weights, remote hosting, durable jobs, MCP
-Tasks dispatch, and future protocol features.
+| Capability | Implementation state | Evidence in this candidate | Qualification level / limitation |
+|---|---|---|---|
+| Acquisition ingestion (mzML/MGF) | Complete core readers; secure bounded reads; provenance records actual backend, digest, versions | Core test suite; parser-robustness/Hypothesis tests; existing independent validation in `SCIENTIFIC_VALIDATION.md`; MassFlow probe receipt | Software-verified; exact-mass/isotope and mzML ingestion previously independently validated; vendor RAW refused with guidance; Numpress optional |
+| Acquisition metadata (#16) | Scoped typed `InstrumentContext` declarations carried into provenance/reports; absent fields stay absent | 8 pinned OpenMS fixtures; independent ElementTree XML oracle receipt `validation/issue16-acquisition-fidelity.json`; tool-output provenance tests | Software/parser fidelity only; raw `userParam`/software/data-processing lists, external scan dereferencing and delivered performance are outside the typed slice |
+| Spectrum selection / references | `list_spectra`, `load_spectrum`, `summarise_reference`, `release_reference`, bounded TTL/TTL-eviction reference store | Core tests, stdio smoke, installed qualification | Software-verified; references are process-local, not portable identifiers |
+| Chromatograms | `extract_chromatograms` schema 1.0, bounded single-pass TIC/BPC/XIC, mandatory source digest, structured output | Core/chromatogram tests; installed qualification; MassPilot downstream adapter boundary documented | Software/schema verified; no partial trace on limit failure; MassPilot integration is limited to its pinned chromatogram adapter, not analytical validation |
+| QC and acquisition evidence (#17) | Descriptive QC plus bounded acquisition-aware evidence section and reusable primitives | `tests/test_acquisition_evidence.py`, `tests/test_background_evidence.py`, `tests/test_qc.py`; deterministic receipt `validation/background-estimators-17.json`; pinned experimental fixtures | Software/arithmetic verified on synthetic and real-format fixtures; no numeric noise-floor/SNR or isolation-purity claim; centroid peaks are not background ground truth |
+| Chemical calculations | Exact mass, adduct offsets, isotope envelopes, precursor gate; optional RDKit SMILES and optional ML embedders fail closed when absent | `tests/test_chem.py`; installed qualification checks formula/adduct chemistry and fail-closed SMILES | Core formula/adduct behavior backed by independent chemistry tests and prior independent validation; RDKit/scipy not installed in this candidate's core gate (skips recorded below) |
+| Spectral comparison / scoring | Classical scorer and embedding contracts; finite `[0,1]` range check; no production significance | `tests/test_scoring.py`, similarity/embedding tests; `VALIDATION_SIMILARITY.md`; #144 investigation record | Partial independent comparison; greedy-matching difference is quantified but production semantics unchanged; signed embedding score policy is issue #103; no identification accuracy or FDR claim |
+| Local library search | MSP/NIST, MGF and read-only SQLite providers under `SecurityPolicy`; context gating; uncalibrated ranking; async job lifecycle | Core/search/library-format tests; installed qualification (real MSP read, precursor/polarity exclusions, malformed/MS1/outside-root errors, fallback modes) | Software/contract verified; production search reports no p/q-values or FDR filter; exhaustive linear scan cost remains |
+| Calibration, alignment and comparability (#18) | Pure deterministic primitives plus bounded read-only MCP tool | `tests/test_comparability.py`, `tests/test_comparability_tool.py`; `validation/issue18-comparability-validation.json` (known injected drift, held-out validation, refusal cases, real RT-layout/context checks) | Software/arithmetic verified; mass/RT anchor ground truth is synthetic; no independent real calibrant dataset; observed residual ranges are not statistical confidence intervals |
+| MassFlow / imzML data access (#10/#3) | MSMCP keeps mzML/MGF and optional lowercase imaging `massflow` for imzML; enforced pixel ceiling | `validation/massflow-interop-2026-12-17.json`, `validation/imzml-ingestion-benchmark.json`, `docs/massflow-interop.md`, boundary tests; `validation/massflow_compat_probe.py` tests | Software/interoperability characterization only; analytical MassFlow not a production candidate; optional imaging extra absent from this core gate; benchmark numbers descriptive |
+| Distribution / installed package | Version 1.1.0 metadata; reproducible wheel/sdist; 16-tool stdio qualification; registry manifest tests and offline install docs | Two identical builds (digests below); fresh wheel and sdist venv qualification; `release_qualification_client.py`; `tests/test_distribution.py` | Core wheel/sdist qualified; optional extras and container publication not re-qualified/not published; registry publication awaits owner auth |
+| Reliability, security, protocol | Bounded limits, structured errors with session recovery, cancellation, escaping of untrusted report text, offline stdio | Lint/type/test/eval gates; installed error-recovery checks; installed cancellation qualification; security/parser tests; no new runtime dependency | Passing software gates do not by themselves certify analytical validity; optional extras/real-world throughput not exhaustively characterized |
+| Interoperability boundaries | Documented with MassFlow, ChromaMCP and MassPilot | `docs/interop-boundaries.md`, `docs/massflow-interop.md`, `docs/interop-contract.md` | ChromaMCP is specification-only; MassPilot integration is limited to its pinned local MS2 chromatogram extraction adapter; no claim of full MassPilot adoption |
 
-## Integrated changes
+## Acceptance evidence
 
-| Work | Result in candidate | Notes |
-|---|---|---|
-| #81 mzML scan-time/array integrity | Integrated | Strict unit accessions, paired-array validation, declared-length reporting; tests updated to the strict reader |
-| #70 imaging dependency/name collision | Integrated | `massflow` moved to `msmcp[imaging]`; core wheel has no `massflow` requirement |
-| #71 indexed-read limits | Integrated | `load_spectrum`/file search reject indices beyond `MSMCP_MAX_SPECTRA` before scanning |
-| #69 bounded QC | Integrated | Acquisition scan stops at the cap and discloses unconfirmed full coverage |
-| #67 invalid scoring inputs | Integrated | Non-finite/negative peaks rejected at the scorer boundary and before search dispatch |
-| #72 significance withdrawal | Integrated | No production p/q values, significance filter or FDR claim; contract `msmcp.search.similarity.v1` |
-| #63 chromatogram extraction | Integrated | Bounded authenticated mzML extraction; verified against the corrected #81 reader, including scan-time units and array pairing |
-| #75 MassFlow interoperability contract | Integrated | Reproducible opt-in probe, contract note and tests; no dependency exchange |
-| #60 documentation/packaging | Integrated | Readiness/container docs and contract tests; reconciled with the optional imaging boundary |
-| #68 citation metadata | Integrated | `CITATION.cff` |
-| #84 SQLite schema documentation | Integrated | Documents the existing read-only SQLite provider and marks the verified #2 library coverage criteria complete |
-| #65/#74/#76/#77/#78 dependency updates | Integrated | Lockfile now uses MCP 2.3.0, Pillow 13.0.0, filelock 4.2.4, opentelemetry-api 1.45.1 and setuptools 84.2.1 |
-| Issue #79 context eligibility | Implemented in this candidate | MS1 refusal, precursor/polarity/charge/adduct gate, unknown-context labelling, eligibility counts and applied-tolerance disclosure |
+### Local gate (run in isolated worktree at candidate code commit `e9c1afe`)
 
-Existing PRs are reused by integrating their commits; this candidate does not
-rebuild their functionality. The original PRs remain open until the owner
-authorises the integration PR.
+- `uv sync --extra dev --locked --offline` -> successful; `msmcp 1.1.0` editable install.
+- `uv run ruff format --check .` -> `159 files already formatted`.
+- `uv run ruff check .` -> `All checks passed!`.
+- `uv run mypy` -> `Success: no issues found in 114 source files`.
+- `uv run basedpyright` -> `0 errors, 0 warnings, 0 notes`.
+- `uv run pytest -q` -> **1679 passed, 21 skipped, 1 deselected** (16.91 s).
+  Skips: RDKit absent (1), optional imaging backend absent (18 test cases/parametrizations), scipy absent (1), Windows-only path semantics (1), plus expected deselection of eval marker. No failures.
+- `uv run pytest tests/test_eval_notebook.py -m eval -s -q` -> **121/122 passed**, 1 expected DreaMS optional-model skip, **verdict PASSED**; includes `assess_acquisition_comparability` case and 16-tool list check.
+- Independent validation receipts reproduced exactly:
+  - `validation/issue16_acquisition_fidelity.py --output <tmp>` -> JSON equal to `validation/issue16-acquisition-fidelity.json`.
+  - `validation/issue18_comparability_validation.py --output <tmp>` -> JSON equal to `validation/issue18-comparability-validation.json`.
+  - `validation/background_estimators_17.py --output <tmp>` -> JSON equal to `validation/background-estimators-17.json`.
 
-## Issue #79 evidence
+### Hosted CI
 
-Before, on `origin/main`:
+- `gate` check **SUCCESS** on exact candidate SHA `e9c1afe16bbd8f4dfed71a43dce2f21c05724121`:
+  pull-request run [50168744075](https://github.com/janusson/MSMCP/actions/runs/50168744075),
+  job `154710816901`, duration 1m0s. The workflow runs the same format, lint,
+  mypy, basedpyright, fast tests and eval notebook commands as above.
+- PR: <https://github.com/janusson/MSMCP/pull/143> (draft; not merged).
 
-- `SearchRequest` had no MS-level, precursor, charge, adduct or isolation fields.
-- A classical scorer returns `1.0` for a query peak at `m/z 50` against a
-  library entry whose precursor is `900`, and `0.0` for the entry whose precursor
-  is `100`. Fragment similarity alone cannot distinguish them.
-- Search provenance advertised a precursor tolerance even though no precursor
-  gate was applied.
+### Readiness-candidate build and installed-package qualification
 
-After, on the candidate:
-
-- `QueryContext(ms_level=2, precursor_mz=100, polarity="positive")` assesses the
-  900 entry as `excluded` with `precursor outside declared tolerance`, and the
-  100 entry as `matched`.
-- An MS1 query is refused before dispatch.
-- `tests/test_search_eligibility.py` pins the MS1/M3 refusal, 100-versus-900
-  precursor exclusion, polarity exclusion, missing-context labelling, near-match
-  acceptance, direct peak-list exploratory mode, charge/adduct conflicts and the
-  provenance counts.
-- The installed-client qualification reproduces the exclusion over real stdio:
-  `Context eligibility: 0 matched, 1 unknown, 2 excluded before ranking
-  (reasons: precursor outside declared tolerance (1), polarity mismatch (1)).`
-
-Scientific limitation: this is a software eligibility contract. It does not
-establish identification accuracy or a calibrated false-discovery rate.
-`VALIDATION_SIGNIFICANCE.md` records the restoration conditions.
-
-## Final chemistry correctness gate
-
-The chemistry review defects are corrected in code commit
-`793c05d2ee3c5fb610b73b78981c68681bf708ab`:
-
-1. **Formula parsing:** `_parse_formula` now walks contiguous tokens and rejects
-   any skipped/trailing text, malformed count and zero/negative count. Repeated
-   elements remain valid and accumulate (`CH3CH3` → `C2H6`). Regressions include
-   `C6H12O6!`, `C6H12O6?`, `C6-H12O6`, embedded whitespace, leading digits,
-   fractional counts, and zero/negative counts.
-2. **Adduct mass bookkeeping:** all 14 canonical adducts are now computed under
-   one convention: neutral-atom composition delta minus signed net charge times
-   electron mass; electron binding/ionisation energies are neglected. The
-   independent test oracle uses separate NIST/CIAAW neutral atomic masses and a
-   CODATA electron mass, not production constants. It checks every shift and
-   the mass-to-charge divisor uses absolute charge. Corrected examples:
-   `[M+2H]2+` = `+2.014553 Da`, `[M+3H]3+` = `+3.021829 Da`,
-   `[M+2Na-H]+` = `+44.971165 Da`, `[M+Na-2H]-` = `+20.974668 Da`.
-   Independent 500 Da neutral examples give 251.007276452 and 167.673943119
-   m/z for the 2+ and 3+ protonated ions respectively.
-3. **SMILES:** the mock table and formula-string passthrough are removed.
-   Without RDKit or when RDKit rejects an input, conversion returns failure;
-   explicit formula input remains core behavior.
-
-Chemistry verification:
-
-- Core environment (RDKit absent): `tests/test_chem.py` → 69 passed, 1 skipped;
-  the skipped test is the actual RDKit-enabled conversion test. Simulated
-  no-RDKit tests prove `CO` does not become formula `CO`, and formula input still
-  works.
-- RDKit environment: `uv sync --extra dev --extra chem` installed RDKit 2026.3.5;
-  `pytest tests/test_chem.py` → **70 passed**. Actual RDKit resolves `CO` to
-  `CH4O` (methanol), `CCO` to `C2H6O`, and rejects malformed SMILES.
-- Installed core wheel MCP smoke: explicit glucose formula returns 180.0634 Da;
-  malformed `C6H12O6!` returns an error; `CO` with `is_smiles=True` fails closed;
-  the corrected multiply-charged and sodium-exchange adduct shifts match; all
-  15 tools initialize and the full ingest/QC/search/provenance/errors workflow
-  remains healthy.
-- Installed wheel with `[chem]` MCP smoke: RDKit 2026.9.1 resolves `CO` to
-  `CH4O`; explicit formulas and adduct values also pass. The sdist core install
-  separately completed the same MCP chemistry checks, with RDKit and `massflow`
-  absent.
-
-## Deferred, not shipped
-
-- #61 optional MS-Numpress decoding: remains optional; core mzML behavior is
-  unchanged and Numpress input still reports a missing optional dependency.
-- #62 MGF library support: current main already provides an MGF library provider
-  through the SQLite/library work; the older PR is not needed for this candidate.
-- #66 experimental workflow demo: documentation-only; not required for the core
-  release.
-- #65, #74, #76, #77, #78 dependency updates: incorporated into this candidate.
-  The candidate lock now pins versions beyond the original PR targets where the
-  resolver selected newer compatible patched releases; see the integrated changes
-  table and gate results below.
-- imzML/imaging, foundation-model inference, remote hosting and durable jobs:
-  optional, unvalidated here, and not claimed as release features.
-
-## Gate results
-
-Run in the isolated candidate worktree with its own `.venv`:
-
-| Gate | Command | Result |
-|---|---|---|
-| Format/lint/types | `make lint` | PASS — 96 files formatted; Ruff clean; mypy (71 source files) clean; basedpyright 0 errors / 0 warnings / 0 notes |
-| Unit/integration | `make test` | PASS — 772 passed, 18 skipped, 1 deselected |
-| Evaluation notebook | `make eval` | PASS — 119/120 cases passed, 1 expected optional DreaMS skip |
-| Bounded decompression regression | `uv run pytest -q tests/test_security.py` | PASS — 32 passed, including capped `read`, `read1`, `readinto` and sized-read preservation |
-
-Core-environment skips include the optional RDKit conversion test, imaging
-backend tests and `scipy` for an optional Spearman reference. Actual RDKit
-behavior is independently covered by the optional-chem run above; none is a core
-dependency.
-
-## Distribution qualification
-
-Built from the candidate:
+Built from commit `e9c1afe` with `uv build` twice; both builds produced
+byte-identical artifacts:
 
 | Artifact | SHA-256 |
 |---|---|
-| `msmcp-1.0.2-py3-none-any.whl` | `92500b39002a4676395f9264fa952bab55bd6e32755952eb1ad8ac679c6c9bdf` |
-| `msmcp-1.0.2.tar.gz` | `ca28702d6efae8eb8021233ab27c88923ebf9b346ead4a85d93fcfced8b3916e` |
+| `msmcp-1.1.0-py3-none-any.whl` | `c46fc1303d9a83f94ec90117247cdd07c8af1979014a819219c3d13ffc790b61` |
+| `msmcp-1.1.0.tar.gz` | `81f07023f508e1f403f0071b26f0b0f575259306a66f2164a189077b5d34987e` |
 
-Verified independently for wheel and sdist:
+Wheel contents include the new `msmcp/comparability.py`, `tools/comparability.py`,
+`acquisition_evidence.py`, `background_evidence.py` and `py.typed`; sdist
+includes `server.json`, `docs/interop-boundaries.md` and the new validation
+files. No machine paths appear in the recorded receipt.
 
-- Fresh Python 3.13.12 virtual environments outside the checkout. This is the
-  only Python version qualified here; `requires-python = ">=3.13"` is the
-  declared install range, not evidence from a multi-version compatibility run.
-- `msmcp==1.0.2` installed; `massflow` **not** installed.
-- Core install resolves MCP 2.3.0; the final wheel also passed with exact MCP 2.2.0, the declared minimum. Python 3.13.12 was used.
-- `msmcp` entry point starts with `MSMCP-MassFlow-Adapter v1.0.2`.
-- Wheel metadata lists `massflow` only under the `imaging` extra and `rdkit`
-  only under `chem`. The candidate-only `RELEASE_READINESS.md` is excluded from
-  the sdist and is not shipped as user documentation.
-- `uv sync` / `uv run msmcp` from a source checkout remains the documented path
-  until the package is published.
+Fresh Python 3.13.18 venvs installed from the wheel and from the sdist (resolved
+`mcp 2.3.0`, `numpy 2.5.5`, `pydantic 2.14.4`; no editable link/source
+checkout import path):
 
-## Real MCP client evidence
+- `validation/installed_mcp_qualification.py --server-command <venv>/bin/msmcp`
+  passed for **both** wheel and sdist: server metadata `1.1.0`, protocol
+  `2025-11-25`, all **16** expected tools, operational `ping`, formula/adduct
+  chemistry and fail-closed SMILES, `assess_acquisition_comparability` returning
+  `schema_version="1.0"` and `comparable_within_declared_criteria`, QC evidence
+  output, real MSP library search with precursor/polarity exclusions and
+  provenance digest, all fallback modes, structured errors for outside-root /
+  malformed library / MS1 / spectrum bound, and `session_survived_errors: true`.
+- `validation/release_qualification_client.py --server-command <wheel-venv>/bin/msmcp`
+  passed: 16-tool schema check, all core tools exercised, async search,
+  cancellation, bounded errors and `stdio_session_survived_errors: true`.
+- Evidence: [`docs/release-qualification/installed-1.1.0-candidate-2026-12-17.json`](docs/release-qualification/installed-1.1.0-candidate-2026-12-17.json).
 
-The final wheel and sdist were each installed in fresh Python 3.13.12 environments and exercised through the MCP SDK stdio client (`validation/release_qualification_client.py`). The workflow discovered and called all 15 core tools; it tested synthetic mzML/MGF/MSP ingestion, structured chromatograms, reference create/read/release, chemistry, scoring, QC, real async dispatch/poll, cancellation, and bounded errors. A separate final-wheel run with MCP 2.2.0 passed. The query/library fixtures are synthetic software fixtures, not identification evidence. Full result and limitations are in `docs/release-qualification/QUALIFICATION_REPORT.md`.
+`make validate-similarity` was not run (opt-in, requires external MassBank
+dataset via `MSMCP_VALIDATION_DATA`; existing validation records remain the
+reference and the scorer is unchanged). The MassFlow compatibility probe and
+imzML benchmark were not rerun in this candidate pass; their recorded evidence
+is from the integrated PR #142 at base `a56ae15`, with no code change on
+integration except README/docs/metadata. Optional `[chem]`, `[imaging]`, `[ml]`
+extras were not installed in the candidate gate; core behavior was verified and
+optional paths remain fail-closed when absent.
 
-The security correction now caps decompressed `read`, `read1`, and `readinto` requests to the remaining budget plus one sentinel byte before over-budget data can be materialized. The focused deterministic security suite passed 32 tests. Expected invalid tool calls still produce detailed server exceptions on stderr; the MCP wire error is generic and the local path disclosure is a documented diagnostic limitation.
+## Backlog disposition (all open issues evaluated on 2026-12-17)
 
-## PyPI publishing
+No issue was closed, edited or artificially resolved; owner review follows the
+draft PRs.
 
-Failed run: [`40208250252`](https://github.com/janusson/MSMCP/actions/runs/40208250252),
-dispatched on `main` `18e183a` for tag `1.0.0`. The `gate and build` job passed
-every step (format, lint, both type checkers, tests, evaluation, version/tag
-match, build). The `upload to PyPI` job failed with:
+| Issue | Disposition | Evidence / next owner action |
+|---|---|---|
+| #2 LibraryProvider MSP/MGF/SQLite | **Complete** (recommend close after owner review) | Acceptance criteria met and shipped in 1.0.2–1.0.4; documented SQLite schema, parity tests and provenance. The old "fitted null must land" sequencing clause is superseded by the 1.0.2 significance withdrawal (#72); no FDR/p/q is reported. |
+| #3 Benchmark whole-slide imzML | **Complete in candidate; recommend close after merge** | Reproducible benchmark receipt, measured memory/time, enforced pixel ceiling, boundary failures in PR #142. |
+| #6 Durable job execution | **Optional / deferred** | In-process executor with TTL and cancellation is working; durable implementation is an extension behind `JobExecutor`, not required for v1.1. |
+| #7 MCP Tasks dispatch | **Upstream-blocked** | Depends on installed `mcp` SDK dispatching `tasks/*`; local polling semantics remain documented. |
+| #9 LSM-MS2 real inference | **Upstream-blocked** | No public inference weights; bring-your-own-checkpoint adapter fails closed. |
+| #10 Replace MSMCP mzML/MGF readers with MassFlow | **Upstream-blocked / decision recorded** | Analytical MassFlow `cd1bbc8` still drops MS1, omits acquisition context, lacks security boundary; MSMCP readers retained with provenance; upstream acceptance handoff in `docs/massflow-interop.md`. |
+| #12 Fitted upper-tail null | **Research-dependent / deferred beyond v1.1** | Not validated on held-out decoy data; production significance withdrawn; null model offline-research only. |
+| #16 InstrumentContext acquisition parameters | **Complete in candidate; recommend close after merge** | Eight pinned real-format fixtures, independent XML oracle receipt, provenance projection and additive source/processing refs in PR #140; acceptance reconciliation in `docs/acquisition-context.md`. |
+| #17 Acquisition-aware confidence | **Bounded evidence slice complete; remaining quantitative claims research-dependent** | PR #138/#139 delivered primitives, explicit applicability/refusals, validation receipt and QC evidence. Numeric noise floor/isolation purity requires declared background/transmission model and independent validation; no confidence/FDR claim. |
+| #18 Calibration/alignment/comparability | **Bounded vertical slice complete; broader scope optional/future** | PR #141 meets the issue's acceptance criteria for explicit anchors/residuals/profiles and refusal cases; file-level extraction, automatic correspondence, real calibrants and more alignment families remain future work. |
+| #19 Distribution/server.json/container | **Owner-blocked (registry auth); PyPI publication done** | 1.0.4 published with artifacts verified and ownership token; official registry interactive `mcp-publisher login github` / publish remains owner action; OCI publication deliberately deferred; 1.1.0 candidate metadata prepared. |
+| #51 Search-null floor design spike | **Research-dependent / deferred** | Blocked on held-out realistic decoy data and prespecified evaluation; production significance remains withdrawn. |
+| #59 Greedy-matching discrepancy | **Research investigation completed (separate draft PR #144)** | Bounded MassBank 2026.03 record and recommendation; production scorer unchanged; adopting matchms-compatible matching is an explicit owner scoring-policy change. |
+| #103 Signed embedding score policy | **Owner scientific-policy decision; not release-blocking** | Fail-closed `[0,1]` contract documented; alternatives (clamp/shift/signed contract/non-negative backend) require owner decision and tests before changing `msmcp.search.similarity.v1`; no silent transformation. |
 
-```
-invalid-publisher: valid token, but no corresponding publisher
-```
+## Scientific limitations
 
-The OIDC claims were:
+- **No analytical identification or false-discovery claim.** Search returns
+  uncalibrated similarity rankings; no production p-values, q-values or FDR
+  control. `msmcp.models.null_model` is offline research only.
+- **QC evidence is bounded support/applicability, not noise proof.** Centroid
+  arrays are retained features, not a noise-only population. No numeric noise
+  floor, SNR cutoff or isolation purity is estimated without declared,
+  validated background/transmission data.
+- **Acquisition context is source-declared.** Parsed declarations establish
+  parser fidelity only; absent fields remain absent, vendor/undelivered settings
+  are not inferred, and library entries without unified activation metadata stay
+  unknown.
+- **Calibration/comparability validation is synthetic ground truth plus real
+  fixture layouts.** No independent real calibrant anchor dataset is in the
+  repository; observed residual ranges are not confidence intervals and no
+  automatic correspondence or source mutation exists.
+- **Similarity validation is partial.** Greedy-rule discrepancies change
+  rankings on a bounded MassBank slice; agreement is not accuracy. Optional
+  foundation-model embeddings require real weights and fail closed without them.
+- **Interoperability is bounded.** MassFlow analytical readers are not
+  equivalent; ChromaMCP is specification-only; MassPilot integration is limited
+  to its pinned MS2 chromatogram adapter. No full cross-project validation is
+  claimed.
+- **Optional extras not re-qualified here.** RDKit, imaging MassFlow and scipy
+  paths were skipped in this core environment; their prior qualification records
+  and fail-closed contracts remain, and must be re-run when those extras change.
 
-- `repository`: `janusson/MSMCP`
-- `repository_owner`: `janusson`
-- `workflow_ref` / `job_workflow_ref`: `janusson/MSMCP/.github/workflows/publish.yml@refs/heads/main`
-- `environment`: `pypi`
+## Owner actions and release recommendation
 
-The GitHub environment `pypi` exists. `https://pypi.org/pypi/msmcp/json` returns
-404, so the project has never been created. This is a PyPI account configuration
-failure, not a build, test or package-content failure.
+1. Review and approve/merge the underlying draft PRs (#138–#142) or the
+   integration draft PR #143 (which contains them plus readiness reconciliation
+   and version 1.1.0 metadata). Do not merge without the owner's normal review.
+2. Decide and authorize the `1.1.0` tag and PyPI publish workflow; tag must match
+   packaged version `1.1.0`.
+3. After publication, verify the published artifacts and PyPI description contain
+   the `mcp-name: io.github.janusson/msmcp` token, then complete the interactive
+   `mcp-publisher login github` + `publish server.json` flow for issue #19 and
+   independently verify the registry entry.
+4. Decide the remaining scientific policy/research questions: #103 signed
+   embedding score policy, #59 matchms-compatible scoring policy (separate
+   draft PR #144 is evidence only), #17 quantitative noise/purity validation,
+   #18 broader file-level/real-calibrant scope, and #12/#51 significance work.
+5. Freeze features after acceptance; future changes should be limited to
+   correctness, security, compatibility and demonstrated user needs.
 
-**Exact account-level step required:** sign in to PyPI as the owner of `janusson`,
-open **Publishing → Add a new pending publisher** (or the project's *Publishing*
-settings if the project exists), and create:
-
-| Field | Value |
-|---|---|
-| PyPI project name | `msmcp` |
-| Owner | `janusson` |
-| Repository name | `MSMCP` |
-| Workflow name | `publish.yml` |
-| Environment name | `pypi` |
-
-The workflow name is the filename only, not `.github/workflows/publish.yml`.
-The environment name is lowercase `pypi`. Do not create an API token or add a
-long-lived secret: the workflow is intentionally token-free and OIDC-only.
-
-After that configuration, the publish path for this candidate is: merge the
-approved candidate, create the `1.0.2` tag on the merged commit, push the tag (or
-dispatch `publish.yml` with `tag: 1.0.2`), and confirm the publish job. None of
-those actions is performed by this task.
-
-## Website
-
-Repository `janusson/msmcp-site`, reconciled branch `release/site-1.0.2`:
-
-- Base `origin/main` @ `045130abda2dabf4eb6e271d821c65394c544e12`.
-- Tip `c7c3fa1bfb22d1b203e4b6330e07c2dcb19f9e33` (reconciliation + deployment checklist).
-- PR #2's conservative claims and workflow are preserved, reconciled with the
-  newer visual design and install-in-hero layout on main.
-- The historical q-value table, timings and real-acquisition transcript are
-  removed. The page now uses an explicitly illustrative workflow.
-- The page lists all 15 tools, shipped chromatogram extraction, the context gate,
-  the optional imaging boundary and source-install instructions.
-- `make all` passes: Astro check, Prettier, production build, and 38 static
-  contract checks (anchors, tool rows, claims, canonical metadata, robots,
-  sitemap, assets, link hygiene, no client script, no welded words).
-- `npm audit` reports 0 vulnerabilities after upgrading Astro to the patched
-  7.4 line and fixing the dev-only `fast-uri` advisory.
-- Desktop (1440 px) and mobile (390 px) renders were checked in headless Chromium:
-  no document-level horizontal overflow, navigation reaches every section, and
-  the full page renders with the existing visual design.
-- Cross-links verified: `github.com/janusson/MSMCP`, `github.com/janusson`,
-  `www.ericjanusson.ca`, `msmcp.dev` canonical/OG, `docs.astral.sh`, Google Fonts.
-- Deployment will happen only after an authorised merge to site `main`. The site
-  deployment checklist is `SITE_DEPLOYMENT_CHECKLIST.md` on the site branch.
-
-## Known follow-ups (recorded, not part of this release)
-
-1. **Optional-dependency paths are never exercised.** `rdkit`, `massflow`, `torch`
-   and `dreams` are absent from every environment used here, so 18 tests skip and
-   the `chem`, `imaging` and `ml` extras are unqualified. A matrix job per extra
-   is the obvious fix; it is deliberately not added here.
-2. **Resource leaks in tests.** `pytest -W always::ResourceWarning` reports 38
-   warnings on the current suite, all pre-existing and none affecting results:
-   19 unclosed SQLite connections from
-   `tests/test_library.py::TestSQLiteLibraryProvider::test_peak_batches_respect_sqlite_variable_limit`,
-   and unclosed gzip `FileIO` handles behind the compressed-input tests in
-   `test_mgf.py`, `test_mzml.py`, `test_security.py`, `test_library.py` and
-   `test_zed_config.py`. They surface late under a runner that treats warnings
-   as errors.
-3. **Coverage is diagnostic only.** The suite covers 91% of `src/msmcp`
-   (`mzml.py` 82%, `models/backends.py` 84%, `tools/chem.py` 88%). No threshold is
-   enforced, deliberately: boundary and scientific correctness matter more than a
-   number, and a threshold invites tests written to clear it.
-
-## Remaining blockers and risks
-
-1. **PyPI publication.** The merge and the `1.0.2` tag are done; the upload is
-   not. It needs the account-level trusted publisher below, and an approval of
-   the `pypi` environment deployment.
-2. **PyPI pending publisher.** The invalid-publisher error cannot be fixed from
-   the repository; the account-level publisher above must be created by the owner.
-3. **Diagnostic detail over MCP.** The SDK masks exception text in `is_error`
-   results. Structured failure status is visible, but the exact reason is only on
-   stderr. This should be addressed in a follow-up if clients need the text.
-4. **Scientific scope.** Search is similarity-ranked, not a calibrated
-   identification or FDR procedure. Context gating depends on metadata the source
-   declares; missing context is labelled unknown rather than inferred.
-5. **Optional capabilities.** imzML, real embedding weights, remote transport and
-   durable jobs are not qualified by this candidate. The optional extras
-   (`rdkit`, `torch`, `massflow`) are not installed by a default `pip install`
-   and are not audited as a set; as of 2026-11-09 no advisory was open against
-   them on the default branch either. The candidate does not claim a
-   dependency-security audit beyond the core install.
-6. **Default-branch security read-back.** Dated observation, not a guarantee: on
-   2026-11-09 GitHub reported **0 open** Dependabot alerts on `main` (75 fixed, 0
-   dismissed), which closes the 59-open figure (5 critical, 24 high, 27 medium,
-   3 low) recorded earlier. On the same date `pip-audit` against the 37-package
-   runtime closure installed from the published wheel reported no known
-   vulnerabilities. Both are readings of that moment: a later advisory against
-   one of those versions would not be reflected here, and this does not extend
-   to the optional extras, which were not audited as a set.
-7. **Website deploy trigger.** Merging the site branch to `main` triggers the
-   existing Pages workflow by design; do not merge until the owner approves the
-   deployment.
-
-## Recommendation
-
-**CONDITIONAL GO for the scoped, similarity-only 1.0.2 candidate after current PR #82 hosted checks and owner approval.** PR #86 is integrated at the qualified code tree; local gates, reproducible artifacts and fresh installed-client tests pass. Production search has no calibrated p/q/FDR claims. Optional extras, experimental significance inference, and MassPilot integration remain outside the validated release scope.
-
-**NO-GO for tagging, PyPI publication, or website deployment until separately authorized.** The owner must verify PyPI Trusted Publisher registration (`msmcp` / `janusson` / `MSMCP` / `publish.yml` / environment `pypi`) and GitHub environment protection; neither can be confirmed from repository source.
-
-## Draft review artefacts
-
-- MSMCP release PR: https://github.com/janusson/MSMCP/pull/82
-  - PR #86 was merged into `release/1.0.2-candidate` at `e9a1599402143dd211fa64adb2b3f260ea574836`; its tree matched the qualified source tree.
-  - Hosted run [41253058734](https://github.com/janusson/MSMCP/actions/runs/41253058734): `gate` passed on the post-merge candidate code tree. PR #82's live head and any later documentation-only check must be verified directly on GitHub before owner approval.
-  - Current local gates: `make lint` passed; `make test` 772 passed / 18 skipped / 1 deselected; `make eval` 119/120 passed with the optional DreaMS skip.
-  - Current artifact hashes and installed MCP evidence are in the qualification report above; the lower historical receipts in earlier versions of this document are superseded.
-- Site draft PR: https://github.com/janusson/msmcp-site/pull/3
-  - CI run 40430041353: `Gate` passed (16s), `Build` passed (21s), `Deploy`
-    skipped as designed for a pull request
-- Site deployment checklist: `SITE_DEPLOYMENT_CHECKLIST.md` on the site branch
-
-## Stop point
-
-PR #82 remains open for final owner review. PR #86 is integrated; no merge to `main`, release tag, PyPI upload, publishing workflow dispatch, or website deployment has been performed.
+**Recommendation: CONDITIONAL GO** for `msmcp 1.1.0` — all local/hosted software
+gates and installed-package qualifications passed on the candidate, and the
+remaining items are owner approvals, external/upstream dependencies, or
+research/optional scope rather than unrepaired critical production defects.
