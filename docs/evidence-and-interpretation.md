@@ -31,6 +31,21 @@ QC metrics are descriptive summaries over the provided spectra. They describe th
   explicit statuses. See
   `docs/science/acquisition-evidence-followup.md` for definitions and required
   additional data.
+- **Background characterization requires declared background samples.**
+  Recorded centroid peaks and undeclared profile samples are never treated as a
+  background population; the deterministic estimator primitives return
+  `not_applicable_*` and no `median + k*scale` threshold. QC reports the
+  applicability statuses only, and synthetic estimator comparison is software
+  validation, not instrument-noise validation
+  (`validation/background-estimators-17.json`).
+- **Diagnostic coincidence detail is separate from support.** Mass error,
+  intensity fraction, applicability and acquisition context are reported per
+  nearest observed coincidence; without a declared background model, background
+  support is explicitly not evaluated and no identification is implied.
+- **Isolation interference reports observed other peaks in the declared window.**
+  Counts, observed intensity fraction and nearest-other-peak distance are
+  window-occupancy observations under an equal-transmission assumption, not
+  transmitted-ion purity.
 
 ## Provenance
 

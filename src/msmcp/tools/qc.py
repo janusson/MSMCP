@@ -18,6 +18,10 @@ from msmcp.acquisition_evidence import (
     AcquisitionEvidenceTracker,
     SpectrumEvidence,
 )
+from msmcp.background_evidence import (
+    DiagnosticSpectrumEvidence,
+    diagnostic_spectrum_evidence,
+)
 from msmcp.errors import MalformedFileError
 from msmcp.instruments import (
     DEFAULT_INSTRUMENT_CLASS,
@@ -170,8 +174,7 @@ def _intensity_distribution_report(
     lines = [
         "### Observed Peak-Intensity Distribution",
         "",
-        f"Finite positive intensity values were present in {applicable}/{len(summaries)} "
-        "analysed spectra.",
+        f"Finite positive intensities in {applicable}/{len(summaries)} spectra.",
         "",
         "| Spectrum index | MS level | Representation | Positive / total | Zero | Negative | "
         "Non-finite | Median positive | Unscaled MAD | Applicability |",
@@ -211,18 +214,14 @@ def _intensity_distribution_report(
     lines.extend(
         [
             "",
-            "For each spectrum, the median and raw (unscaled) median absolute deviation "
-            "are computed over finite intensities > 0 only. Zero, negative, and "
-            "non-finite values are excluded from those statistics and counted above. "
-            "Intensity scale and units are source-dependent; MSMCP does not rescale "
-            "them or infer whether the source pre-normalised them.",
-            "These are descriptive statistics of recorded array values, not a noise "
-            "floor, calibrated SNR, threshold, or cross-acquisition quality score. "
-            "No k·MAD cutoff is applied. Sparse, zero-censored, or highly skewed peak "
-            "lists can have MAD=0 or otherwise misleading distributions.",
-            f"Metric provenance: finite-positive filter (>0); median; unscaled MAD; "
-            f"{_MAX_INTENSITY_ROWS}-row display cap; calculations cover all "
-            f"{len(summaries)} analysed spectra.",
+            "Median and raw (unscaled) MAD use finite intensities > 0 only; zero, "
+            "negative and non-finite values are excluded and counted. Scale/units "
+            "are source-dependent and not rescaled or assumed normalised.",
+            "Descriptive statistics of recorded values, not a noise floor, calibrated "
+            "SNR, threshold or cross-acquisition score; No k·MAD cutoff is applied; "
+            "sparse/zero-censored/skewed lists can give MAD=0.",
+            f"Provenance: >0 filter; median; unscaled MAD; "
+            f"{_MAX_INTENSITY_ROWS}-row cap; all {len(summaries)} analysed spectra.",
         ]
     )
     return "\n".join(lines)
@@ -253,10 +252,9 @@ def _isolation_window_report(
     if n_unusable:
         lines.append(f"Unusable non-finite/non-positive width values: {n_unusable}.")
     lines.append(
-        "This is the existing scalar from the first complete isolation-window entry "
-        "(lower + upper offset); it is not the isolation target or the raw offset "
-        "pair. Width alone gives no co-isolated ion abundances, so purity is "
-        "not estimated."
+        "Existing scalar from first complete isolation-window entry (lower + upper "
+        "offset); not the isolation target or the raw offset pair. Width gives no "
+        "co-isolated abundances; purity is not estimated."
     )
     return "\n".join(lines)
 
@@ -305,7 +303,8 @@ def _acquisition_evidence_report(evidence: list[SpectrumEvidence]) -> str:
         f"Noise floor not estimated (no numeric floor or k*MAD): representation "
         f"{_count_summary(representation_counts)}; statuses "
         f"{_count_summary(noise_counts)}. Centroid=retained features; profile=no "
-        "validated noise-only model; unknown=ambiguous.",
+        "validated noise-only model; unknown=ambiguous. No declared background "
+        "samples; median+k*scale threshold not evaluated.",
         f"Fragment region (centroid MS/MS m/z < unambiguous precursor): evaluated "
         f"{fragment_evaluated}/{len(evidence)}; statuses "
         f"{_count_summary(fragment_counts)}; not authenticity.",
@@ -370,6 +369,10 @@ def _acquisition_evidence_report(evidence: list[SpectrumEvidence]) -> str:
                 f"peak={_fmt_optional(isolation.precursor_peak_mz, '.4f')}"
                 f"(res={_fmt_optional(isolation.precursor_peak_residual_da, '+.4f')}) "
                 f"frac={_fmt_optional(isolation.precursor_intensity_fraction)} "
+                f"other={isolation.other_window_peak_count} "
+                f"other_frac={_fmt_optional(isolation.other_window_intensity_fraction)} "
+                f"nearest_other={isolation.nearest_other_peak_status}"
+                f"(d={_fmt_optional(isolation.nearest_other_peak_distance_da, '.3f')}) "
                 f"assoc={isolation.association} "
                 f"tx={isolation.transmission.status} "
                 f"declared={declared_text}"
@@ -388,8 +391,8 @@ def _acquisition_evidence_report(evidence: list[SpectrumEvidence]) -> str:
                 "from per-spectrum rows; summary counts cover all analysed spectra."
             )
     lines.append(
-        "Definitions: docs/science/acquisition-evidence-followup.md; no purity "
-        "score or confidence/ranking/FDR change."
+        "Definitions: docs/science/acquisition-evidence-followup.md; no purity/"
+        "confidence/ranking/FDR change."
     )
     return "\n".join(lines)
 
@@ -455,12 +458,11 @@ def _diagnostic_fragment_report(
     lines = [
         "### Observed Diagnostic m/z Matches",
         "",
-        f"Presence is a finite positive m/z with finite positive intensity within ±{tolerance:g} Da of the "
-        "theoretical m/z.",
-        "A positive match is an observed feature only. It is not noise-supported "
-        "fragment evidence and is not a compound identification; background and interference can also match.",
-        "Match frequency is a fraction of eligible spectra with a catalogue m/z "
-        "coincidence, not an identification probability.",
+        f"Presence: finite positive m/z and intensity within ±{tolerance:g} Da of "
+        "the theoretical m/z. A match is an observed feature only: not noise-supported "
+        "fragment evidence and not a compound identification (background and "
+        "interference can match). Frequency is eligible-spectra coincidences, not "
+        "an identification probability.",
     ]
     if not_applicable_message is not None:
         lines.extend(["", not_applicable_message])
@@ -484,26 +486,83 @@ def _diagnostic_fragment_report(
     return "\n".join(lines)
 
 
+def _diagnostic_detail_report(details: list[DiagnosticSpectrumEvidence]) -> str:
+    """Observed diagnostic coincidence detail; never background support or identity."""
+    lines = [
+        "#### Diagnostic Match Detail (observed nearest peak; not identity; "
+        "background support not evaluated without a declared model)"
+    ]
+    if not details:
+        lines.append("No eligible spectra were available for diagnostic detail.")
+        return "\n".join(lines)
+    status_counts = Counter(item.status for item in details)
+    representation_counts = Counter(item.representation_status for item in details)
+    context_counts = Counter(
+        item.acquisition_context or "not_stated" for item in details
+    )
+    matched: list[tuple[DiagnosticSpectrumEvidence, Any]] = [
+        (item, observation)
+        for item in details
+        for observation in item.observations
+        if observation.match_status == "matched_nearest_peak"
+    ]
+    ties = sum(
+        1
+        for item in details
+        for observation in item.observations
+        if observation.match_status == "ambiguous_nearest_peak_tie"
+    )
+    lines.append(
+        f"Applicability: spectra={len(details)} statuses "
+        f"{_count_summary(status_counts)}; repr={_count_summary(representation_counts)}; "
+        f"ctx={_count_summary(context_counts)}; matches={len(matched)}; ties={ties}."
+    )
+    if not matched:
+        lines.append("No attributable diagnostic m/z coincidences were observed.")
+        return "\n".join(lines)
+    for item, obs in matched[:6]:
+        index = "?" if item.spectrum_index is None else str(item.spectrum_index)
+        context = item.acquisition_context or "not_stated"
+        error_text = (
+            f"{obs.signed_mass_error_da:+.4f}Da ({obs.abs_mass_error_ppm:.1f}ppm)"
+            if obs.signed_mass_error_da is not None
+            and obs.abs_mass_error_ppm is not None
+            else "N/A"
+        )
+        intensity_text = (
+            f"{_fmt_optional(obs.intensity)} "
+            f"(frac={_fmt_optional(obs.intensity_fraction)})"
+        )
+        lines.append(
+            f"#{index} {obs.label}: ref={obs.reference_mz:.4f} "
+            f"obs={_fmt_optional(obs.matched_mz, '.4f')} err={error_text} "
+            f"I={intensity_text} ctx={context} bg={obs.background_support_status}"
+        )
+    if len(matched) > 6:
+        lines.append(
+            f"{len(matched) - 6} additional matched observations omitted from the "
+            "display cap."
+        )
+    return "\n".join(lines)
+
+
 def _interpretation_limits_report() -> str:
     """Separate observed features from unsupported chemical or noise claims."""
     return "\n".join(
         [
             "### Metric Provenance and Inference Limits",
             "",
-            "The statements below apply to the metrics for the processed subset and "
-            "source/reader named above.",
+            "Applies to the processed subset and source/reader named above.",
             "",
-            "- The intensity table describes recorded values; it does not estimate "
-            "background noise or calibrated SNR; noise-floor applicability is reported "
-            "by representation.",
-            "- Diagnostic entries and fragment-region observations are positive finite "
+            "- Intensity rows describe recorded values; not background noise or "
+            "calibrated SNR; noise-floor applicability is reported by representation.",
+            "- Diagnostic entries and fragment-region observations are finite-positive "
             "m/z coincidences/recorded peaks, not noise-supported detections or "
             "identification.",
-            "- Isolation purity is not estimated. An isolation-window width alone does "
-            "not report co-isolated abundance; observed MS1 window composition assumes "
-            "equal transmission; MS level alone does not establish an activation pathway.",
-            "- No identification confidence, probability, or false-discovery rate "
-            "is calculated by this QC report.",
+            "- Isolation purity is not estimated. Width alone gives no co-isolated "
+            "abundance; observed MS1 window composition assumes equal transmission; "
+            "MS level does not establish an activation pathway.",
+            "- No identification confidence, probability or FDR is calculated here.",
         ]
     )
 
@@ -592,6 +651,8 @@ def register_tools(mcp: Any) -> None:
         n_invalid_level = 0
         diag_masks_ms2: list[int] = []
         diag_masks_unknown: list[int] = []
+        diag_details_ms2: list[DiagnosticSpectrumEvidence] = []
+        diag_details_unknown: list[DiagnosticSpectrumEvidence] = []
         spectra = source.iter_spectra()
         try:
             for spectrum in itertools.islice(spectra, spectrum_limit):
@@ -619,11 +680,39 @@ def register_tools(mcp: Any) -> None:
                             spectrum.mz, spectrum.intensity, diagnostic_tolerance
                         )
                     )
+                    diag_details_ms2.append(
+                        diagnostic_spectrum_evidence(
+                            spectrum.mz,
+                            spectrum.intensity,
+                            catalogue=_DIAGNOSTIC_IONS,
+                            tolerance_da=diagnostic_tolerance,
+                            ms_level=level,
+                            representation=spectrum.representation,
+                            acquisition_context=activation_summary(
+                                spectrum.acquisition
+                            ),
+                            spectrum_index=spectrum.index,
+                        )
+                    )
                 elif level is None:
                     n_unknown_level += 1
                     diag_masks_unknown.append(
                         _diagnostic_mask(
                             spectrum.mz, spectrum.intensity, diagnostic_tolerance
+                        )
+                    )
+                    diag_details_unknown.append(
+                        diagnostic_spectrum_evidence(
+                            spectrum.mz,
+                            spectrum.intensity,
+                            catalogue=_DIAGNOSTIC_IONS,
+                            tolerance_da=diagnostic_tolerance,
+                            ms_level=None,
+                            representation=spectrum.representation,
+                            acquisition_context=activation_summary(
+                                spectrum.acquisition
+                            ),
+                            spectrum_index=spectrum.index,
                         )
                     )
                 else:
@@ -690,10 +779,12 @@ def register_tools(mcp: Any) -> None:
         not_applicable_message: str | None = None
         context_note: str | None = None
         diag_report_masks: list[int] = []
+        diag_report_details: list[DiagnosticSpectrumEvidence] = []
         n_diag_evaluated: int = 0
 
         if n_ms2_plus > 0:
             diag_report_masks = diag_masks_ms2
+            diag_report_details = diag_details_ms2
             n_diag_evaluated = n_ms2_plus
             excluded = []
             if n_ms1:
@@ -710,6 +801,7 @@ def register_tools(mcp: Any) -> None:
             context_note += "."
         elif n_unknown_level > 0:
             diag_report_masks = diag_masks_unknown
+            diag_report_details = diag_details_unknown
             n_diag_evaluated = n_unknown_level
             excluded = []
             if n_ms1:
@@ -760,6 +852,8 @@ def register_tools(mcp: Any) -> None:
                 *(f"{count} x {label}" for label, count in activation_counts.items()),
                 "",
                 diag_report,
+                "",
+                _diagnostic_detail_report(diag_report_details),
                 "",
                 _isolation_window_report(
                     isolation_windows,

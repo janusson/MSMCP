@@ -974,12 +974,54 @@ def test_qc_report_surfaces_bounded_evidence_and_limits(
     assert "observed_ms1_window_composition" in report
     assert "explicit_spectrum_ref" in report
     assert "frac=0.6" in report
+    assert "other=3" in report
+    assert "other_frac=0.4" in report
+    assert "nearest_other=nearest_other_peak_tie" in report
+    assert "#### Diagnostic Match Detail" in report
+    assert "No attributable diagnostic m/z coincidences were observed." in report
     assert "declared=0.4200" in report
     assert "tx=declared_without_mz_resolved_window_profile" in report
     assert "equal-transmission assumption" in report
     assert "Isolation purity is not estimated" in report
     assert "not confidence or purity" in report
     assert "Signal-to-Noise Ratio" not in report
+
+
+def test_qc_diagnostic_detail_reports_error_intensity_and_context(
+    tmp_path: Path,
+    qc_tools: dict[str, Callable[..., str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = tmp_path / "diagnostic.mzML"
+    _write(
+        path,
+        [
+            {
+                "index": 0,
+                "id": "scan=0",
+                "ms_level": 2,
+                "representation": "centroid",
+                "polarity": "positive",
+                "rt_min": 1.0,
+                "peaks": [(136.08, 25.0), (300.0, 75.0)],
+                "precursor": {
+                    "target": 300.0,
+                    "lower": 1.0,
+                    "upper": 1.0,
+                    "selected_ions": [{"mz": 300.0}],
+                },
+            }
+        ],
+    )
+    monkeypatch.setattr(qc, "DEFAULT_POLICY", SecurityPolicy(allowed_root=tmp_path))
+    report = qc_tools["generate_qc_summary"](str(path))
+    # 136.08 - 136.0757 = +0.0043 Da; +/-0.0043/136.0757*1e6 = 31.6 ppm.
+    assert "#0 Tyrosine immonium: ref=136.0757 obs=136.0800" in report
+    assert "err=+0.0043Da (31.6ppm)" in report
+    assert "I=25 (frac=0.25)" in report
+    assert "ctx=beam-type CID" in report
+    assert "bg=not_evaluated_no_declared_background_model" in report
+    assert "without a declared model" in report
 
 
 def test_qc_report_surfaces_profile_noise_floor_unsupported(

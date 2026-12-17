@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, fields, is_dataclass
 from typing import Any
 
@@ -105,8 +105,33 @@ class IsolationEvidence:
     window_peak_count: int | None = None
     window_total_intensity: float | None = None
     precursor_intensity_fraction: float | None = None
+    other_window_peak_count: int | None = None
+    other_window_intensity: float | None = None
+    other_window_intensity_fraction: float | None = None
+    nearest_other_peak_status: str | None = None
+    nearest_other_peak_mz: float | None = None
+    nearest_other_peak_distance_da: float | None = None
+    nearest_other_peak_intensity: float | None = None
     transmission: TransmissionEvidence = TransmissionEvidence("not_stated")
     declared_purity: DeclaredPurity = DeclaredPurity("absent", None)
+
+
+@dataclass(frozen=True, slots=True)
+class IsolationInterferenceEvidence:
+    """Observed other peaks in a declared isolation window; never purity."""
+
+    status: str
+    window_peak_count: int
+    precursor_peak_mz: float | None
+    precursor_peak_intensity: float | None
+    window_total_intensity: float | None
+    other_window_peak_count: int | None
+    other_window_intensity: float | None
+    other_window_intensity_fraction: float | None
+    nearest_other_peak_status: str
+    nearest_other_peak_mz: float | None
+    nearest_other_peak_distance_da: float | None
+    nearest_other_peak_intensity: float | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -378,6 +403,122 @@ def _transmission(context: InstrumentContext | None) -> TransmissionEvidence:
     if not terms:
         return TransmissionEvidence("not_stated")
     return TransmissionEvidence("declared_without_mz_resolved_window_profile", terms)
+
+
+def isolation_interference_evidence(
+    window_mz: Sequence[float] | np.ndarray,
+    window_intensity: Sequence[float] | np.ndarray,
+    *,
+    precursor_index: int,
+    precursor_mz: float,
+) -> IsolationInterferenceEvidence:
+    """Describe observed co-window peaks without asserting transmitted purity.
+
+    *window_mz* and *window_intensity* are already-limited peaks inside the
+    declared isolation bounds.  The precursor peak is identified by
+    *precursor_index*.  Fractions are observed MS1 intensity fractions under
+    an unverified equal-response/equal-transmission assumption.
+    """
+    mz = np.asarray(window_mz, dtype=np.float64).reshape(-1)
+    intensity = np.asarray(window_intensity, dtype=np.float64).reshape(-1)
+    if mz.size != intensity.size:
+        return IsolationInterferenceEvidence(
+            "not_evaluated_invalid_window_arrays",
+            int(max(mz.size, intensity.size)),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            "not_evaluated",
+            None,
+            None,
+            None,
+        )
+    if mz.size == 0:
+        return IsolationInterferenceEvidence(
+            "no_peaks_in_window",
+            0,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            "no_peaks",
+            None,
+            None,
+            None,
+        )
+    valid = np.isfinite(mz) & np.isfinite(intensity) & (mz > 0.0) & (intensity > 0.0)
+    if not np.all(valid) or not (0 <= precursor_index < mz.size):
+        return IsolationInterferenceEvidence(
+            "not_evaluated_invalid_window_peaks_or_index",
+            int(mz.size),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            "not_evaluated",
+            None,
+            None,
+            None,
+        )
+    total = math.fsum(float(value) for value in intensity)
+    precursor_peak_mz = float(mz[precursor_index])
+    precursor_peak_intensity = float(intensity[precursor_index])
+    other_mask = np.ones(mz.size, dtype=bool)
+    other_mask[precursor_index] = False
+    other_count = int(np.count_nonzero(other_mask))
+    other_intensity = math.fsum(float(value) for value in intensity[other_mask])
+    other_fraction = (
+        other_intensity / total if total > 0.0 and math.isfinite(total) else None
+    )
+    if other_count == 0:
+        return IsolationInterferenceEvidence(
+            "observed_window_occupancy_no_other_peaks",
+            int(mz.size),
+            precursor_peak_mz,
+            precursor_peak_intensity,
+            total,
+            0,
+            0.0,
+            0.0 if other_fraction is not None else None,
+            "no_other_peaks",
+            None,
+            None,
+            None,
+        )
+    other_mz = mz[other_mask]
+    other_int = intensity[other_mask]
+    distances = np.abs(other_mz - precursor_mz)
+    minimum = float(np.min(distances))
+    nearest = np.flatnonzero(distances == minimum)
+    if nearest.size != 1:
+        nearest_status = "nearest_other_peak_tie"
+        nearest_mz: float | None = None
+        nearest_intensity: float | None = None
+    else:
+        nearest_status = "nearest_other_peak_unique"
+        nearest_mz = float(other_mz[int(nearest[0])])
+        nearest_intensity = float(other_int[int(nearest[0])])
+    return IsolationInterferenceEvidence(
+        "observed_window_interference",
+        int(mz.size),
+        precursor_peak_mz,
+        precursor_peak_intensity,
+        total,
+        other_count,
+        other_intensity,
+        other_fraction,
+        nearest_status,
+        nearest_mz,
+        minimum,
+        nearest_intensity,
+    )
 
 
 class AcquisitionEvidenceTracker:
@@ -708,6 +849,12 @@ class AcquisitionEvidenceTracker:
         fraction = (
             peak_intensity / total if total > 0.0 and math.isfinite(total) else None
         )
+        interference = isolation_interference_evidence(
+            window_mz,
+            window_intensity,
+            precursor_index=nearest_index,
+            precursor_mz=resolution.mz,
+        )
         return result(
             "observed_ms1_window_composition",
             association=association,
@@ -721,4 +868,15 @@ class AcquisitionEvidenceTracker:
             window_peak_count=int(window_mz.size),
             window_total_intensity=total,
             precursor_intensity_fraction=fraction,
+            other_window_peak_count=interference.other_window_peak_count,
+            other_window_intensity=interference.other_window_intensity,
+            other_window_intensity_fraction=(
+                interference.other_window_intensity_fraction
+            ),
+            nearest_other_peak_status=interference.nearest_other_peak_status,
+            nearest_other_peak_mz=interference.nearest_other_peak_mz,
+            nearest_other_peak_distance_da=(
+                interference.nearest_other_peak_distance_da
+            ),
+            nearest_other_peak_intensity=(interference.nearest_other_peak_intensity),
         )
