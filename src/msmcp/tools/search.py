@@ -56,6 +56,7 @@ from msmcp.errors import (
     UnsupportedSearchMSLevelError,
 )
 from msmcp.execution import (
+    JobExecutor,
     JobStatusSnapshot,
     LocalAsyncExecutor,
     UnknownJobError,
@@ -1582,13 +1583,43 @@ def _search_provenance(
 # ======================================================================
 # Execution
 # ======================================================================
-_EXECUTOR = LocalAsyncExecutor()
+def _default_executor() -> JobExecutor:
+    """Build the process-wide executor selected by the environment.
+
+    The zero-infrastructure in-process executor remains the default.  Setting
+    ``MSMCP_JOB_DB`` to a local path opts into the optional SQLite record store
+    so settled jobs survive a server restart; interrupted work is reported as
+    failed and is never silently resumed.
+    """
+    db_path = os.environ.get("MSMCP_JOB_DB")
+    if db_path:
+        from msmcp.execution.sqlite_executor import SqliteJobExecutor
+
+        return SqliteJobExecutor(db_path)
+    return LocalAsyncExecutor()
+
+
+_EXECUTOR: JobExecutor = _default_executor()
 """The process-wide executor that runs library searches.
 
 Only the :class:`~msmcp.execution.executor.JobExecutor` interface is used, so
 this can be swapped for a process-based or orchestrated implementation without
 touching the tools below.
 """
+
+
+def get_executor() -> JobExecutor:
+    """Return the executor currently configured for library searches."""
+    return _EXECUTOR
+
+
+def set_executor(executor: JobExecutor) -> None:
+    """Replace the executor used for library searches (tests/embedding)."""
+    if not isinstance(executor, JobExecutor):
+        raise TypeError("executor must be a JobExecutor")
+    global _EXECUTOR
+    _EXECUTOR = executor
+
 
 _TERMINAL = frozenset({"completed", "failed", "cancelled"})
 
@@ -2154,6 +2185,16 @@ def register_tools(mcp: Any) -> None:
         try:
             snapshot = _EXECUTOR.status(job_id)
         except UnknownJobError:
+            if getattr(_EXECUTOR, "durable", False):
+                return (
+                    f"❌ **Failed (not found)** — no search job `{job_id}` exists "
+                    f"in the durable job store.\n\n"
+                    f"It may never have been submitted, may have been forgotten, "
+                    f"or its retention period expired.  A job interrupted by a "
+                    f"server restart is reported as `failed` with an explicit "
+                    f"not-resumed message; if this ID is absent, re-dispatch it "
+                    f"with `search_library`."
+                )
             return (
                 f"❌ **Failed (not found)** — no search job `{job_id}` exists "
                 f"in this server process.\n\n"

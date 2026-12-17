@@ -43,6 +43,11 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 - **What it cannot do.** The scan is exhaustive, so its cost stays linear in
   library size. Production search reports similarity rankings without calibrated
   p-values, q-values, or false-discovery-rate control.
+- **Optional durable job records (#6).** The default executor remains the
+  zero-infrastructure in-process `LocalAsyncExecutor`; setting `MSMCP_JOB_DB`
+  selects local SQLite `SqliteJobExecutor`, preserving settled reports/results
+  across restart and reporting interrupted work as failed (never resumed). See
+  [`VALIDATION_EXECUTION_6_7.md`](../VALIDATION_EXECUTION_6_7.md).
 
 ---
 
@@ -81,7 +86,7 @@ and this repository has already been bitten by exactly that.
 | `#18` calibration, alignment, comparability tools | First vertical slice integrated in the 1.1.0 candidate (`assess_acquisition_comparability`); file-level extraction, automatic anchor correspondence and real calibrant validation remain future work. |
 | `#12`, `#51` calibrated significance, identification confidence, FDR estimation | Deferred beyond v1.1 by explicit scope decision. Restoration needs independently confirmed identities and held-out validation; see `ARCHITECTURE.md`. Research questions, not release work. |
 | `#3` whole-slide imzML benchmark | Measured and bounded in the 1.1.0 candidate (`MSMCP_MAX_IMZML_PIXELS` ceiling and benchmark receipt). |
-| `#6` durable job execution | `ARCHITECTURE.md` files it under *Future extension (not v1.0)*; `JobExecutor` is the seam. |
+| `#6` durable job execution | Optional local SQLite durable records implemented (`MSMCP_JOB_DB`, `SqliteJobExecutor`); default remains zero-infrastructure `LocalAsyncExecutor`; interrupted work is reported failed, never falsely resumed. |
 | `#19` distribution: `server.json`, container, release signing | PyPI publication (1.0.4) and the validated registry manifest/ownership token/offline install docs are done; official MCP Registry registration awaits owner interactive authentication. Container publication is not justified now (see [`distribution.md`](distribution.md)); release signing remains separate. |
 
 ---
@@ -119,7 +124,7 @@ todo column will re-propose them, which is why they are listed here instead.
 
 | Issue | Waiting on |
 |---|---|
-| `#7` | the `mcp` SDK dispatching `tasks/*` |
+| `#7` | official Python `mcp` SDK dispatching `tasks/*` or shipping the `io.modelcontextprotocol/tasks` extension receiver (see `validation/mcp_tasks_readiness.py`) |
 | `#9` | upstream publishing public LSM-MS2 inference weights |
 | `#10` | MassFlow shipping an equivalent mzML/MGF reader (analytical `main` `cd1bbc8` still drops MS1 and acquisition context; see `docs/massflow-interop.md`) |
 | `#19` | Owner interactive `mcp-publisher login github` / registry publication (PyPI 1.0.4 is published; no registry entry yet) |

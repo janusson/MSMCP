@@ -63,28 +63,32 @@ class JobExecutor(ABC):
     def shutdown(self) -> None: ...
 ```
 
-v1.0 ships `LocalAsyncExecutor`: CPU-bound work dispatched with `asyncio.to_thread`, bounded by a semaphore (`max_concurrency`, default 4), with a one-hour TTL on finished records. No external service, daemon or database is involved.
+v1.0 ships `LocalAsyncExecutor` as the default: CPU-bound work dispatched with `asyncio.to_thread`, bounded by a semaphore (`max_concurrency`, default 4), with a one-hour TTL on finished records. No external service or daemon is involved; setting `MSMCP_JOB_DB` optionally selects the local SQLite record store (`SqliteJobExecutor`).
 
 - The dispatcher (`search_library`) resolves the real query peaks, then `submit`s the scan and returns a job ID immediately.
 - The poller (`check_search_status`) reads the snapshot: `queued`/`running` → a wait message, `completed` → the full report **once** and a short digest on every later poll (`full_report=True` re-requests the report itself), `failed` → fixed recovery guidance or a generic internal error (the full diagnostic stays in the server log), `cancelled` → confirmation that partial work was discarded.
-- A job the executor no longer knows about (a restart, or after its TTL) is reported as a **terminal failure**, never as an ambiguous pending state a client could spin on.
+- A job the executor no longer knows about (a restart, or after its TTL) is reported as a **terminal failure**, never as an ambiguous pending state a client could spin on. By default that state is in-memory; setting `MSMCP_JOB_DB=/path/to/jobs.sqlite` selects `SqliteJobExecutor`, preserving settled reports/results across restart and reporting interrupted in-flight jobs as failed (not resumed).
 
-**Statuses are MCP task statuses** (`working` / `completed` / `failed` / `cancelled`), and `JobStatusSnapshot.to_task_dict()` renders a snapshot into the shape of an MCP `Task`. The SDK the committed `uv.lock` resolves (`mcp` 2.3.0) exposes generic extension request registration and capability advertisement, but does not provide MSMCP with a Tasks-specific adapter. MSMCP exposes job semantics through its own polling tool and keeps the wire representation aligned with the MCP `Task` shape; implementing the Tasks extension remains roadmap issue #7.
+**Statuses are MCP task statuses** (`working` / `completed` / `failed` / `cancelled`), and `JobStatusSnapshot.to_task_dict()` renders a snapshot into the shape of an MCP `Task`. The SDK the committed `uv.lock` resolves (`mcp` 2.3.0) exposes generic extension request registration and capability advertisement, but does not dispatch `tasks/*` or provide a Python Tasks-specific adapter. MSMCP exposes job semantics through its own polling tool and keeps the wire representation aligned with the MCP `Task` shape; the native Tasks adapter remains deferred (roadmap issue #7) pending installed-SDK support.
 
-The readiness check exercises those extension hooks rather than inspecting core request unions, because Tasks are intentionally an extension:
-`tests/test_server_contract.py::test_installed_sdk_can_register_and_advertise_extension_requests`. Run it with:
+The repeatable readiness check is `validation/mcp_tasks_readiness.py` (guarded by
+`tests/test_mcp_tasks_readiness.py`): it inspects the installed SDK's actual
+request/result dispatch tables and checks for an official Python Tasks
+extension/package, as well as exercising raw `tasks/*` requests over stdio.
+Run:
 
 ```bash
-uv run pytest tests/test_server_contract.py -q
+uv run python validation/mcp_tasks_readiness.py
+uv run pytest tests/test_mcp_tasks_readiness.py tests/test_server_contract.py -q
 ```
 
-If that test fails after an SDK upgrade, revisit the extension adapter plan for
-#7 before upgrading the release. Passing confirms that the generic hooks remain
-available; it does not mean MSMCP has implemented the Tasks extension.
+If the readiness check flips or its guard fails after an SDK upgrade, revisit
+the Tasks adapter plan for #7 before upgrading the release. Passing confirms
+current SDK dispatch lacks Tasks; it does not mean MSMCP has implemented them.
 
 **Cancellation is honest about its limits:** a worker thread cannot be interrupted, so cancelling marks the job terminal and *discards* its output. A caller that sees `cancelled` never sees a partial result. A running cancelled job keeps its concurrency slot until its worker thread exits; `forget` and `shutdown` follow the same rule.
 
-**Portability:** the executor is the seam for a process pool, a job queue or Prefect. Nothing in v1.0 depends on one, and `JobExecutor` is what makes adding one a contained change.
+**Portability:** the executor is the seam. The default is in-process; an optional local SQLite durable record store is selected by `MSMCP_JOB_DB`; a process pool, job queue or Prefect can implement the same interface. Nothing in the core install depends on external infrastructure.
 
 ## Distribution checks
 

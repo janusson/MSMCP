@@ -1,0 +1,79 @@
+{
+  "command_kind": "installed-console-script",
+  "script_sha256": "72dfe06bee54fb61de3861de1980ab9fa752bd17a67e0923c6168cbcb198aa7a",
+  "versions": {
+    "python": "3.13.18",
+    "msmcp": "1.0.4",
+    "mcp": "2.3.0"
+  },
+  "slow_library": {
+    "records": 25000,
+    "sha256": "ea38f5a40ac05b322aa0905030a972fa52dbfbe7379da1b440edf0e482ab214d",
+    "purpose": "in-flight cancellation and SIGKILL restart simulation"
+  },
+  "default_in_memory": {
+    "protocol": "2025-11-25",
+    "capabilities": {
+      "prompts": {
+        "listChanged": false
+      },
+      "resources": {
+        "listChanged": false,
+        "subscribe": false
+      },
+      "tools": {
+        "listChanged": false
+      }
+    },
+    "raw_tasks_responses": {
+      "tasks/get": {
+        "code": -32601,
+        "message": "Method not found",
+        "data": "tasks/get"
+      },
+      "tasks/cancel": {
+        "code": -32601,
+        "message": "Method not found",
+        "data": "tasks/cancel"
+      },
+      "tasks/result": {
+        "code": -32601,
+        "message": "Method not found",
+        "data": "tasks/result"
+      }
+    },
+    "job_id": "13eb267a24f04eefa1579ef2cd271f57",
+    "completed_report_has_real_library": true,
+    "completed_report_has_uncalibrated_disclosure": true,
+    "lost_after_restart_text_start": true,
+    "lost_after_restart_mentions_memory": true,
+    "cancellation": {
+      "status_before": "\ud83d\udd04 **Running** \u2014 search job `736748608e71422ea942f8ecbc74145b` is scanning the spectral library and computing statistics.  Poll again shortly.",
+      "cancel_acknowledged": true,
+      "status_after": "\ud83d\udeab **Cancelled** \u2014 search job `736748608e71422ea942f8ecbc74145b` was cancelled by the client.",
+      "no_partial_report": true
+    }
+  },
+  "durable_completed": {
+    "job_id": "b11f51b41200493fbcd532dcf7a9a64e",
+    "report_survived_restart": true,
+    "aligned_report_to_full_report": true,
+    "second_poll_is_digest": true,
+    "real_library_banner": true
+  },
+  "durable_crash": {
+    "job_id": "2df2e12c8e76471daa28609f4c254abb",
+    "status_before_kill": "\ud83d\udd04 **Running** \u2014 search job `2df2e12c8e76471daa28609f4c254abb` is scanning the spectral library and computing statistics.  Poll again shortly.",
+    "reported_failed": true,
+    "explicit_not_resumed": true,
+    "no_report": true
+  },
+  "durable_cancellation": {
+    "job_id": "8c90614353104f5d86d306629522aca6",
+    "cancel_acknowledged": true,
+    "cancelled_before_restart": true,
+    "cancelled_after_restart": true,
+    "no_report": true
+  },
+  "runtime_seconds": 6.614
+}
