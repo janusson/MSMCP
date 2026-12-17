@@ -126,7 +126,7 @@ format coverage (see [`docs/roadmap.md`](docs/roadmap.md)).
 | Instrument-class defaults | `instruments.py` | every experimental threshold, its default per instrument class, and the provenance of each default (in `1.0.2`) |
 | Server-side data references | `state/pointers.py`, `state/store.py` | payloads never cross MCP/JSON |
 | Provenance / reproducibility | `provenance.py` | structured, immutable, JSON-safe |
-| Asynchronous execution | `execution/executor.py`, `tools/search.py` | pluggable; local asyncio implementation |
+| Asynchronous execution | `execution/executor.py`, `execution/sqlite_executor.py`, `tools/search.py` | pluggable; default local asyncio, optional local SQLite durable records |
 | Resource and security limits | `security.py`, `state/store.py`, `execution/executor.py` | filesystem root, file size, spectrum count, reference count/bytes, job concurrency |
 | Clean static analysis | `pyproject.toml` | ruff + mypy + basedpyright, no suppressions except the notebook `E402` |
 
@@ -156,8 +156,10 @@ Neither is required for the core server to start, serve, or be tested.
 
 ### Future extension (not v1.0)
 
-* **Durable / distributed execution.** `JobExecutor` is the seam. Prefect,
-  a process pool or a job queue can be added as another implementation.
+* **Durable / distributed execution.** `JobExecutor` is the seam.
+  `SqliteJobExecutor` provides optional local durable records (`MSMCP_JOB_DB`);
+  a process pool or distributor can implement the same interface without tool
+  changes.
   Nothing in v1.0 may depend on one.
 
 ## Data references
@@ -281,10 +283,23 @@ tools/call -> JobExecutor.submit -> (job_id) -> poll -> result | failure | cance
 ```
 
 `JobExecutor` is the interface: `submit`, `status`, `result`, `cancel`,
-`forget`, `list_jobs`, `shutdown`. `LocalAsyncExecutor` is the v1.0
-implementation — CPU-bound work on worker threads of the server's own event
-loop, bounded by a semaphore, with a TTL on finished records. Prefect is
-deliberately not a dependency; the interface is what makes it an option later.
+`forget`, `list_jobs`, `shutdown`. `LocalAsyncExecutor` remains the default —
+CPU-bound work on worker threads of the server's own event loop, bounded by a
+semaphore, with a TTL on finished records and in-process state. Prefect and
+external infrastructure are deliberately not dependencies.
+
+`SqliteJobExecutor` is the optional local durable backend selected by
+`MSMCP_JOB_DB=/path/to/jobs.sqlite`. It uses stdlib `sqlite3` (WAL,
+synchronous=FULL) and keeps settled records/results (including search reports
+and provenance) across restart until TTL. Startup recovery marks any previous
+in-flight record failed with an explicit "not resumed" explanation; Python
+callables are never serialized or replayed. Transitions use atomic
+`BEGIN IMMEDIATE` conditional updates so completion cannot overwrite a
+concurrent cancellation. Results are tagged JSON with an MSMCP dataclass
+allowlist and SHA-256 integrity checks (no pickle; unsupported or oversized
+results fail the job honestly). A non-blocking advisory lock permits one live
+executor per database file; TTL timers, `purge_expired` and startup cleanup
+bound retained records.
 
 Cancellation semantics are explicit: a worker thread cannot be interrupted, so
 cancelling marks the job terminal and **discards** its output. A caller that
@@ -313,14 +328,23 @@ Statuses use the MCP vocabulary (`mcp.types.TaskStatus`), and
 `Task` (`task_id`, `status`, `status_message`, `created_at`,
 `last_updated_at`, `ttl`, `poll_interval`).
 
-The committed lock resolves `mcp` 2.3.0, which is also the SDK version used by
-the recorded installed-client qualification; package metadata declares the
-lower bound `mcp[cli]>=2.2.0`. SDK 2.x supports generic extension request
-registration and capability advertisement, but MSMCP has not registered the
-Tasks extension methods. It exposes job semantics through its own polling tool
-(`check_search_status`) and keeps the wire representation aligned with the MCP
-`Task` shape. The contract test verifies extension hooks, not a Tasks adapter.
-Implementing the Tasks extension remains roadmap issue #7.
+The committed lock resolves `mcp` 2.3.0 (`mcp-types` 2.3.0), which supports
+protocol revisions through `2026-07-28`. The official 2025-11-25 core Tasks
+experiment (`tasks/get`, `tasks/result`, `tasks/cancel`, `tasks/list`) remains
+experimental; the current 2026-07-28 specification moved Tasks to the
+official extension `io.modelcontextprotocol/tasks` (SEP-2663) with server-
+directed task creation through `tools/call` and methods `tasks/get`,
+`tasks/update`, `tasks/cancel` (its reference package `@modelcontextprotocol/
+ext-tasks` is TypeScript-only). In installed Python SDK 2.3.0,
+`mcp_types.methods.CLIENT_REQUESTS`/`SERVER_RESULTS`/`SPEC_CLIENT_METHODS`
+deliberately contain no `tasks/*` methods, `_v2026_07_28` has no task models,
+and no official Python Tasks receiver/package is bundled; only generic SEP-2133
+extension hooks exist. MSMCP therefore has not registered Tasks methods or
+invented a competing protocol: it retains `check_search_status` /
+`cancel_search`, and `validation/mcp_tasks_readiness.py` (plus its guard test)
+detects when SDK dispatch or an official Python extension becomes available.
+The migration decision is to keep polling tools for compatibility and revisit
+when that readiness check changes.
 
 ## Security and limits
 
@@ -335,7 +359,8 @@ Every limit is enforced at one place, and fails loudly rather than degrading sil
 | Live references | `state.pointers.PointerStore` | `MSMCP_MAX_REFERENCES` |
 | Reference bytes | `state.pointers.PointerStore` | `MSMCP_MAX_TOTAL_BYTES` |
 | Reference lifetime | `state.pointers.PointerStore` | `MSMCP_REFERENCE_TTL_SECONDS` |
-| Concurrent jobs | `execution.executor.LocalAsyncExecutor` | constructor |
+| Concurrent jobs | `execution.executor.LocalAsyncExecutor` / `SqliteJobExecutor` | constructor |
+| Durable job records | `execution.sqlite_executor.SqliteJobExecutor` | `MSMCP_JOB_DB`; single-writer lock, TTL, 16 MiB result cap |
 
 MSMCP is a local, single-user server on the stdio transport. It must not be
 exposed as a network service: anyone who can drive the host LLM can drive the
@@ -373,9 +398,11 @@ during the v1.0 work:
    (`MSMCP_LIBRARY_FALLBACK=synthetic`, default `refuse`), the same rule as
    `MSMCP_EMBEDDING_BACKEND=mock` for the mock embedders, and when it is used
    both the report banner and the provenance record it.
-2. **Job state is in-process.** It does not survive a restart; the poller
-   reports a lost job as failed rather than pending, so a client can never spin
-   forever.
+2. **Job state is in-process by default.** Without `MSMCP_JOB_DB` it does not
+   survive a restart; the poller reports a lost job as failed rather than
+   pending, so a client can never spin forever. Setting `MSMCP_JOB_DB` opts into
+   warm local SQLite records: settled jobs survive restart, while interrupted
+   in-flight work is reported failed and never resumed.
 3. **MSMCP owns its mzML and MGF readers.** They are core readers independent of
    both the optional imaging distribution and the analytical MassFlow engine.
 4. **MS-Numpress-compressed mzML arrays** use the optional `pynumpress`
@@ -390,8 +417,9 @@ during the v1.0 work:
 7. **Report delivery is remembered in-process and bounded.** The poller hands a
    finished report out once and digests every later poll, remembering the 1024
    most recent deliveries. A job polled again after 1024 later searches re-sends
-   its report once before digesting; a durable executor would keep this record
-   beside the job instead.
+   its report once before digesting. Durable job records preserve the report
+   itself, but delivery-once memory is not persisted, so a report may be sent
+   once again after restart before digesting.
 8. **PyPI distribution is published; registry manifest is prepared; container
    publication is not.** `msmcp` 1.0.3 is on PyPI. The `1.0.4` candidate adds
    `server.json` (validated against the 2025-12-11 MCP Registry schema) and the

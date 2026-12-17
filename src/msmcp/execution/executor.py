@@ -16,14 +16,13 @@ Statuses are the MCP task vocabulary (:data:`mcp.types.TaskStatus`), and
 MCP ``Task`` (``task_id``, ``status``, ``status_message``, ``created_at``,
 ``last_updated_at``, ``ttl``, ``poll_interval``).
 
-Note that the installed ``mcp`` SDK (2.1.1) defines the Tasks types but does
-**not** dispatch ``tasks/get``, ``tasks/result`` or ``tasks/cancel``: they are
-absent from the request unions, so a server cannot yet answer them.  MSMCP
-therefore exposes the same semantics through its own polling tool and keeps the
-wire representation aligned so that, once the transport dispatches Tasks, the
-mapping is mechanical rather than a redesign.  The alternative - inventing a
-custom protocol - would be incompatible with the specification and is
-deliberately not done.
+The installed ``mcp`` SDK (2.3.0) still deliberately leaves ``tasks/*`` out of
+its core request/result dispatch tables.  The 2025-11-25 core Tasks experiment
+is not dispatched, and the 2026-07-28 Tasks extension
+(``io.modelcontextprotocol/tasks``) has no bundled Python receiver/types in the
+installed SDK.  MSMCP therefore retains its own polling tool
+(``check_search_status``) and does not invent or emulate a competing task
+protocol.  See ``validation/mcp_tasks_readiness.py`` for the repeatable check.
 
 Cancellation semantics
 ----------------------
@@ -236,6 +235,18 @@ class JobExecutor(ABC):
     requests.  They may be backed by threads, processes or a remote
     orchestrator; callers must not assume any particular one.
     """
+
+    durable: bool = False
+    """Whether job records are expected to survive a process restart."""
+
+    @property
+    @abstractmethod
+    def max_concurrency(self) -> int:
+        """Configured ceiling on simultaneously running jobs."""
+
+    @abstractmethod
+    def __len__(self) -> int:
+        """Number of job records currently known to the executor."""
 
     @abstractmethod
     def submit(

@@ -746,10 +746,14 @@ class TestSearchDispatcherAndPoller:
         await self._poll_until_final(search_tools["check_search_status"], job_id)
 
         # The record is retained for its TTL, then swept.
-        assert search._EXECUTOR.status(job_id).is_terminal
-        record = search._EXECUTOR._records[job_id]
+        from msmcp.execution import LocalAsyncExecutor
+
+        executor = search._EXECUTOR
+        assert isinstance(executor, LocalAsyncExecutor)
+        assert executor.status(job_id).is_terminal
+        record = executor._records[job_id]
         record.deadline = 0.0  # already elapsed
-        assert search._EXECUTOR.purge_expired() >= 1
+        assert executor.purge_expired() >= 1
 
         out = await search_tools["check_search_status"](job_id=job_id)
         assert out.startswith("❌ **Failed (not found)**")
