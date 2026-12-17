@@ -42,6 +42,7 @@ EXPECTED_TOOLS = {
     "list_spectra",
     "load_spectrum",
     "extract_chromatograms",
+    "assess_acquisition_comparability",
     "summarise_reference",
     "release_reference",
     "predict_adduct_offset",

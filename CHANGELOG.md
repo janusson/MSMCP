@@ -7,6 +7,23 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Calibration, retention-time alignment and analytical comparability
+  primitives and bounded MCP interface (#18).** Added pure deterministic
+  `msmcp.comparability` functions for signed mass residuals, explicit anchor
+  matching, OLS/Huber offset/affine calibration with sufficient independent
+  anchors and conditioning checks, constant/affine/monotone piecewise-linear RT
+  alignment with coverage/extrapolation refusal, separate held-out validation
+  with an overfitting/degradation diagnostic, and separate mass/RT/context
+  comparability reports using observed residual intervals and explicit
+  assumptions. Added read-only `assess_acquisition_comparability` returning
+  schema-versioned structured evidence with no composite score, silent
+  recalibration or source mutation. Added deterministic synthetic and
+  real-fixture validation receipt
+  (`validation/issue18-comparability-validation.json`) and interoperability
+  assessment for MassFlow/MassPilot.
+
 ## [1.0.4]
 
 ### Added

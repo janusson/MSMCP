@@ -34,7 +34,7 @@ os.environ["MSMCP_EMBEDDING_BACKEND"] = "mock"
 # deployment sees.
 os.environ["MSMCP_LIBRARY_FALLBACK"] = "synthetic"
 
-from msmcp.tools import chem, chromatograms, io, qc, search, similarity
+from msmcp.tools import chem, chromatograms, comparability, io, qc, search, similarity
 
 
 def _enforce_environment_isolation() -> None:
@@ -148,6 +148,14 @@ def qc_tools() -> dict[str, Callable[..., str]]:
     """QC tools keyed by name (``generate_qc_summary``)."""
     mcp = FakeMCP[str]()
     qc.register_tools(mcp)
+    return mcp.tools
+
+
+@pytest.fixture(scope="session")
+def comparability_tools() -> dict[str, Callable[..., Any]]:
+    """Comparability tools keyed by name (``assess_acquisition_comparability``)."""
+    mcp = FakeMCP[Any]()
+    comparability.register_tools(mcp)
     return mcp.tools
 
 

@@ -25,6 +25,7 @@ os.environ.setdefault("MSMCP_EMBEDDING_BACKEND", "mock")
 from msmcp.server import mcp
 from msmcp.tools.chem import AdductInput, IsotopeInput
 from msmcp.tools.chromatograms import ChromatogramInput
+from msmcp.tools.comparability import ComparabilityInput
 from msmcp.tools.io import (
     ListSpectraInput,
     LoadSpectrumInput,
@@ -38,6 +39,7 @@ from msmcp.tools.similarity import ComputeCosineInput, ValidatePrecursorInput
 # Tool name -> the Pydantic model that validates its arguments.
 MODEL_FOR_TOOL: dict[str, type[Any]] = {
     "extract_chromatograms": ChromatogramInput,
+    "assess_acquisition_comparability": ComparabilityInput,
     "load_mzml_summary": MzMLParseInput,
     "list_spectra": ListSpectraInput,
     "load_spectrum": LoadSpectrumInput,
