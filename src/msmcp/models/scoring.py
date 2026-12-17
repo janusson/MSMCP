@@ -60,17 +60,13 @@ def _validate_peak_list(peaks: Sequence[Sequence[float]], label: str) -> None:
             raise ValueError(f"{label} peak [{index}] must contain m/z and intensity")
         mz, intensity = float(peak[0]), float(peak[1])
         if not math.isfinite(mz):
-            raise ValueError(f"{label} peak [{index}] has non-finite m/z ({mz!r})")
+            raise ValueError(f"{label} peak [{index}] has non-finite m/z")
         if mz <= 0.0:
-            raise ValueError(f"{label} peak [{index}] has non-positive m/z ({mz})")
+            raise ValueError(f"{label} peak [{index}] has non-positive m/z")
         if not math.isfinite(intensity):
-            raise ValueError(
-                f"{label} peak [{index}] has non-finite intensity ({intensity!r})"
-            )
+            raise ValueError(f"{label} peak [{index}] has non-finite intensity")
         if intensity < 0:
-            raise ValueError(
-                f"{label} peak [{index}] has negative intensity ({intensity})"
-            )
+            raise ValueError(f"{label} peak [{index}] has negative intensity")
 
 
 DEFAULT_TOLERANCE: float = get_profile(None).ms2_tolerance_da

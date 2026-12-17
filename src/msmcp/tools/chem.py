@@ -10,6 +10,8 @@ from typing import Annotated, Any
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
+from msmcp.protocol import ErrorCode, ProtocolError
+
 logger = logging.getLogger("msmcp.tools.chem")
 
 # ======================================================================
@@ -24,6 +26,9 @@ MAX_FORMULA_ATOMS = 10_000
 """Maximum total atom count handled by the exact isotope convolution."""
 MAX_IDENTIFIER_LENGTH = 4_096
 """Bound formula/SMILES input size before parsing or optional RDKit work."""
+
+ADDUCT_PATTERN = r"^\[[A-Za-z0-9+-]+\][0-9]*[+-]$"
+"""Wire-level syntax constraint for canonical adduct notation (case-insensitive)."""
 
 # Neutral monoisotopic atomic masses used by the adduct table. These are kept
 # separate from ionic masses so the signed charge correction is applied once.
@@ -198,7 +203,7 @@ leaving a reader to discover it against a reference mass.
 class AdductInput(BaseModel):
     """Validated input for predict_adduct_offset."""
 
-    adduct_string: str = Field(..., min_length=3)
+    adduct_string: str = Field(..., min_length=3, pattern=ADDUCT_PATTERN)
 
 
 class IsotopeInput(BaseModel):
@@ -418,16 +423,24 @@ def register_tools(mcp: Any) -> None:
     # ------------------------------------------------------------------
     @mcp.tool(
         title="Predict Adduct Mass Offset",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def predict_adduct_offset(
         adduct_string: Annotated[
             str,
             Field(
                 min_length=3,
+                pattern=ADDUCT_PATTERN,
                 description=(
                     "Adduct notation, e.g. '[M+H]+', '[M-H]-' or '[M+Na]+'. "
-                    "Must be one of the instrument-standard adducts."
+                    "Must match a canonical bracketed adduct form such as "
+                    "'[M+H]+' or '[M+2H]2+' and be one of the supported "
+                    "instrument-standard adducts (case-insensitive)."
                 ),
             ),
         ],
@@ -462,16 +475,17 @@ def register_tools(mcp: Any) -> None:
             if fallback is not None:
                 canonical, entry = fallback
             else:
-                logger.warning(
-                    "Rejected non-standard adduct: %r",
-                    adduct_string,
-                )
+                logger.warning("Rejected non-standard adduct")
                 known = "\n".join(f"  {a}" for a in _ADDUCT_DB)
-                return (
-                    f"REJECTED: '{adduct_string}' is not a recognised ionisation adduct.\n\n"
-                    f"Please reconsider the ionisation pathway.  Supported adducts are:\n"
-                    f"{known}\n\n"
-                    f"Provide a canonical adduct string from the list above."
+                raise ProtocolError(
+                    ErrorCode.INVALID_ADDUCT,
+                    "The supplied adduct string is not a recognised ionisation "
+                    "adduct. Supported adducts are:\n" + known,
+                    recovery=(
+                        "Provide a canonical adduct string from the supported "
+                        "list above."
+                    ),
+                    field_paths=("adduct_string",),
                 )
 
         shift = entry["shift"]
@@ -507,7 +521,12 @@ def register_tools(mcp: Any) -> None:
     # ------------------------------------------------------------------
     @mcp.tool(
         title="Annotate Isotope Pattern",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def annotate_isotopes(
         identifier: Annotated[
@@ -567,8 +586,8 @@ def register_tools(mcp: Any) -> None:
         Pass a chemical formula as the identifier by default (for example
         'C6H12O6'); set is_smiles=True only when the identifier is a SMILES
         string.  SMILES resolution requires the optional RDKit dependency: if
-        it is missing, an error is returned and the formula should be supplied
-        instead.  The identifier must be at least one character long, and only
+        it is missing, the tool raises a structured MISSING_DEPENDENCY error
+        and the formula should be supplied instead.  The identifier must be at least one character long, and only
         elements with tabulated isotope data are supported (C, H, N, O, S, P,
         F, Cl, Br, I, Na, K, Si, Fe, Se) - any other element returns an error.
         Formulae are limited to 10,000 total atoms so the exact expansion remains
@@ -582,18 +601,36 @@ def register_tools(mcp: Any) -> None:
 
         # --- SMILES → formula conversion -----------------------------------
         if is_smiles:
+            if not _rdkit_available():
+                logger.info("RDKit is not installed; refusing SMILES conversion.")
+                raise ProtocolError(
+                    ErrorCode.MISSING_DEPENDENCY,
+                    "SMILES-to-formula conversion requires the optional RDKit "
+                    "dependency. Supply a formula such as 'C6H12O6' with "
+                    "is_smiles=False, or install the chem extra.",
+                    recovery=(
+                        "Install the optional chem extra (`uv sync --extra chem` "
+                        "or `pip install 'msmcp[chem]'`), or compute the formula "
+                        "and resubmit with is_smiles=False."
+                    ),
+                    category="unsupported_operation",
+                    field_paths=("identifier", "is_smiles"),
+                )
             formula = _smiles_to_formula(identifier)
             if formula is None:
-                return (
-                    "ERROR: SMILES-to-formula conversion failed (invalid "
-                    "SMILES or RDKit unavailable).\n\n"
-                    "Install the optional `chem` extra (`uv sync --extra chem`) "
-                    "to enable RDKit SMILES parsing, or compute the chemical "
-                    "formula for this structure manually and resubmit using "
-                    "**is_smiles=False** with the formula string as "
-                    "*identifier*."
+                logger.warning("RDKit rejected SMILES")
+                raise ProtocolError(
+                    ErrorCode.INVALID_SMILES,
+                    "The identifier is not a valid SMILES string.",
+                    recovery=(
+                        "Provide a valid SMILES string with is_smiles=True, or "
+                        "supply a chemical formula with is_smiles=False."
+                    ),
+                    field_paths=("identifier",),
                 )
-            logger.info("SMILES %r → formula %r", identifier, formula)
+            logger.info(
+                "SMILES conversion succeeded for %d characters", len(identifier)
+            )
         else:
             formula = identifier.strip()
 
@@ -603,7 +640,43 @@ def register_tools(mcp: Any) -> None:
             pattern = _isotope_pattern(composition, max_isotopologue=isotopologues)
         except ValueError as exc:
             logger.warning("Formula/isotope calculation failed: %s", exc)
-            return f"ERROR: {exc}"
+            detail = str(exc)
+            if "exceeds the maximum" in detail:
+                message = (
+                    "The chemical formula exceeds the maximum of "
+                    f"{MAX_FORMULA_ATOMS} total atoms."
+                )
+                recovery = "Use a smaller molecular formula."
+            elif "Unknown element" in detail:
+                message = (
+                    "The chemical formula contains an element without "
+                    "tabulated isotope data."
+                )
+                recovery = (
+                    "Use only supported elements: C, H, N, O, S, P, F, Cl, Br, "
+                    "I, Na, K, Si, Fe, Se."
+                )
+            elif "malformed" in detail.lower() or "Could not parse" in detail:
+                message = "The identifier is not a valid chemical formula."
+                recovery = (
+                    "Provide a plain chemical formula such as 'C6H12O6', or "
+                    "set is_smiles=True with a valid SMILES string."
+                )
+            elif "Atom count" in detail or "Invalid atom count" in detail:
+                message = (
+                    "The chemical formula has an invalid atom count; every "
+                    "element count must be a positive integer."
+                )
+                recovery = "Use positive numeric atom counts in the formula."
+            else:
+                message = "The isotope pattern could not be computed for this input."
+                recovery = "Check the chemical formula and isotopologues value."
+            raise ProtocolError(
+                ErrorCode.INVALID_FORMULA,
+                message,
+                recovery=recovery,
+                field_paths=("identifier",),
+            ) from None
 
         # --- compute isotope pattern ----------------------------------------
 
@@ -641,6 +714,15 @@ def register_tools(mcp: Any) -> None:
 # ======================================================================
 # Internal helpers
 # ======================================================================
+def _rdkit_available() -> bool:
+    """Return True when the optional RDKit dependency can be imported."""
+    try:
+        from rdkit import Chem  # type: ignore[import-untyped]  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def _smiles_to_formula(smiles: str) -> str | None:
     """Convert a valid SMILES to a formula using optional RDKit only.
 

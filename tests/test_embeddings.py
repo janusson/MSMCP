@@ -14,6 +14,7 @@ import pytest
 
 from msmcp.models import backends
 from msmcp.models.backends import (
+    DREAMS_CKPT_ENV,
     DREAMS_COMMIT,
     DREAMS_INSTALL_SPEC,
     LSM_MS2_CKPT_ENV,
@@ -488,3 +489,57 @@ class TestDreaMSSupplyChainPin:
         with pytest.raises(EmbeddingBackendUnavailable) as exc:
             backends.DreaMSInferenceEmbedder.check_available()
         assert DREAMS_INSTALL_SPEC in str(exc.value)
+
+
+class TestOfflineCheckpointProvisioning:
+    """Optional ML backends disclose and support offline checkpoints."""
+
+    def test_dreams_missing_checkpoint_env_is_actionable(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.setattr(importlib.util, "find_spec", lambda _: object())
+        monkeypatch.setenv(DREAMS_CKPT_ENV, str(tmp_path / "missing.ckpt"))
+        with pytest.raises(EmbeddingBackendUnavailable) as exc:
+            DreaMSInferenceEmbedder.check_available()
+        assert DREAMS_CKPT_ENV in str(exc.value)
+        assert "readable" in str(exc.value)
+
+    def test_dreams_pre_provisioned_checkpoint_uses_local_loader(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        ckpt = tmp_path / "embedding_model.ckpt"
+        ckpt.write_bytes(b"checkpoint placeholder")
+        monkeypatch.setenv(DREAMS_CKPT_ENV, str(ckpt))
+        captured: dict[str, Any] = {}
+        sentinel_head = object()
+
+        class _FakePretrained:
+            @classmethod
+            def from_ckpt(cls, path: Path, head: Any, n_highest_peaks: int) -> object:
+                captured["from_ckpt"] = (path, head, n_highest_peaks)
+                return object()
+
+            @classmethod
+            def from_name(cls, name: Any) -> object:
+                raise AssertionError("offline checkpoint must not call from_name")
+
+        fake_api = SimpleNamespace(
+            PreTrainedModel=_FakePretrained,
+            ContrastiveHead=sentinel_head,
+            DREAMS_EMBEDDING="DreaMS_embedding",
+        )
+        monkeypatch.setattr(
+            DreaMSInferenceEmbedder, "_import_api", classmethod(lambda cls: fake_api)
+        )
+        api, _model = DreaMSInferenceEmbedder._build_model()
+        assert api is fake_api
+        assert captured["from_ckpt"] == (ckpt, sentinel_head, 100)
+
+    def test_lsm_ms2_check_available_rejects_missing_checkpoint_file(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.setenv(LSM_MS2_CKPT_ENV, str(tmp_path / "missing.pt"))
+        with pytest.raises(EmbeddingBackendUnavailable) as exc:
+            LSMMS2InferenceEmbedder.check_available()
+        assert LSM_MS2_CKPT_ENV in str(exc.value)
+        assert "readable" in str(exc.value)

@@ -54,10 +54,14 @@ logger = logging.getLogger("msmcp.tools.io")
 # *signature* instead: the MCP SDK builds ``inputSchema`` from the signature,
 # so only ``Annotated`` fields there are ever shown to the host LLM.
 # ---------------------------------------------------------------------------
+REFERENCE_PATTERN = r"^ptr:[a-z-]+:[A-Za-z0-9_-]+$"
+"""Wire-level syntax constraint for server-side data references."""
+
+
 class MzMLParseInput(BaseModel):
     """Validated input for the load_mzml_summary tool."""
 
-    file_path: str = Field(...)
+    file_path: str = Field(..., min_length=1)
     max_spectra: int = Field(default=5, ge=1, le=50)
     noise_threshold: float = Field(default=0.0, ge=0.0)
 
@@ -70,7 +74,13 @@ class LoadSpectrumInput(BaseModel):
 
 
 class ReferenceInput(BaseModel):
-    """Validated input for the reference-addressed tools."""
+    """Validated input for reference-resolving tools."""
+
+    reference: str = Field(..., min_length=1, pattern=REFERENCE_PATTERN)
+
+
+class ReleaseReferenceInput(BaseModel):
+    """Validated input for release_reference (idempotent on unknown values)."""
 
     reference: str = Field(..., min_length=1)
 
@@ -272,14 +282,20 @@ def register_tools(mcp: Any) -> None:
 
     @mcp.tool(
         title="Summarise an mzML file",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def load_mzml_summary(
         file_path: Annotated[
             str,
             Field(
+                min_length=1,
                 description="Path to a local .mzML file, absolute or relative "
-                "to the server working directory."
+                "to the server working directory.",
             ),
         ],
         max_spectra: Annotated[
@@ -350,7 +366,12 @@ def register_tools(mcp: Any) -> None:
 
     @mcp.tool(
         title="List spectra in an MS file",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def list_spectra(
         file_path: Annotated[
@@ -504,7 +525,12 @@ def register_tools(mcp: Any) -> None:
 
     @mcp.tool(
         title="Load a spectrum as a server-side reference",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
     )
     def load_spectrum(
         file_path: Annotated[
@@ -640,13 +666,19 @@ def register_tools(mcp: Any) -> None:
 
     @mcp.tool(
         title="Summarise a referenced spectrum",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def summarise_reference(
         reference: Annotated[
             str,
             Field(
                 min_length=1,
+                pattern=REFERENCE_PATTERN,
                 description="A data reference returned by load_spectrum, e.g. "
                 "'ptr:spectrum:1a2b...'.",
             ),
@@ -686,7 +718,10 @@ def register_tools(mcp: Any) -> None:
     @mcp.tool(
         title="Release a data reference",
         annotations=ToolAnnotations(
-            read_only_hint=False, idempotent_hint=True, open_world_hint=False
+            read_only_hint=False,
+            destructive_hint=True,
+            idempotent_hint=True,
+            open_world_hint=False,
         ),
     )
     def release_reference(
@@ -695,7 +730,8 @@ def register_tools(mcp: Any) -> None:
             Field(
                 min_length=1,
                 description="A data reference returned by load_spectrum, e.g. "
-                "'ptr:spectrum:1a2b...'.",
+                "'ptr:spectrum:1a2b...'. Releasing an unknown or already "
+                "released value is a safe no-op.",
             ),
         ],
     ) -> str:
@@ -706,7 +742,7 @@ def register_tools(mcp: Any) -> None:
         or unknown reference reports that it was already gone rather than
         failing, so a retry after a lost response is always safe.
         """
-        validated = ReferenceInput(reference=reference)
+        validated = ReleaseReferenceInput(reference=reference)
         removed = reference_store.release(validated.reference)
         shown_reference = escape_inline(validated.reference)
 

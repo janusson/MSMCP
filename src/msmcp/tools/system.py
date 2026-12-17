@@ -50,7 +50,12 @@ def register_tools(mcp: Any) -> None:
 
     @mcp.tool(
         title="Server health check",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def ping() -> PingResponse:
         """Check that the core server is running.

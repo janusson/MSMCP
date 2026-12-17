@@ -1,20 +1,27 @@
 # Distribution readiness and MCP Registry manifest — issue #19
 
-> **Status update (2026-12-17, after 1.0.4 publication).** `msmcp 1.0.4` is
-> published on PyPI from tag `1.0.4` at
+> **Status update (2026-12-17, 1.1.0 hardening candidate).** `msmcp 1.0.4` is
+> the **latest published release** on PyPI from tag `1.0.4` at
 > `106e5ca19fdd5b8113d0cf520ba449e78888e803` (publish run
 > [50133041863](https://github.com/janusson/MSMCP/actions/runs/50133041863));
-> the published wheel/sdist SHA-256 digests and fresh-install stdio
-> qualification (15 tools, version `1.0.4`, clean error recovery) are recorded
-> in issue #19's comment and were verified on the published artifact. The
-> PyPI 1.0.4 description contains the `mcp-name: io.github.janusson/msmcp`
-> ownership token. Official MCP Registry publication still requires the owner's
-> interactive GitHub device-flow login and has **not** been performed; no
-> registry entry is published. The next candidate on the 1.1.0 integration
-> branch bumps `pyproject.toml`, `uv.lock`, `CITATION.cff` and `server.json` to
-> `1.1.0` and advertises 16 tools; current candidate qualification, artifact
-> digests, CI evidence and owner actions are in [`../RELEASE_READINESS.md`](../RELEASE_READINESS.md).
-> The body below preserves the 1.0.3/1.0.4 distribution work record.
+> its description contains the `mcp-name: io.github.janusson/msmcp` ownership
+> token. No registry entry is published: official MCP Registry publication
+> still requires the owner's interactive GitHub device-flow login and has
+> **not** been performed. The **unreleased `1.1.0` candidate** (draft PR #143
+> plus the stacked protocol/security/distribution hardening pass) advertises
+> 16 tools and carries: version `1.1.0` consistently in `pyproject.toml`,
+> `uv.lock`, `CITATION.cff` and `server.json`; `license = "MIT"` and
+> `license-files = ["LICENSE"]` in package metadata; `additionalProperties:
+> false` and structured error contract in tool schemas; hardened non-root
+> `Dockerfile` with `validation/container_qualification.py`; and the README
+> ownership token preserved in the wheel metadata and sdist `README.md`.
+> Registry validation on the candidate `server.json`: schema URL
+> `2025-12-11`, schema SHA-256
+> `3fba09590c99f61735d234822279f4223fab9e300c0a81e81c91ab62a4114de0`,
+> `schema_valid: true`, official `POST /v0/validate` returned `{"valid": true,
+> "issues": []}`. Exact candidate SHA, artifact digests, CI results and owner
+> actions are in [`../RELEASE_READINESS.md`](../RELEASE_READINESS.md). The body
+> below preserves the 1.0.3/1.0.4 distribution work record.
 
 Assessed on 2026-12-17. This document reconciles issue #19 with the currently
 published package, the merged v1.0.3 maintenance baseline and the existing
@@ -29,9 +36,9 @@ claim.
 | `server.json` MCP Registry manifest | No manifest existed before this change. Added at the repository root, targeting the next registry-ready candidate `1.0.4`. | Prepared and schema-validated; registry publication is not authorized/performed. |
 | Package ownership token for registry | PyPI description for the already-published `1.0.3` does **not** contain `mcp-name: io.github.janusson/msmcp` (it was not present when 1.0.3 uploaded; PyPI cannot overwrite a version). The candidate README now carries the token, and the built 1.0.4 wheel metadata contains it. | Requires a new package release (candidate `1.0.4`) before the official registry will accept a PyPI publish. |
 | Tagged release publishes installable artefacts | `1.0.3` tag + successful `publish.yml` gate/build/PyPI upload; PyPI has `msmcp-1.0.3-py3-none-any.whl` and `msmcp-1.0.3.tar.gz`. | Satisfied for 1.0.3. |
-| Container image | Existing minimal `Dockerfile` (locked `uv sync --frozen --no-dev`, stdio entrypoint) is a local packaging starting point. It needs a base-image pull/index resolution at build time and adds an OCI publication/version/signing maintenance path. The core server is a small pure-Python wheel (~184 KiB) that installs offline from a wheelhouse. | **Not publishing or registering an OCI image.** Not added to `server.json`. Retain `Dockerfile` only as optional local packaging; do not create a container merely to tick the historical checklist. |
+| Container image | The `Dockerfile` is hardened for least-privilege local packaging: locked `uv sync --frozen --no-dev`, non-root UID/GID `10001:10001`, non-writable `/app`, direct `/app/.venv/bin/msmcp` entrypoint with `UV_NO_SYNC=1`/`UV_NO_CACHE=1`, default `MSMCP_ALLOWED_ROOT=/data`, stdio only. `validation/container_qualification.py` and the CI `container` job execute it under read-only root, `--network none`, `--cap-drop ALL` and `no-new-privileges` (see `RELEASE_READINESS.md` for the exact hosted result). | **Not publishing or registering an OCI image.** Not added to `server.json`. Retain `Dockerfile` only as optional local packaging; do not create a container merely to tick the historical checklist. |
 | Air-gapped/onsite install documentation | Previously only source checkout install was documented. Added tested wheelhouse procedure below and linked from README. | Documented and tested on a fresh offline install. |
-| No runtime network dependency | Core installation (no optional extras) verified over stdio from an offline wheelhouse; no network accessed during server startup/initialize/tools/list/ping or the installed qualification workflow. Optional DreaMS weights remain an explicit optional download; imaging/ML extras are separate. | Preserved. |
+| No runtime network dependency | Core installation (no optional extras) verified over stdio from an offline wheelhouse; no network accessed during server startup/initialize/tools/list/ping or the installed qualification workflow. Optional ML backends are explicitly disclosed: `compute_cosine`/`search_library` set `openWorldHint: true`; DreaMS weights download only when that backend is selected without `MSMCP_DREAMS_CKPT`; `MSMCP_LSM_MS2_CKPT` is always local; missing checkpoints fail with actionable structured errors. Imaging/ML extras remain separate. | Preserved and disclosed. |
 
 Issue #19's body and GitHub metadata were not edited (no external issue/PR
 changes). `RELEASE_READINESS.md` remains the historical 1.0.2 qualification
@@ -156,9 +163,11 @@ extra package runner.
 
 ## Container decision
 
-The existing `Dockerfile` is small and pinned to a base image digest with
-`uv sync --frozen --no-dev`, but it is not part of the registry manifest and is
-not published. OCI distribution here would add:
+The hardened `Dockerfile` is small, pinned to a base image digest with
+`uv sync --frozen --no-dev`, runs non-root with non-writable application code,
+and is qualified under read-only/network-disabled/dropped-capability settings in
+CI, but it is not part of the registry manifest and is not published. OCI
+distribution here would add:
 
 - separate image build/publish, base-image and lockfile maintenance, and an
   `io.modelcontextprotocol.server.name` annotation/OCI ownership workflow;

@@ -32,6 +32,7 @@ from msmcp.tools.io import (
     LoadSpectrumInput,
     MzMLParseInput,
     ReferenceInput,
+    ReleaseReferenceInput,
 )
 from msmcp.tools.qc import QCInput
 from msmcp.tools.search import PollInput, QueryContext, SearchInput, StatusInput
@@ -45,7 +46,7 @@ MODEL_FOR_TOOL: dict[str, type[Any]] = {
     "list_spectra": ListSpectraInput,
     "load_spectrum": LoadSpectrumInput,
     "summarise_reference": ReferenceInput,
-    "release_reference": ReferenceInput,
+    "release_reference": ReleaseReferenceInput,
     "generate_qc_summary": QCInput,
     "predict_adduct_offset": AdductInput,
     "annotate_isotopes": IsotopeInput,
@@ -58,7 +59,17 @@ MODEL_FOR_TOOL: dict[str, type[Any]] = {
 
 # Tools that deliberately mutate server-side state.  Everything else must
 # advertise itself as read-only so a host can gate it.
-WRITING_TOOLS = {"cancel_search", "release_reference"}
+WRITING_TOOLS = {
+    "cancel_search",
+    "release_reference",
+    "load_spectrum",
+    "search_library",
+    "check_search_status",
+}
+
+# Tools that can optionally access the network (model-weight download) when
+# an embedding scoring method is selected.
+OPTIONAL_NETWORK_TOOLS = {"compute_cosine", "search_library"}
 
 # Tools whose arguments are the empty set: there is no input model to validate
 # against and no signature/model comparison to make.  Named rather than skipped,
@@ -125,12 +136,31 @@ async def test_only_the_writing_tools_are_not_read_only() -> None:
     assert writing == WRITING_TOOLS
 
 
-async def test_no_tool_reaches_the_network() -> None:
+async def test_only_optional_model_tools_may_reach_the_network() -> None:
     for tool in await _tools():
         assert tool.annotations is not None
-        assert tool.annotations.open_world_hint is False, (
-            f"{tool.name} is marked open-world but the server makes no network calls"
+        assert tool.annotations.open_world_hint is not None
+        expected = tool.name in OPTIONAL_NETWORK_TOOLS
+        assert tool.annotations.open_world_hint is expected, (
+            f"{tool.name} open_world_hint should be {expected}"
         )
+
+
+async def test_every_tool_rejects_additional_properties() -> None:
+    for tool in await _tools():
+        assert tool.input_schema.get("additionalProperties") is False, (
+            f"{tool.name} does not reject unknown arguments in its schema"
+        )
+
+
+async def test_optional_model_tools_disclose_weight_downloads() -> None:
+    for tool in await _tools():
+        if tool.name not in OPTIONAL_NETWORK_TOOLS:
+            continue
+        description = (tool.description or "").lower()
+        assert "network" in description or "download" in description
+        assert "msmcp_dreams_ckpt" in description
+        assert "msmcp_lsm_ms2_ckpt" in description
 
 
 async def test_server_publishes_instructions() -> None:
@@ -286,6 +316,7 @@ _JSON_KEY_FOR_CONSTRAINT: dict[str, tuple[str, ...]] = {
     "lt": ("exclusiveMaximum",),
     "min_length": ("minLength", "minItems"),
     "max_length": ("maxLength", "maxItems"),
+    "pattern": ("pattern",),
 }
 
 

@@ -23,7 +23,12 @@ Executable evidence:
 [`validation/massflow-interop-2026-12-17.json`](../validation/massflow-interop-2026-12-17.json)
 (produced by `validation/massflow_compat_probe.py` + `massflow_compat_child.py`
 in each project's own environment, against an exported read-only archive of
-analytical MassFlow main `cd1bbc8`). Reproduce with:
+analytical MassFlow main `cd1bbc8`), and the protocol-hardening rerun on the
+1.1.0 candidate:
+[`validation/massflow-interop-2026-12-17-hardening.json`](../validation/massflow-interop-2026-12-17-hardening.json)
+(29/29 characterization checks passed; differences from the earlier receipt are
+version/fingerprint metadata, the added `data_processing_ref` acquisition fields
+and descriptive runtime timings). Reproduce with:
 
 ```bash
 make massflow-compat-check MASSFLOW_ROOT=/absolute/path/to/MassFlow
@@ -78,7 +83,10 @@ unchanged; independent child environments):
 
 Evidence:
 [`validation/imzml-ingestion-benchmark.json`](../validation/imzml-ingestion-benchmark.json)
-produced by `validation/imzml_ingestion_benchmark.py` running in an isolated
+and the protocol-hardening rerun on the 1.1.0 candidate
+[`validation/imzml-ingestion-benchmark-hardening.json`](../validation/imzml-ingestion-benchmark-hardening.json)
+(checks passed on `msmcp 1.1.0`, locked `massflow 0.1.3`, `pyimzml 1.5.5`).
+The first receipt was produced by `validation/imzml_ingestion_benchmark.py` running in an isolated
 environment with published `massflow 0.1.4` + `pyimzml 1.5.5` (MSMCP imaging
 tests were also run against the lock-pinned `massflow 0.1.3`). The benchmark
 generates deterministic synthetic processed-mode imzML/ibd files with pyimzml

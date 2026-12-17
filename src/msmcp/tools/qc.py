@@ -575,7 +575,12 @@ def register_tools(mcp: Any) -> None:
 
     @mcp.tool(
         title="Generate a QC summary",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def generate_qc_summary(
         file_path: Annotated[

@@ -15,6 +15,8 @@ Scoring backends
 from __future__ import annotations
 
 import logging
+import math
+from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 
 import numpy as np
@@ -29,11 +31,34 @@ from msmcp.instruments import (
     get_profile,
 )
 from msmcp.models import EmbeddingBackendUnavailable, get_embedder
-from msmcp.models.scoring import _validate_peak_list as _validate_score_peak_list
+from msmcp.protocol import ErrorCode, ProtocolError, recovery_for_field
 from msmcp.reporting import UNTRUSTED_DATA_NOTE, escape_inline
 from msmcp.state import store as reference_store
 
 logger = logging.getLogger("msmcp.tools.similarity")
+
+MAX_PEAKS = 100_000
+"""Upper bound on inline peaks per side of compute_cosine."""
+
+PeakTuple = tuple[
+    Annotated[
+        float,
+        Field(
+            gt=0.0,
+            allow_inf_nan=False,
+            description="Finite positive m/z in Da.",
+        ),
+    ],
+    Annotated[
+        float,
+        Field(
+            ge=0.0,
+            allow_inf_nan=False,
+            description="Finite non-negative intensity.",
+        ),
+    ],
+]
+"""Wire-level peak tuple: exactly [m/z, intensity] with physical bounds."""
 
 
 # ======================================================================
@@ -57,9 +82,13 @@ class ComputeCosineInput(BaseModel):
     neither) is told which one to drop instead of being silently ignored.
     """
 
-    query_peaks: list[list[float]] | None = Field(default=None, min_length=1)
+    query_peaks: list[PeakTuple] | None = Field(
+        default=None, min_length=1, max_length=MAX_PEAKS
+    )
     query_reference: str | None = None
-    reference_peaks: list[list[float]] | None = Field(default=None, min_length=1)
+    reference_peaks: list[PeakTuple] | None = Field(
+        default=None, min_length=1, max_length=MAX_PEAKS
+    )
     reference_reference: str | None = None
     ms2_tolerance: float | None = Field(default=None, gt=0.0, le=1.0)
     scoring_method: Literal["classical", "dreams", "lsm-ms2"] = "classical"
@@ -97,15 +126,70 @@ class ComputeCosineInput(BaseModel):
 # Helpers
 # ======================================================================
 def _validate_peak_list(
-    peaks: list[list[float]],
+    peaks: Sequence[Sequence[float]],
     label: str,
+    field_path: str,
 ) -> np.ndarray:
-    """Convert a raw peak list into a float64 (N, 2) array, validating shape."""
+    """Convert a raw peak list into float64, raising a sanitized tool error.
+
+    The message names the peak index and the rule violated but never echoes the
+    caller's coordinate values.
+    """
     if not peaks:
-        raise ValueError(f"{label} peak list must be non-empty.")
-    _validate_score_peak_list(peaks, label)
-    arr = np.asarray(peaks, dtype=np.float64)
-    return arr
+        raise ProtocolError(
+            ErrorCode.INVALID_PEAK,
+            f"{label} peak list must contain at least one peak.",
+            recovery=recovery_for_field(field_path),
+            field_paths=(field_path,),
+        )
+    for index, peak in enumerate(peaks):
+        peak_path = f"{field_path}[{index}]"
+        if len(peak) != 2:
+            raise ProtocolError(
+                ErrorCode.INVALID_PEAK,
+                f"{label} peak at index {index} must contain exactly an m/z and "
+                "an intensity value.",
+                recovery=recovery_for_field(field_path),
+                field_paths=(peak_path,),
+            )
+        try:
+            mz, intensity = float(peak[0]), float(peak[1])
+        except (TypeError, ValueError):
+            raise ProtocolError(
+                ErrorCode.INVALID_PEAK,
+                f"{label} peak at index {index} contains a non-numeric coordinate.",
+                recovery=recovery_for_field(field_path),
+                field_paths=(peak_path,),
+            ) from None
+        if not math.isfinite(mz):
+            raise ProtocolError(
+                ErrorCode.INVALID_PEAK,
+                f"{label} peak at index {index} has a non-finite m/z.",
+                recovery=recovery_for_field(field_path),
+                field_paths=(peak_path,),
+            )
+        if mz <= 0.0:
+            raise ProtocolError(
+                ErrorCode.INVALID_PEAK,
+                f"{label} peak at index {index} has a non-positive m/z.",
+                recovery=recovery_for_field(field_path),
+                field_paths=(peak_path,),
+            )
+        if not math.isfinite(intensity):
+            raise ProtocolError(
+                ErrorCode.INVALID_PEAK,
+                f"{label} peak at index {index} has a non-finite intensity.",
+                recovery=recovery_for_field(field_path),
+                field_paths=(peak_path,),
+            )
+        if intensity < 0.0:
+            raise ProtocolError(
+                ErrorCode.INVALID_PEAK,
+                f"{label} peak at index {index} has a negative intensity.",
+                recovery=recovery_for_field(field_path),
+                field_paths=(peak_path,),
+            )
+    return np.asarray(peaks, dtype=np.float64)
 
 
 def _peaks_from_reference(reference: str) -> list[list[float]]:
@@ -124,7 +208,9 @@ def _peaks_from_reference(reference: str) -> list[list[float]]:
     return [[float(mz), float(intensity)] for mz, intensity in peaks]
 
 
-def _source_label(inline: list[list[float]] | None, reference: str | None) -> str:
+def _source_label(
+    inline: Sequence[Sequence[float]] | None, reference: str | None
+) -> str:
     """Name where one side's peaks came from, for the response body."""
     if reference is not None:
         return f"reference `{escape_inline(reference)}` (peaks held server-side)"
@@ -274,10 +360,18 @@ def _embedding_score(
         q_emb = embedder.embed_spectrum(query)
         r_emb = embedder.embed_spectrum(reference)
     except EmbeddingBackendUnavailable:
-        raise  # availability failures must not be swallowed into a string
+        raise  # availability failures keep their dedicated public error code
     except Exception as exc:  # adapters must never crash the tool
         logger.warning("%s embedding failed: %s", embedder.name, exc)
-        return f"ERROR: {embedder.name} embedding failed: {exc}"
+        raise ProtocolError(
+            ErrorCode.EMBEDDING_FAILED,
+            f"{embedder.name} embedding inference failed.",
+            recovery=(
+                "Check the local model checkpoint and server log, or use "
+                "scoring_method='classical'."
+            ),
+            category="execution_failure",
+        ) from None
 
     # Unit-normalise both embeddings and score with the dot product u·v.
     # The adapters already return L2-normalised vectors, but normalising
@@ -328,7 +422,12 @@ def register_tools(mcp: Any) -> None:
     # ------------------------------------------------------------------
     @mcp.tool(
         title="Validate Precursor Mass",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def validate_precursor(
         theoretical_mass: Annotated[
@@ -444,17 +543,24 @@ def register_tools(mcp: Any) -> None:
     # ------------------------------------------------------------------
     @mcp.tool(
         title="Compute MS/MS Cosine Similarity",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=True,
+        ),
     )
     def compute_cosine(
         query_peaks: Annotated[
-            list[list[float]] | None,
+            list[PeakTuple] | None,
             Field(
                 min_length=1,
+                max_length=MAX_PEAKS,
                 description=(
-                    "Query spectrum peaks as [[m/z, intensity], ...]; m/z must "
-                    "be finite and positive, and intensity finite and non-negative. "
-                    "Provide this or query_reference, not both."
+                    "Query spectrum peaks as [[m/z, intensity], ...]; each peak "
+                    "must be a two-element list with finite positive m/z and "
+                    "finite non-negative intensity. Provide this or "
+                    "query_reference, not both."
                 ),
             ),
         ] = None,
@@ -469,13 +575,15 @@ def register_tools(mcp: Any) -> None:
             ),
         ] = None,
         reference_peaks: Annotated[
-            list[list[float]] | None,
+            list[PeakTuple] | None,
             Field(
                 min_length=1,
+                max_length=MAX_PEAKS,
                 description=(
-                    "Reference spectrum peaks as [[m/z, intensity], ...]; m/z "
-                    "must be finite and positive, and intensity finite and "
-                    "non-negative. Provide this or reference_reference, not both."
+                    "Reference spectrum peaks as [[m/z, intensity], ...]; each "
+                    "peak must be a two-element list with finite positive m/z "
+                    "and finite non-negative intensity. Provide this or "
+                    "reference_reference, not both."
                 ),
             ),
         ] = None,
@@ -559,7 +667,12 @@ def register_tools(mcp: Any) -> None:
         With 'dreams' or 'lsm-ms2' the comparison happens in whole-spectrum
         embedding space instead and no peak-matching counts are reported;
         those methods need the corresponding foundation model to be installed,
-        otherwise the tool returns an error rather than a score.
+        otherwise the tool raises a structured BACKEND_UNAVAILABLE error
+        rather than returning a score.  These optional model backends may
+        access the network on first use to download model weights (DreaMS), so
+        only 'classical' scoring is guaranteed offline.  Set
+        MSMCP_DREAMS_CKPT to a pre-provisioned local DreaMS checkpoint (or
+        MSMCP_LSM_MS2_CKPT for LSM-MS2) for offline embedding inference.
         """
         validated = ComputeCosineInput(
             query_peaks=query_peaks,
@@ -606,12 +719,18 @@ def register_tools(mcp: Any) -> None:
             raise MsmcpError("compute_cosine needs one peak source per side.")
 
         # --- validate & convert peak lists ----------------------------------
-        try:
-            q_arr = _validate_peak_list(q_source, "Query")
-            r_arr = _validate_peak_list(r_source, "Reference")
-        except ValueError as exc:
-            logger.warning("Peak list validation failed: %s", exc)
-            return f"ERROR: {exc}"
+        q_field = (
+            "query_reference"
+            if validated.query_reference is not None
+            else "query_peaks"
+        )
+        r_field = (
+            "reference_reference"
+            if validated.reference_reference is not None
+            else "reference_peaks"
+        )
+        q_arr = _validate_peak_list(q_source, "Query", q_field)
+        r_arr = _validate_peak_list(r_source, "Reference", r_field)
 
         q_label = _source_label(validated.query_peaks, validated.query_reference)
         r_label = _source_label(

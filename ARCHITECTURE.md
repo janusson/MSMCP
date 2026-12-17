@@ -4,12 +4,13 @@ This document describes what MSMCP is, what it is not, and how the pieces fit
 together. It is the reference for deciding whether a change belongs in the
 released version, in an optional capability, or outside the project for now.
 
-`1.0.3` is the current release (published on PyPI on 2026-12-17). The `1.0.0`
-acceptance criteria are met below. The tree also prepares the next `1.0.4`
-registry-ready package candidate; see [`docs/distribution.md`](docs/distribution.md).
-`v1.1` is the next milestone: its criteria are at the end of this document, and
-its narrative — why the milestone exists and what is deliberately excluded — is
-in [`docs/roadmap.md`](docs/roadmap.md).
+`1.0.4` is the current published release (PyPI, 2026-12-17). The `1.0.0`
+acceptance criteria are met below. The `1.1.0` release candidate integrates the
+qualified v1.1 scope plus the protocol/security/distribution hardening pass; see
+[`docs/distribution.md`](docs/distribution.md) and `RELEASE_READINESS.md`.
+`v1.1` criteria are at the end of this document, and its narrative — why the
+milestone exists and what is deliberately excluded — is in
+[`docs/roadmap.md`](docs/roadmap.md).
 
 ## The product in one sentence
 

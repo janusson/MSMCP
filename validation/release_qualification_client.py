@@ -272,6 +272,14 @@ async def qualify(server_command: str) -> dict[str, Any]:
             evidence["all_tool_schemas_present"] = all(
                 tool.input_schema for tool in tools.tools
             )
+            if not all(
+                (tool.input_schema or {}).get("additionalProperties") is False
+                for tool in tools.tools
+            ):
+                raise AssertionError(
+                    "every tool input schema must reject unknown arguments"
+                )
+            evidence["all_tool_schemas_reject_unknown_arguments"] = True
             evidence["chromatogram_output_schema"] = next(
                 tool.output_schema is not None
                 for tool in tools.tools
@@ -497,7 +505,59 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 raise AssertionError(
                     {name: _text(result) for name, result in failures.items()}
                 )
+            expected_codes = {
+                "outside_root": "PATH_OUT_OF_ROOT",
+                "symlink_escape": "PATH_OUT_OF_ROOT",
+                "malformed_library": "MALFORMED_FILE",
+                "ms1_search": "UNSUPPORTED_MS_LEVEL",
+                "spectrum_budget": "SPECTRUM_LIMIT_EXCEEDED",
+            }
+            for name, result in failures.items():
+                error = (result.structured_content or {}).get("error", {})
+                if error.get("code") != expected_codes[name]:
+                    raise AssertionError(
+                        f"{name}: expected {expected_codes[name]}, got {error}"
+                    )
+                rendered = _text(result)
+                for leaked in (
+                    str(outside),
+                    str(symlink),
+                    str(files["malformed"]),
+                    "Traceback",
+                ):
+                    if leaked and leaked in rendered:
+                        raise AssertionError(f"{name} leaked {leaked!r}: {rendered}")
             evidence["bounded_errors"] = sorted(failures)
+            evidence["bounded_error_codes"] = expected_codes
+            unknown_argument = await session.call_tool("ping", {"unexpected": True})
+            unknown_error = (unknown_argument.structured_content or {}).get("error", {})
+            if (
+                not unknown_argument.is_error
+                or unknown_error.get("code") != "UNKNOWN_ARGUMENT"
+            ):
+                raise AssertionError(
+                    f"unknown argument not rejected: {_text(unknown_argument)}"
+                )
+            invalid_peak = await session.call_tool(
+                "compute_cosine",
+                {
+                    "query_peaks": [[0.0, 1.0]],
+                    "reference_peaks": [[100.0, 1.0]],
+                },
+            )
+            peak_error = (invalid_peak.structured_content or {}).get("error", {})
+            if (
+                not invalid_peak.is_error
+                or peak_error.get("code") != "INVALID_PEAK"
+                or "0.0" in _text(invalid_peak).replace(">= 0", "")
+            ):
+                raise AssertionError(
+                    f"invalid peak not structured: {_text(invalid_peak)}"
+                )
+            evidence["protocol_hardening"] = {
+                "unknown_argument_code": unknown_error.get("code"),
+                "invalid_peak_code": peak_error.get("code"),
+            }
             final_ping = await call("ping", {})
             evidence["stdio_session_survived_errors"] = not final_ping.is_error
         outside.unlink(missing_ok=True)

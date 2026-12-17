@@ -2,6 +2,18 @@
 
 MSMCP is a computation server, not an identification engine. Every number it returns is a deterministic measurement over the spectra and parameters you supplied. This page states what each result means, what it does not mean, and how to trace it back to its inputs.
 
+## Tool errors and scientific negatives
+
+Invalid requests, execution failures and unsupported operations return
+`isError: true` with a stable structured error (`code`, `category`, sanitized
+`field_paths`, input-free `message`, `recovery`); see
+[`protocol-error-contract.md`](protocol-error-contract.md). A scientifically
+valid negative or absence of evidence — `VALIDATION REJECTED`,
+`insufficient_evidence`/`not_comparable` comparability statuses, unsupported
+noise-floor applicability, bounded QC coverage — is a normal successful result,
+not a protocol error. Hardening did not change scores, evidence semantics or
+provenance.
+
 ## Scores
 
 - **Classical similarity** returns a value in `[0, 1]` over the supplied query and candidate spectra. It ranks candidates; it is not a probability of correct identification and carries no calibrated false-discovery rate.

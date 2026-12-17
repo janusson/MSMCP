@@ -13,6 +13,7 @@ from collections.abc import Callable
 import pytest
 from pydantic import ValidationError
 
+from msmcp.protocol import ErrorCode, ProtocolError
 from msmcp.tools.chem import (
     _ADDUCT_DB,
     MAX_FORMULA_ATOMS,
@@ -161,19 +162,30 @@ class TestPredictAdductOffsetValid:
 
 
 class TestPredictAdductOffsetInvalid:
-    """Non-standard or hallucinated adducts must be explicitly rejected."""
+    """Non-standard or hallucinated adducts raise structured tool errors."""
 
     @pytest.mark.parametrize(
         "bad",
-        ["[M+H2O]+", "[M+Li]+", "[M+2]+", "M+H", "[M]", "   "],
+        ["[M+H2O]+", "[M+Li]+", "[M+2]+", "[M+Z]+"],
     )
     def test_unknown_adduct_is_rejected(
         self, chem_tools: dict[str, Callable[..., str]], bad: str
     ) -> None:
-        out = chem_tools["predict_adduct_offset"](adduct_string=bad)
-        assert out.startswith("REJECTED: ")
-        assert f"'{bad}' is not a recognised ionisation adduct." in out
-        assert "Supported adducts are:" in out
+        with pytest.raises(ProtocolError) as caught:
+            chem_tools["predict_adduct_offset"](adduct_string=bad)
+        info = caught.value.info
+        assert info.code is ErrorCode.INVALID_ADDUCT
+        assert "not a recognised ionisation adduct" in info.message
+        assert "Supported adducts are:" in info.message
+        assert bad not in info.message
+        assert info.field_paths == ("adduct_string",)
+
+    @pytest.mark.parametrize("malformed", ["M+H", "[M]", "   "])
+    def test_malformed_adduct_syntax_raises_validation_error(
+        self, chem_tools: dict[str, Callable[..., str]], malformed: str
+    ) -> None:
+        with pytest.raises(ValidationError):
+            chem_tools["predict_adduct_offset"](adduct_string=malformed)
 
     @pytest.mark.parametrize("too_short", ["", "ab"])
     def test_too_short_adduct_raises_validation_error(
@@ -400,9 +412,13 @@ class TestAnnotateIsotopes:
     def test_oversized_formula_returns_a_bounded_validation_error(
         self, chem_tools: dict[str, Callable[..., str]]
     ) -> None:
-        out = chem_tools["annotate_isotopes"](identifier=f"C{MAX_FORMULA_ATOMS + 1}")
-        assert out.startswith("ERROR:")
-        assert f"maximum of {MAX_FORMULA_ATOMS} total atoms" in out
+        identifier = f"C{MAX_FORMULA_ATOMS + 1}"
+        with pytest.raises(ProtocolError) as caught:
+            chem_tools["annotate_isotopes"](identifier=identifier)
+        info = caught.value.info
+        assert info.code is ErrorCode.INVALID_FORMULA
+        assert f"maximum of {MAX_FORMULA_ATOMS} total atoms" in info.message
+        assert identifier not in info.message
 
     def test_oversized_identifier_is_rejected_before_parsing(
         self, chem_tools: dict[str, Callable[..., str]]
@@ -448,9 +464,12 @@ class TestAnnotateIsotopes:
         monkeypatch.setitem(sys.modules, "rdkit", None)
         assert _smiles_to_formula("CO") is None
         assert _smiles_to_formula("CCO") is None
-        error = chem_tools["annotate_isotopes"](identifier="CO", is_smiles=True)
-        assert error.startswith("ERROR:")
-        assert "RDKit" in error
+        with pytest.raises(ProtocolError) as caught:
+            chem_tools["annotate_isotopes"](identifier="CO", is_smiles=True)
+        info = caught.value.info
+        assert info.code is ErrorCode.MISSING_DEPENDENCY
+        assert "RDKit" in info.message
+        assert "chem extra" in info.recovery
         assert "C6H12O6" in chem_tools["annotate_isotopes"](identifier="C6H12O6")
 
     def test_rdkit_smiles_conversion_when_available(self) -> None:
@@ -462,8 +481,13 @@ class TestAnnotateIsotopes:
     def test_unknown_element_reports_error(
         self, chem_tools: dict[str, Callable[..., str]]
     ) -> None:
-        out = chem_tools["annotate_isotopes"](identifier="CaCl2")
-        assert out.startswith("ERROR: Unknown element 'Ca' in formula 'CaCl2'.")
+        with pytest.raises(ProtocolError) as caught:
+            chem_tools["annotate_isotopes"](identifier="CaCl2")
+        info = caught.value.info
+        assert info.code is ErrorCode.INVALID_FORMULA
+        assert "element without tabulated isotope data" in info.message
+        assert "CaCl2" not in info.message
+        assert info.field_paths == ("identifier",)
 
     def test_iron_formula_states_which_isotope_the_m_row_is(
         self, chem_tools: dict[str, Callable[..., str]]

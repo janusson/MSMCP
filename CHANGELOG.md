@@ -9,6 +9,40 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [1.1.0]
 
+### Security
+
+- **Structured MCP error contract and input hardening.** Every failed tool call
+  now returns `isError: true` with a stable `structuredContent.error` payload
+  (`code`, `category`, sanitized `field_paths`, input-free `message`,
+  `recovery`). Invalid adducts/formulas/peaks, unsupported formats, malformed
+  files, reference/job errors and missing dependencies no longer masquerade as
+  successful text results or leak raw caller values, filesystem paths or
+  exception text. Unknown arguments are rejected against
+  `additionalProperties: false`; schemas advertise peak tuple cardinality and
+  physical bounds (finite positive m/z, finite non-negative intensity, 100k
+  inline peaks per side), adduct syntax, job IDs and reference identifiers.
+  Scientific negatives and insufficient-evidence statuses remain successful
+  results. Tool annotations now reflect reference allocation, background job
+  creation, report consumption, destructive release/cancel and optional-network
+  model tools. See `docs/protocol-error-contract.md`.
+- **Path-boundary classification and hardened container runtime.** Ingestion
+  enforces the allowed-root check before format classification so out-of-root
+  inputs are always reported as boundary violations. The `Dockerfile` now runs
+  as non-root UID/GID `10001:10001`, makes `/app` non-writable, executes the
+  installed entry point directly with `UV_NO_SYNC=1`/`UV_NO_CACHE=1`, and is
+  qualified under read-only root, `--network none`, `--cap-drop ALL` and
+  `no-new-privileges` by `validation/container_qualification.py` (hosted CI
+  `container` job).
+- **Optional ML network disclosure and offline checkpoints.** `compute_cosine`
+  and `search_library` now declare `openWorldHint: true` and describe DreaMS
+  weight downloads; `MSMCP_DREAMS_CKPT` supports pre-provisioned local DreaMS
+  checkpoints for offline inference, and missing/unreadable checkpoints for both
+  DreaMS and LSM-MS2 produce actionable errors. The core analytical path remains
+  offline.
+- **Package licence metadata.** `pyproject.toml` now declares `license = "MIT"`
+  and `license-files = ["LICENSE"]`; the README ownership token and registry
+  manifest remain valid and packaged.
+
 ### Added
 
 - **Bounded acquisition-aware QC evidence (#17).** `generate_qc_summary`

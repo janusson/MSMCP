@@ -15,9 +15,14 @@
 > For score meaning, QC interpretation and provenance, see
 > [`docs/evidence-and-interpretation.md`](docs/evidence-and-interpretation.md).
 >
-> **Boundary.** Local, offline, self-contained. Ships no library data, downloads none,
-> contacts no hosted service. Interoperability boundaries with MassFlow, ChromaMCP and
-> MassPilot are documented in [`docs/interop-boundaries.md`](docs/interop-boundaries.md).
+> **Boundary.** Local, offline, self-contained core. Ships no library data, downloads none,
+> contacts no hosted service, and makes no network calls during core operation
+> (stdio transport, local files). The optional foundation-model embedding
+> backends (`dreams` / `lsm-ms2`) are not part of the core and may download model
+> weights from upstream on first use unless a local checkpoint is provisioned
+> (`MSMCP_DREAMS_CKPT` / `MSMCP_LSM_MS2_CKPT`). Interoperability boundaries with
+> MassFlow, ChromaMCP and MassPilot are documented in
+> [`docs/interop-boundaries.md`](docs/interop-boundaries.md).
 
 MSMCP exposes exact-mass validation, adduct and isotope chemistry, spectral similarity scoring (classical *and* foundation-model embeddings), quality control, and asynchronous spectral library search to any LLM client that speaks the [Model Context Protocol](https://modelcontextprotocol.io).
 
@@ -236,7 +241,10 @@ For an air-gapped/onsite machine, build a wheelhouse on a connected machine with
 the same Python 3.13 OS and architecture, transfer it, and install with
 `pip --no-index --find-links wheelhouse`. The tested procedure, registry manifest
 notes and container assessment are in [docs/distribution.md](docs/distribution.md).
-The core server makes no runtime network calls and needs no credentials.
+The core server makes no runtime network calls and needs no credentials. The
+optional ML extras are separate: `dreams` downloads its checkpoint from upstream
+on first use unless `MSMCP_DREAMS_CKPT` points at a pre-provisioned local file,
+and `lsm-ms2` requires a local checkpoint via `MSMCP_LSM_MS2_CKPT`.
 
 The repository ships a **synthetic worked example**, so you can see a real
 library search without sourcing any data of your own. The core installation
@@ -292,13 +300,26 @@ Re-run `uv sync --extra dev` (without `--locked`) after changing `pyproject.toml
 
 ## Container image (pre-release packaging)
 
-The repository includes a minimal `Dockerfile` for local packaging checks. It
-uses the committed `uv.lock` with `uv sync --frozen`, keeps the server on its
-stdio transport, and does not add a network service or runtime credentials:
+The repository includes a hardened `Dockerfile` for local packaging checks. It
+uses the committed `uv.lock` with `uv sync --frozen --no-dev` at build time,
+runs as non-root UID/GID `10001:10001`, keeps application code and dependencies
+read-only, executes the installed `/app/.venv/bin/msmcp` entry point directly
+(no runtime resolver), and keeps the server on its stdio transport with no
+network service or runtime credentials. Qualify it with:
+
+```bash
+python3 validation/container_qualification.py --image msmcp:local
+```
+
+The representative hardened invocation mounts acquisitions read-only, disables
+networking, drops capabilities and uses a read-only root filesystem with a
+temporary `/tmp`:
 
 ```bash
 docker build -t msmcp:local .
 docker run --rm -i \
+  --read-only --tmpfs /tmp --network none --cap-drop ALL \
+  --security-opt no-new-privileges \
   -e MSMCP_ALLOWED_ROOT=/data \
   -v "$PWD/examples:/data:ro" \
   msmcp:local
@@ -627,7 +648,7 @@ user- and agent-facing story.
 - **Acquisition context is descriptive.** Declared mzML scopes are preserved as raw source declarations without vendor inference; absent values stay absent and library entries without unified activation metadata stay labelled unknown.
 - **QC acquisition evidence is bounded, not confidence.** No numeric noise floor, SNR or isolation purity is estimated without a declared background/transmission model; fragment-region observations, diagnostic coincidence and observed other-window occupancy are reported separately with their limits. See [docs/evidence-and-interpretation.md](docs/evidence-and-interpretation.md).
 - **Calibration and comparability require explicit evidence.** `assess_acquisition_comparability` consumes explicit anchors, residuals and declared profiles, does not read files or mutate spectra, reports observed residual ranges rather than confidence intervals, and refuses insufficient or ill-conditioned evidence rather than returning a weak number.
-- **Model adapters — DreaMS real, LSM-MS2 blocked upstream**: `DreaMSInferenceEmbedder` runs real transformer inference behind the `SpectralEmbedder` interface (install the `dreams` package from source; weights auto-download). LSM-MS2 awaits a public weights release; its adapter activates via `MSMCP_LSM_MS2_CKPT`. Backend resolution is governed by `MSMCP_EMBEDDING_BACKEND` (`real` / `mock`). Neither is required for core MSMCP to run or to be tested.
+- **Model adapters — DreaMS real, LSM-MS2 blocked upstream**: `DreaMSInferenceEmbedder` runs real transformer inference behind the `SpectralEmbedder` interface (install the `dreams` package from source; weights auto-download from upstream unless `MSMCP_DREAMS_CKPT` names a pre-provisioned local checkpoint). LSM-MS2 awaits a public weights release; its adapter activates via `MSMCP_LSM_MS2_CKPT`. Backend resolution is governed by `MSMCP_EMBEDDING_BACKEND` (`real` / `mock`). Neither is required for core MSMCP to run or to be tested; selecting `dreams` or `lsm-ms2` is disclosed as an optional network-accessing operation when no local checkpoint is configured.
 - **Whole-slide images**: MassFlow materialises one placeholder per pixel when loading an imzML acquisition. MSMCP enforces `MSMCP_MAX_IMZML_PIXELS` (default 262,144, 512×512) before any spectrum is yielded, configurable above that only after benchmarking the target hardware; see [docs/massflow-interop.md](docs/massflow-interop.md) for measured memory/time and the safe operating envelope.
 - **MS-Numpress-compressed mzML arrays** need the optional `pynumpress` package (`uv sync --extra numpress`); linear, PIC, SLOF, and their zlib-combined forms are supported. Without it, the reader reports `MissingDependencyError`.
 - **Hardware control is out of scope for this repository, not just for v1.0.** Direct instrument control, actuation and the safety interlock layer that must precede them belong to a **different project**. MSMCP is a data and computation interface; the MCP application layer must never be the only barrier between a model and physical hardware. There is no instrument-control code here and none will be added.
@@ -661,6 +682,7 @@ To report a vulnerability, use GitHub's private vulnerability reporting for this
 | `MSMCP_REFERENCE_TTL_SECONDS` | 3600 | Reference lifetime (`0` disables expiry) |
 | `MSMCP_EMBEDDING_BACKEND` | `real` | `real` requires real inference; `mock` selects the test/dev-only stand-ins |
 | `MSMCP_LIBRARY_FALLBACK` | `refuse` | `refuse` fails a search whose library is in an unsupported format; the exact value `synthetic` runs the labelled demonstration library instead. Any other value refuses |
+| `MSMCP_DREAMS_CKPT` | unset | Path to a pre-provisioned local DreaMS embedding checkpoint for offline inference (otherwise the DreaMS backend downloads weights from upstream on first use) |
 | `MSMCP_LSM_MS2_CKPT` | unset | Path to a bring-your-own LSM-MS2 checkpoint |
 | `MSMCP_LSM_MS2_ALLOW_UNSAFE` | unset | `1` opts into full-pickle checkpoint loading (unsafe) |
 

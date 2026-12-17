@@ -51,9 +51,9 @@ class AcquisitionProfileInput(BaseModel):
         default=None, ge=0.0, allow_inf_nan=False
     )
     precursor_mz: float | None = Field(default=None, gt=0.0, allow_inf_nan=False)
-    isolation_bounds_mz: list[float] | None = Field(
-        default=None, min_length=2, max_length=2
-    )
+    isolation_bounds_mz: (
+        list[Annotated[float, Field(gt=0.0, allow_inf_nan=False)]] | None
+    ) = Field(default=None, min_length=2, max_length=2)
     analyser_terms: list[str] | None = None
 
 
@@ -149,7 +149,12 @@ def _profile(item: AcquisitionProfileInput | None) -> AcquisitionComparabilityPr
 def register_tools(mcp: Any) -> None:
     @mcp.tool(
         title="Assess calibration, alignment and comparability",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def assess_acquisition_comparability(
         mass_tolerance_ppm: Annotated[
