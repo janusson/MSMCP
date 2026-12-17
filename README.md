@@ -1,9 +1,11 @@
 # MSMCP
 
+<!-- mcp-name: io.github.janusson/msmcp -->
+
 **A Model Context Protocol server that turns mass spectrometry into a first-class tool for agentic AI workflows — without ever stuffing spectral data into a context window.**
 
-> **Status.** `1.0.2` released and published on PyPI; `make lint`, `make test` and
-> `make eval` run the same gate as CI. The metadata design is still a proposal.
+> **Status.** `1.0.4` is the current release on PyPI, with an MCP Registry manifest (`server.json`); `make lint`, `make test` and
+> `make eval` run the same gate as CI.
 >
 > **Read this before trusting a number.** Search returns ranked similarity candidates
 > and computes no production p/q values. The omission is deliberate: permuted spectra
@@ -216,6 +218,24 @@ uv run pytest       # fast unit suite (the eval notebook is deselected)
 make all
 ```
 
+### Install from PyPI or an offline wheelhouse
+
+The published package is `msmcp==1.0.4` (Python 3.13+). Run the console script on
+stdio without cloning:
+
+```bash
+uvx --from msmcp==1.0.4 msmcp       # run without installing
+# or install it as a tool:
+uv tool install msmcp==1.0.4
+msmcp
+```
+
+For an air-gapped/onsite machine, build a wheelhouse on a connected machine with
+the same Python 3.13 OS and architecture, transfer it, and install with
+`pip --no-index --find-links wheelhouse`. The tested procedure, registry manifest
+notes and container assessment are in [docs/distribution.md](docs/distribution.md).
+The core server makes no runtime network calls and needs no credentials.
+
 The repository ships a **synthetic worked example**, so you can see a real
 library search without sourcing any data of your own. The core installation
 supports mzML/MGF; install `uv sync --extra imaging` from the source checkout only
@@ -287,9 +307,11 @@ When using the worked example above with this container, ask MSMCP to load
 `/data/caffeine_library.msp`; the container sees the mounted directory at
 `/data`, not at the checkout's `examples/` path.
 
-This image is a reproducible container starting point, not a published release
-or registry entry. Registry metadata (`server.json`), container publication, and
-release signing remain separate work under issue #19.
+This image is an optional local packaging starting point, not a published
+release, registry entry or air-gap installation path: `uv sync --frozen` resolves
+from an index at build time. The MCP Registry manifest advertises only the PyPI
+package; see [docs/distribution.md](docs/distribution.md) for the container
+decision and offline wheelhouse procedure.
 
 ## Scientific validation
 
@@ -300,7 +322,7 @@ MSMCP keeps its *scientific* claims, its software tests and its identification c
 
 `make validate-similarity` runs that experiment **opt-in**: it needs the external dataset (`MSMCP_VALIDATION_DATA`) and supplies `matchms` for the one command, so neither the runtime nor the fast test suite depends on it. With no dataset it skips cleanly and downloads nothing.
 
-For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the latest published release is `1.0.2` (`uv pip install msmcp==1.0.2`). The qualified maintenance tree declares the unreleased `1.0.3` version; it is not tagged or published.
+For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the current release is `1.0.4` (`uv tool install msmcp==1.0.4`).
 
 ## Connecting an LLM client
 

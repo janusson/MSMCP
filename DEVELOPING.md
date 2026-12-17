@@ -88,18 +88,26 @@ available; it does not mean MSMCP has implemented the Tasks extension.
 
 ## Distribution checks
 
-The `msmcp` package is published on PyPI (`1.0.2` is the latest published
-release). The root `Dockerfile` is intentionally a local packaging starting
-point, not a published artifact. It uses `uv sync --frozen` against `uv.lock`
-and launches the same stdio entry point as a source checkout. Build it locally
-with:
+The `msmcp` package is published on PyPI (`1.0.3` is the latest published
+release). This tree prepares the next `1.0.4` registry-ready candidate and adds
+`server.json` (validated against the current MCP Registry schema), the PyPI
+README ownership token, hermetic distribution tests and tested air-gapped
+wheelhouse instructions. See [`docs/distribution.md`](docs/distribution.md).
+
+The root `Dockerfile` remains an optional local packaging starting point, not a
+published artifact or registry entry; it uses `uv sync --frozen` against
+`uv.lock` and launches the same stdio entry point as a source checkout. Build it
+locally with:
 
 ```bash
 docker build -t msmcp:local .
 ```
 
-Registry metadata (`server.json`), container publication, image signing, and an
-offline/air-gapped install procedure remain open parts of issue #19.
+Container publication is deliberately not pursued now (the core wheel supports
+offline installation and an OCI image adds maintenance, registry and host-mount
+costs without a demonstrated need). Image signing and registry registration
+remain explicit owner decisions; nothing is published or registered by the
+default branch or CI.
 
 ## Developer ergonomics
 

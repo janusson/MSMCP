@@ -15,11 +15,14 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 
 ## Where the repository is
 
-- **`1.0.2` is the current release** — published on PyPI on 2026-11-09 (tag `1.0.2`, commit `4aa0520`).
-  `1.0.0` (commit `a58e50a`) was the first tagged release. `main` is protected by a required
-  `gate` status check (`ruff format --check`, `ruff check`, `mypy`, `basedpyright`, `pytest`,
-  `make eval`) and forbids deletion and force-push.
-- **The spectral-library reader shipped in `1.0.2`.** It reads real MSP/NIST text,
+- **`1.0.3` is the current release** — published on PyPI on 2026-12-17 (tag `1.0.3`,
+  commit `98b79b2`). `1.0.2` (tag `4aa0520`) was published on 2026-11-09 and `1.0.0`
+  (commit `a58e50a`) was the first tagged release. The tree also prepares a `1.0.4`
+  registry-ready candidate; see [`distribution.md`](distribution.md).
+  `main` is protected by a required `gate` status check (`ruff format --check`,
+  `ruff check`, `mypy`, `basedpyright`, `pytest`, `make eval`) and forbids deletion
+  and force-push.
+- **The spectral-library reader shipped in `1.0.2` and `1.0.3`.** It reads real MSP/NIST text,
   MGF, and local SQLite peak stores from disk through the same security boundary
   as an acquisition.
 - **Search significance is uncalibrated.** Following investigation into the decoy
@@ -75,7 +78,7 @@ and this repository has already been bitten by exactly that.
 | `#12`, `#51` calibrated significance, identification confidence, FDR estimation | Deferred beyond v1.1 by explicit scope decision. Restoration needs independently confirmed identities and held-out validation; see `ARCHITECTURE.md`. Research questions, not release work. |
 | `#3` whole-slide imzML benchmark | Measurement, not capability. |
 | `#6` durable job execution | `ARCHITECTURE.md` files it under *Future extension (not v1.0)*; `JobExecutor` is the seam. |
-| `#19` distribution: `server.json`, container, release signing | Adoption infrastructure, not correctness. PyPI publication is done (`1.0.2`). |
+| `#19` distribution: `server.json`, container, release signing | Adoption infrastructure, not correctness. PyPI publication is done (`1.0.3`); the `1.0.4` candidate adds the validated registry manifest, ownership token and tested offline install docs. Container publication is not justified now (see [`distribution.md`](distribution.md)); release signing remains separate. |
 
 ---
 
@@ -129,13 +132,14 @@ and what would have to change first.
 
 ## Version policy
 
-The latest published release is `1.0.2` (tag `4aa0520`), and it already contains the MSP, MGF
-and SQLite library readers. A qualified maintenance tree (PR #121 successor) declares the
-unreleased version `1.0.3`; it is not tagged or published pending owner approval. The version
-stays at the latest published tag until the v1.1 acquisition-context criteria are met; format
-coverage is already implemented. Calibrated significance (`#12`/`#51`) is explicitly deferred
-beyond v1.1 and remains a research question, not a v1.1 criterion. Nothing here bumps a version
-or cuts a release.
+The latest published release is `1.0.3` (tag `98b79b2`, published 2026-12-17), containing the
+MSP, MGF and SQLite library readers and the 1.0.3 maintenance corrections. This tree declares the
+next `1.0.4` registry-ready candidate (`server.json`, PyPI README ownership token, offline
+installation documentation); it is not tagged or published pending owner approval. The version
+stays at the latest published tag for future feature work until the v1.1 acquisition-context
+criteria are met; format coverage is already implemented. Calibrated significance (`#12`/`#51`)
+is explicitly deferred beyond v1.1 and remains a research question, not a v1.1 criterion.
+Nothing here tags or publishes a release.
 
 ## Source material
 
