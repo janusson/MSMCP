@@ -47,6 +47,23 @@ QC metrics are descriptive summaries over the provided spectra. They describe th
   window-occupancy observations under an equal-transmission assumption, not
   transmitted-ion purity.
 
+## Calibration and comparability
+
+`assess_acquisition_comparability` is a pure numerical tool over explicit
+anchors, residuals and declared acquisition profiles; it does not read files,
+mutate spectra or silently recalibrate data. Mass and retention-time fits require
+sufficient independent anchors (OLS/Huber, with conditioning, duplicate,
+monotonicity and extrapolation refusals); fitted-anchor and held-out validation
+residuals are reported separately, and a training-improved/held-out-not-improved
+diagnostic is labelled as a diagnostic rather than statistical proof.
+
+Comparability is split into mass, retention-time and acquisition-context
+dimensions. Each provided residual list yields an **observed residual range**
+(`min` to `max`) compared against externally declared tolerances; it is **not a
+confidence interval** and has no assumed coverage probability. Overall status is
+precedence-based, not a score, and insufficient or invalid evidence is returned
+as an explicit status rather than a weak number.
+
 ## Provenance
 
 Every derived object carries an immutable record: operation, parameters, source file (with reader backend and digest), parent references, software and model versions. Use it to reproduce a result or audit a claim.

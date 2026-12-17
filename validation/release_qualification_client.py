@@ -27,6 +27,7 @@ EXPECTED_TOOLS = {
     "load_mzml_summary",
     "list_spectra",
     "extract_chromatograms",
+    "assess_acquisition_comparability",
     "load_spectrum",
     "summarise_reference",
     "release_reference",
@@ -376,6 +377,38 @@ async def qualify(server_command: str) -> dict[str, Any]:
             )
             assert "1.0000" in _text(cosine)
             evidence["compute_cosine"] = "passed"
+
+            comparability = await call(
+                "assess_acquisition_comparability",
+                {
+                    "mass_residuals_ppm": [1.0, -2.0, 0.5],
+                    "mass_tolerance_ppm": 5.0,
+                    "rt_residuals_min": [0.01, -0.02, 0.0],
+                    "rt_tolerance_min": 0.1,
+                    "acquisition_profile_a": {
+                        "polarity": "positive",
+                        "ms_level": 2,
+                    },
+                    "acquisition_profile_b": {
+                        "polarity": "positive",
+                        "ms_level": 2,
+                    },
+                },
+            )
+            comparability_data = comparability.structured_content
+            assert comparability_data is not None
+            assert comparability_data["schema_version"] == "1.0"
+            assert (
+                comparability_data["comparability"]["status"]
+                == "comparable_within_declared_criteria"
+            )
+            assert comparability_data["residual_evidence_sources"]["mass"] == (
+                "explicit_residuals_ppm"
+            )
+            evidence["assess_acquisition_comparability"] = {
+                "schema_version": comparability_data["schema_version"],
+                "status": comparability_data["comparability"]["status"],
+            }
 
             qc = await call("generate_qc_summary", {"file_path": str(files["mzml"])})
             assert "Spectra analysed" in _text(qc)

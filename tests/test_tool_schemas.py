@@ -14,6 +14,7 @@ what catches it.
 
 from __future__ import annotations
 
+import ast
 import os
 from pathlib import Path
 from typing import Any
@@ -593,3 +594,25 @@ def test_an_unrecognised_precursor_header_cannot_look_like_a_context_match(
     assert "Context eligibility: 0 matched, 1 unknown, 0 excluded" in report
     assert "Context gate: not evaluable" in report
     assert "| Rank | Compound" in report  # hits are still returned, by design
+
+
+async def test_installed_qualification_scripts_expect_exact_registered_tools() -> None:
+    """Evidence scripts must not drift behind the advertised tool surface."""
+    names = {tool.name for tool in await _tools()}
+    root = Path(__file__).resolve().parents[1]
+    for relative in (
+        "validation/installed_mcp_qualification.py",
+        "validation/release_qualification_client.py",
+    ):
+        tree = ast.parse((root / relative).read_text(encoding="utf-8"))
+        assignment = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name) and target.id == "EXPECTED_TOOLS"
+                for target in node.targets
+            )
+        )
+        expected = set(ast.literal_eval(assignment.value))
+        assert expected == names, f"{relative} tool surface drifted: {expected ^ names}"

@@ -56,8 +56,10 @@ exactly, so existing analyses stay reproducible.
   state the value and the class in the report body; `search_library` records the
   whole profile in `Provenance.parameters`.
 - **These are documented conventions, not measured acquisition parameters.**
-  MSMCP does not yet parse instrument model, resolution, or calibration from a
-  file. State the assumption a result was produced under rather than hiding a
+  MSMCP preserves declared mzML acquisition context (`InstrumentContext`) but
+  these classes remain stated threshold assumptions, not delivered calibration or
+  performance; source declarations do not supply missing values or invent
+  them. State the assumption a result was produced under rather than hiding a
   bare number.
 
 ## Adding a class or a constant

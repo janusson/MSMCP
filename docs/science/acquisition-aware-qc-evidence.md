@@ -1,11 +1,15 @@
 # Acquisition-aware QC evidence: bounded signal-distribution slice (#17)
 
-> **Follow-up:** a dependent branch on PR #136 implements the unambiguous
-> acquisition-aware evidence subset (representation-aware noise-floor
-> applicability, centroid fragment-region observations, observed MS1 window
-> composition with association/timing/transmission limits, and source-declared
-> isolation terms): see [`acquisition-evidence-followup.md`](acquisition-evidence-followup.md).
-> The historical text below describes the earlier slice.
+> **Status update (2026-12-17).** This is a historical design record of the
+> earlier slice; statements below about unmerged PRs and issue #16 describe the
+> time of writing. On the 1.1.0 release candidate the acquisition-aware evidence
+> layer (#17) and the real-fixture acquisition-context validation (#16) are
+> integrated. See
+> [`acquisition-evidence-followup.md`](acquisition-evidence-followup.md) and
+> [`../acquisition-context.md`](../acquisition-context.md). Numeric noise
+> floor/SNR and isolation purity remain intentionally not estimated without a
+> declared noise-only background or transmission/response model; no
+> identification confidence, p/q-value or FDR claim is made.
 
 ## Integration state and scope
 

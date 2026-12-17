@@ -522,12 +522,16 @@ future work; they are not v1.1 release criteria:
 
 ### Acquisition context (#16)
 
-*Partially implemented (#79).* Search now carries MS level, precursor m/z,
+*Implemented in the 1.1.0 candidate.* Search carries MS level, precursor m/z,
 polarity, charge and isolation window from mzML/MGF and gates library
 candidates using the existing eligibility policy. The [acquisition context
-record](docs/acquisition-context.md) also preserves scoped PSI-MS declarations
-for activation, isolation, scan and instrument configuration. The linked table
-maps the criteria below to their current evidence and remaining gaps.
+record](docs/acquisition-context.md) preserves scoped PSI-MS declarations for
+activation, isolation, scan and instrument configuration, validated against
+eight pinned OpenMS fixtures with an independent XML oracle
+(`validation/issue16_acquisition_fidelity.py`). The linked table maps the
+criteria below to their evidence and explicitly notes what remains outside the
+typed slice (raw `userParam`/software/data-processing lists, external scan
+dereferencing and delivered instrument performance).
 
 Preserving *how* a spectrum was acquired matters as much as the spectrum itself:
 source settings can be manipulated to produce wildly different results against a
@@ -535,22 +539,27 @@ library entry, and a match is only meaningful when the settings are comparable â
 which is often not the case, and often not knowable. These criteria are therefore
 about making comparability **visible**, never about asserting it.
 
-- [ ] A spectrum or search result reports the acquisition parameters that bear on
+- [x] A spectrum or search result reports the acquisition parameters that bear on
       comparability, parsed from the file and nothing invented: ionisation mode,
       polarity, MS level, collision energy, isolation window and target, analyser
       type and resolution, and source conditions where the file carries them.
-- [ ] Absence is visible and never implied away: a spectrum or library entry whose
+      Preserved as typed source declarations in `InstrumentContext`; vendor
+      parameters and delivered performance are not inferred.
+- [x] Absence is visible and never implied away: a spectrum or library entry whose
       file does not carry a parameter reports it as absent, and no result implies
       that a query and a library entry were acquired under comparable settings
-      when that is not known.
-- [ ] The parameters are recorded in provenance for the result that used them,
+      when that is not known. Library entries without unified activation metadata
+      are labelled unknown.
+- [x] The parameters are recorded in provenance for the result that used them,
       following the pattern the instrument-class constants already use.
 
 ### Release
 
 - [x] A release containing the library reader is tagged (`1.0.2`, commit
       `4aa052001b4449f575ea13c0a7907394479a3dae`; `1.0.3`, commit
-      `98b79b2cb5ec74da9596e77c6c8b3745a2642f0c` published on PyPI).
+      `98b79b2cb5ec74da9596e77c6c8b3745a2642f0c`; `1.0.4`, commit
+      `106e5ca19fdd5b8113d0cf520ba449e78888e803`, all published on PyPI). The
+      1.1.0 candidate is prepared but not tagged or published pending owner approval.
       The `CHANGELOG`'s `[1.0.0]` section stays byte-identical to tag `1.0.0`;
       new work sits under a new version heading.
 - [x] *Known limitations* above reflects what is real: library readers cover

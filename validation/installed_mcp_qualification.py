@@ -52,6 +52,7 @@ EXPECTED_TOOLS = {
     "list_spectra",
     "load_spectrum",
     "extract_chromatograms",
+    "assess_acquisition_comparability",
     "summarise_reference",
     "release_reference",
     "predict_adduct_offset",
@@ -314,6 +315,44 @@ async def qualify(server_command: str) -> dict[str, Any]:
                     assert charge_denominators[adduct] in result_text
                 adduct_evidence[adduct] = result_text
             evidence["adduct_chemistry"] = adduct_evidence
+
+            comparability = await _call(
+                session,
+                "assess_acquisition_comparability",
+                {
+                    "mass_residuals_ppm": [1.0, -2.0, 0.5],
+                    "mass_tolerance_ppm": 5.0,
+                    "rt_residuals_min": [0.01, -0.02, 0.0],
+                    "rt_tolerance_min": 0.1,
+                    "acquisition_profile_a": {
+                        "polarity": "positive",
+                        "ms_level": 2,
+                    },
+                    "acquisition_profile_b": {
+                        "polarity": "positive",
+                        "ms_level": 2,
+                    },
+                },
+            )
+            comparability_text = _text(comparability)
+            assert not comparability.is_error, comparability_text
+            comparability_payload = comparability.structured_content or {}
+            assert comparability_payload.get("schema_version") == "1.0"
+            assert (
+                comparability_payload["comparability"]["status"]
+                == "comparable_within_declared_criteria"
+            )
+            assert comparability_payload["residual_evidence_sources"]["mass"] == (
+                "explicit_residuals_ppm"
+            )
+            assert "confidence interval" in " ".join(
+                comparability_payload["interpretation_limits"]
+            )
+            evidence["comparability"] = {
+                "schema_version": comparability_payload["schema_version"],
+                "status": comparability_payload["comparability"]["status"],
+                "sources": comparability_payload["residual_evidence_sources"],
+            }
 
             qc = await _call(session, "generate_qc_summary", {"file_path": str(query)})
             assert not qc.is_error, _text(qc)

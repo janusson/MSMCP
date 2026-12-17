@@ -16,7 +16,8 @@
 > [`docs/evidence-and-interpretation.md`](docs/evidence-and-interpretation.md).
 >
 > **Boundary.** Local, offline, self-contained. Ships no library data, downloads none,
-> contacts no hosted service.
+> contacts no hosted service. Interoperability boundaries with MassFlow, ChromaMCP and
+> MassPilot are documented in [`docs/interop-boundaries.md`](docs/interop-boundaries.md).
 
 MSMCP exposes exact-mass validation, adduct and isotope chemistry, spectral similarity scoring (classical *and* foundation-model embeddings), quality control, and asynchronous spectral library search to any LLM client that speaks the [Model Context Protocol](https://modelcontextprotocol.io).
 
@@ -101,6 +102,7 @@ for are these:
 | "Is my measured precursor consistent with this formula?" | A ppm mass-error gate: pass or reject | `validate_precursor` |
 | "How similar are these two spectra — and what is unexplained?" | Cosine similarity, plus the query peaks with no match | `compute_cosine` |
 | "Search this spectrum against my spectral library." | Similarity-ranked candidates; no p-values, q-values, or calibrated error-rate claim | `search_library`, `check_search_status` |
+| "Are these two runs comparable under my declared tolerances?" | Separate mass, retention-time and acquisition-context evidence with explicit intervals, calibration/alignment fits and held-out validation; no composite score | `assess_acquisition_comparability` |
 
 The point is not that the agent *knows* the chemistry. It is that every answer
 comes from deterministic, unit-tested computation, and every answer carries
@@ -396,7 +398,7 @@ display label falls back to `TITLE`, then to the record index.
 
 ## Tool reference
 
-Fifteen tools are exposed to the model: compact Markdown (or a single sentence) for human/LLM reading, and structured objects for data references and chromatograms.
+Sixteen tools are exposed to the model: compact Markdown (or a single sentence) for human/LLM reading, and structured objects for data references, chromatograms and comparability evidence.
 
 | Tool | Module | Purpose |
 |---|---|---|
@@ -411,7 +413,8 @@ Fifteen tools are exposed to the model: compact Markdown (or a single sentence) 
 | `annotate_isotopes` | `tools/chem.py` | Exact isotope envelope (M … M+n) from a formula or SMILES; `isotopologues` sets the depth, so a halogen-rich formula's M+4 is reachable. Formula/SMILES input is capped at 4,096 characters and 10,000 atoms to bound exact expansion. |
 | `validate_precursor` | `tools/similarity.py` | Mass-error gate at the instrument class's precursor tolerance (5.0 ppm for the default `generic` class) |
 | `compute_cosine` | `tools/similarity.py` | Classical or real-embedding spectral similarity; each side may be inline peaks or a server-side reference (embeddings require real inference). Peak coordinates must be finite positive m/z and intensities finite non-negative values. The matching window comes from `ms2_tolerance`, or the instrument class when it is unset |
-| `generate_qc_summary` | `tools/qc.py` | Descriptive QC metrics (TIC, spectrum counts, peak density and intensity distribution), diagnostic m/z matches and isolation-window metadata |
+| `generate_qc_summary` | `tools/qc.py` | Descriptive QC metrics (TIC, spectrum counts, peak density and intensity distribution), diagnostic m/z matches, bounded acquisition-aware evidence (fragment-region observations, prior-MS1 isolation-window composition) and isolation-window metadata; no numeric noise floor, isolation purity or confidence claim |
+| `assess_acquisition_comparability` | `tools/comparability.py` | Pure offline numerical tool for explicit mass/RT anchor pairs or residuals and paired acquisition profiles: separate calibration/alignment fits, held-out validation and comparability evidence with observed residual intervals; refuses insufficient or ill-conditioned evidence and produces no composite score |
 | `search_library` | `tools/search.py` | Asynchronous similarity-ranked library search (job executor; classical or real-embedding scoring). MSP/NIST text, MGF and schema-compatible SQLite libraries are read from disk through the security boundary; an unsupported format is refused unless `MSMCP_LIBRARY_FALLBACK=synthetic` opts into the labelled demonstration library. The **query** is always real data. MS1/non-MS2 queries are refused; for MS2 queries the stated precursor, polarity, charge and adduct are checked before ranking, and only the tolerance actually applied is recorded. Candidates missing a field stay ranked but are labelled *unknown*. Statistical significance is uncalibrated: production search applies no significance filter and reports no p-values or q-values.
 | `check_search_status` | `tools/search.py` | Poll a dispatched search by job ID. The report is delivered once; later polls return a short digest, and `full_report=True` re-requests it |
 | `cancel_search` | `tools/search.py` | Cancel a pending or running search job |
@@ -463,12 +466,14 @@ the report body for `validate_precursor`, `compute_cosine` and
 `generate_qc_summary`, and in `Provenance.parameters` for `search_library`. An
 explicit `ms2_tolerance` on `compute_cosine` overrides the class default, and
 the response says which source the window came from. MSMCP parses stated MS
-level, precursor m/z, polarity, charge and isolation window from mzML/MGF, but
-it does not invent missing acquisition parameters. These are documented
-conventions, not measured acquisition parameters — MSMCP does not yet parse
-instrument model, resolution or calibration from a file (see *Known
-limitations & roadmap*) — so the class is the assumption a result was produced
-under, stated rather than hidden.
+level, precursor m/z, polarity, charge and isolation window from mzML/MGF, and
+preserves declared mzML acquisition scopes (instrument configuration/components,
+scan windows/settings, activation method/energy, scan start time/unit and source
+references) in the spectrum and provenance without inventing missing fields (see
+[docs/acquisition-context.md](docs/acquisition-context.md)). Those declarations
+do not establish delivered instrument performance or calibration, so the
+instrument class remains the stated assumption a result was produced under,
+rather than a hidden property of the file.
 
 ## Supported input formats
 
@@ -618,7 +623,10 @@ user- and agent-facing story.
 - **Search names which library answered it**: the **query** spectrum is genuine data, read from disk through the ingestion layer or dereferenced from the store, so a missing or malformed query fails loudly before dispatch. A library path in a readable format (MSP/NIST text, MGF or a compatible SQLite peak store: `.msp`/`.msp.gz`/`.mgf`/`.mgf.gz`/`.sqlite`/`.db`) is read from disk through the same `SecurityPolicy` as acquisitions — allowed root, size limit, read-only — and is refused with `PathEscapeError` if it resolves outside the allowed root. A path with no reader is refused before a job is dispatched; the synthetic library is a demonstration reachable only with `MSMCP_LIBRARY_FALLBACK=synthetic`, and the report then says so in a banner ahead of any hit table.
 - **In-process job state**: jobs live in server memory and do not survive a restart; the poller reports a lost job as failed rather than pending. A durable executor is a drop-in `JobExecutor` implementation.
 - **MCP Tasks are not implemented by MSMCP**: the MCP Python SDK supports generic extension request handlers, but MSMCP has not registered the Tasks extension methods. It exposes local job state through `check_search_status`; representing a job snapshot with the MCP `Task` fields does not make it a Tasks-protocol implementation. See [ARCHITECTURE.md](ARCHITECTURE.md) for the tested SDK version and details.
-- **Readers MSMCP owns**: `.mzML`/`.mzML.gz` and `.mgf`/`.mgf.gz` are parsed by MSMCP itself without MassFlow. `.imzML` requires the optional imaging extra. Vendor formats are refused with conversion guidance.
+- **Readers MSMCP owns**: `.mzML`/`.mzML.gz` and `.mgf`/`.mgf.gz` are parsed by MSMCP itself without MassFlow. `.imzML` requires the optional imaging extra. Vendor formats are refused with conversion guidance. Interoperability boundaries with MassFlow, ChromaMCP and MassPilot are recorded in [docs/interop-boundaries.md](docs/interop-boundaries.md).
+- **Acquisition context is descriptive.** Declared mzML scopes are preserved as raw source declarations without vendor inference; absent values stay absent and library entries without unified activation metadata stay labelled unknown.
+- **QC acquisition evidence is bounded, not confidence.** No numeric noise floor, SNR or isolation purity is estimated without a declared background/transmission model; fragment-region observations, diagnostic coincidence and observed other-window occupancy are reported separately with their limits. See [docs/evidence-and-interpretation.md](docs/evidence-and-interpretation.md).
+- **Calibration and comparability require explicit evidence.** `assess_acquisition_comparability` consumes explicit anchors, residuals and declared profiles, does not read files or mutate spectra, reports observed residual ranges rather than confidence intervals, and refuses insufficient or ill-conditioned evidence rather than returning a weak number.
 - **Model adapters — DreaMS real, LSM-MS2 blocked upstream**: `DreaMSInferenceEmbedder` runs real transformer inference behind the `SpectralEmbedder` interface (install the `dreams` package from source; weights auto-download). LSM-MS2 awaits a public weights release; its adapter activates via `MSMCP_LSM_MS2_CKPT`. Backend resolution is governed by `MSMCP_EMBEDDING_BACKEND` (`real` / `mock`). Neither is required for core MSMCP to run or to be tested.
 - **Whole-slide images**: MassFlow materialises one placeholder per pixel when loading an imzML acquisition. MSMCP enforces `MSMCP_MAX_IMZML_PIXELS` (default 262,144, 512×512) before any spectrum is yielded, configurable above that only after benchmarking the target hardware; see [docs/massflow-interop.md](docs/massflow-interop.md) for measured memory/time and the safe operating envelope.
 - **MS-Numpress-compressed mzML arrays** need the optional `pynumpress` package (`uv sync --extra numpress`); linear, PIC, SLOF, and their zlib-combined forms are supported. Without it, the reader reports `MissingDependencyError`.

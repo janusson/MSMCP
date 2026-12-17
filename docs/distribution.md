@@ -1,5 +1,21 @@
 # Distribution readiness and MCP Registry manifest — issue #19
 
+> **Status update (2026-12-17, after 1.0.4 publication).** `msmcp 1.0.4` is
+> published on PyPI from tag `1.0.4` at
+> `106e5ca19fdd5b8113d0cf520ba449e78888e803` (publish run
+> [50133041863](https://github.com/janusson/MSMCP/actions/runs/50133041863));
+> the published wheel/sdist SHA-256 digests and fresh-install stdio
+> qualification (15 tools, version `1.0.4`, clean error recovery) are recorded
+> in issue #19's comment and were verified on the published artifact. The
+> PyPI 1.0.4 description contains the `mcp-name: io.github.janusson/msmcp`
+> ownership token. Official MCP Registry publication still requires the owner's
+> interactive GitHub device-flow login and has **not** been performed; no
+> registry entry is published. The next candidate on the 1.1.0 integration
+> branch bumps `pyproject.toml`, `uv.lock`, `CITATION.cff` and `server.json` to
+> `1.1.0` and advertises 16 tools; current candidate qualification, artifact
+> digests, CI evidence and owner actions are in [`../RELEASE_READINESS.md`](../RELEASE_READINESS.md).
+> The body below preserves the 1.0.3/1.0.4 distribution work record.
+
 Assessed on 2026-12-17. This document reconciles issue #19 with the currently
 published package, the merged v1.0.3 maintenance baseline and the existing
 release infrastructure. It is a software/packaging record, not a scientific

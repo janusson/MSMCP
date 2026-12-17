@@ -15,14 +15,16 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 
 ## Where the repository is
 
-- **`1.0.3` is the current release** — published on PyPI on 2026-12-17 (tag `1.0.3`,
-  commit `98b79b2`). `1.0.2` (tag `4aa0520`) was published on 2026-11-09 and `1.0.0`
-  (commit `a58e50a`) was the first tagged release. The tree also prepares a `1.0.4`
-  registry-ready candidate; see [`distribution.md`](distribution.md).
+- **`1.0.4` is the current release** — published on PyPI on 2026-12-17 (tag `1.0.4`,
+  commit `106e5ca`). `1.0.3` (commit `98b79b2`), `1.0.2` (commit `4aa0520`) and `1.0.0`
+  (commit `a58e50a`) are earlier tagged releases; see [`distribution.md`](distribution.md).
   `main` is protected by a required `gate` status check (`ruff format --check`,
   `ruff check`, `mypy`, `basedpyright`, `pytest`, `make eval`) and forbids deletion
-  and force-push.
-- **The spectral-library reader shipped in `1.0.2` and `1.0.3`.** It reads real MSP/NIST text,
+  and force-push. The `1.1.0` candidate on the integration branch adds acquisition-context
+  validation (#16), bounded acquisition-aware QC evidence (#17), the comparability slice
+  (#18) and the MassFlow/imzML qualification (#10/#3); its evidence is tracked in
+  [`RELEASE_READINESS.md`](../RELEASE_READINESS.md).
+- **The spectral-library reader shipped in `1.0.2`, `1.0.3` and `1.0.4`.** It reads real MSP/NIST text,
   MGF, and local SQLite peak stores from disk through the same security boundary
   as an acquisition.
 - **Search significance is uncalibrated.** Following investigation into the decoy
@@ -55,7 +57,9 @@ honest: LLMs must reason about evidence, not manufactured statistics.
 
 What v1.1 defines:
 1. Complete library format coverage (MSP, MGF, and documented SQLite peak stores — implemented).
-2. Acquisition context gating (MS level, precursor m/z, polarity, charge, isolation window — partially implemented).
+2. Acquisition context gating (MS level, precursor m/z, polarity, charge, isolation window —
+   implemented in search) and preservation of declared mzML acquisition context in provenance
+   (real-fixture validated in the 1.1.0 candidate; vendor/undelivered properties remain absent).
 3. Honest reporting of similarity scores as ranking scores, with explicit uncalibrated disclosure.
 
 Calibrated statistical significance, identification confidence and false-discovery-rate
@@ -69,16 +73,16 @@ They live in [`ARCHITECTURE.md`](../ARCHITECTURE.md#acceptance-criteria-for-v11)
 v1.0 criteria they follow. They are deliberately not repeated here: two copies of a contract drift,
 and this repository has already been bitten by exactly that.
 
-### Explicitly not v1.1
+### Originally deferred beyond the 1.0.2 baseline
 
-| Item | Why not |
+| Item | Current state |
 |---|---|
-| `#17` acquisition-aware confidence | Depends on `#16` and on real acquisitions. Sequenced next, not now. |
-| `#18` calibration, alignment, comparability tools | Depends on `#17`. This is the "are two calibrations comparable" question, and it is a milestone of its own. |
+| `#17` acquisition-aware confidence | Bounded acquisition-evidence layer integrated in the 1.1.0 candidate: representation-aware noise-floor applicability, centroided fragment-region observations, observed prior-MS1 window composition, diagnostic coincidence and isolation-interference primitives. Numeric noise floor/isolation purity still require validated background/transmission data. |
+| `#18` calibration, alignment, comparability tools | First vertical slice integrated in the 1.1.0 candidate (`assess_acquisition_comparability`); file-level extraction, automatic anchor correspondence and real calibrant validation remain future work. |
 | `#12`, `#51` calibrated significance, identification confidence, FDR estimation | Deferred beyond v1.1 by explicit scope decision. Restoration needs independently confirmed identities and held-out validation; see `ARCHITECTURE.md`. Research questions, not release work. |
-| `#3` whole-slide imzML benchmark | Measurement, not capability. |
+| `#3` whole-slide imzML benchmark | Measured and bounded in the 1.1.0 candidate (`MSMCP_MAX_IMZML_PIXELS` ceiling and benchmark receipt). |
 | `#6` durable job execution | `ARCHITECTURE.md` files it under *Future extension (not v1.0)*; `JobExecutor` is the seam. |
-| `#19` distribution: `server.json`, container, release signing | Adoption infrastructure, not correctness. PyPI publication is done (`1.0.3`); the `1.0.4` candidate adds the validated registry manifest, ownership token and tested offline install docs. Container publication is not justified now (see [`distribution.md`](distribution.md)); release signing remains separate. |
+| `#19` distribution: `server.json`, container, release signing | PyPI publication (1.0.4) and the validated registry manifest/ownership token/offline install docs are done; official MCP Registry registration awaits owner interactive authentication. Container publication is not justified now (see [`distribution.md`](distribution.md)); release signing remains separate. |
 
 ---
 
@@ -117,7 +121,8 @@ todo column will re-propose them, which is why they are listed here instead.
 |---|---|
 | `#7` | the `mcp` SDK dispatching `tasks/*` |
 | `#9` | upstream publishing public LSM-MS2 inference weights |
-| `#10` | MassFlow shipping an mzML and/or MGF reader |
+| `#10` | MassFlow shipping an equivalent mzML/MGF reader (analytical `main` `cd1bbc8` still drops MS1 and acquisition context; see `docs/massflow-interop.md`) |
+| `#19` | Owner interactive `mcp-publisher login github` / registry publication (PyPI 1.0.4 is published; no registry entry yet) |
 
 ## Out of scope — preserved, closed as not planned
 
@@ -132,14 +137,13 @@ and what would have to change first.
 
 ## Version policy
 
-The latest published release is `1.0.3` (tag `98b79b2`, published 2026-12-17), containing the
-MSP, MGF and SQLite library readers and the 1.0.3 maintenance corrections. This tree declares the
-next `1.0.4` registry-ready candidate (`server.json`, PyPI README ownership token, offline
-installation documentation); it is not tagged or published pending owner approval. The version
-stays at the latest published tag for future feature work until the v1.1 acquisition-context
-criteria are met; format coverage is already implemented. Calibrated significance (`#12`/`#51`)
-is explicitly deferred beyond v1.1 and remains a research question, not a v1.1 criterion.
-Nothing here tags or publishes a release.
+The latest published release is `1.0.4` (tag `106e5ca`, published 2026-12-17), containing the
+MSP, MGF and SQLite library readers, registry manifest, ownership token and 1.0.3/1.0.4
+maintenance corrections. The 1.1.0 candidate on the integration branch declares version `1.1.0`
+in `pyproject.toml`, `uv.lock`, `CITATION.cff` and `server.json`; it is not tagged or published
+pending owner approval. Format coverage and acquisition-context criteria are implemented in this
+candidate. Calibrated significance (`#12`/`#51`) is explicitly deferred beyond v1.1 and remains a
+research question, not a v1.1 criterion. Nothing here tags or publishes a release.
 
 ## Source material
 
