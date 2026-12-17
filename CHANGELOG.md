@@ -28,6 +28,15 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   with dataset SHA-256 digests. QC now includes bounded diagnostic match detail
   and observed other-window metrics; no scoring, confidence, SNR or FDR
   semantics changed.
+- **Independent real-fixture validation for acquisition context (#16).** Added
+  five pinned OpenMS mzML fixtures covering referenceable parameter groups,
+  configuration/scan overrides, unlinked scan settings, multiple scans and
+  precursors, external spectrum identifiers, per-spectrum source/processing
+  references and unitless/generic activation declarations. Added an independent
+  ElementTree oracle script and receipt (`validation/issue16-acquisition-fidelity.json`)
+  plus real-fixture tests. Preserved spectrum-level `sourceFileRef` and
+  `dataProcessingRef` identifiers on `InstrumentContext` as additive fields.
+  Documented the issue #16 acceptance reconciliation and optional extensions.
 
 ## [1.0.4]
 
