@@ -217,6 +217,17 @@ def test_load_reference_qc_and_search_reports(
         "value": 22,
         "status": "reported",
     }
+    # The additive acquisition scopes must survive ingestion into tool output.
+    assert record["run_id"] == "ru_0"
+    emitted_scan = record["scans"][0]
+    assert emitted_scan["configuration"]["id"] == "ic_0"
+    assert [c["kind"] for c in emitted_scan["configuration"]["components"]] == [
+        "source",
+        "analyzer",
+        "analyzer",
+        "detector",
+    ]
+    assert len(emitted_scan["scan_windows"]) == 1
     assert "energy 22 eV" in qc_tools["generate_qc_summary"](str(path))
     assert "energy 22 eV" in io_tools["summarise_reference"](loaded.reference)
     library = tmp_path / "library.msp"
