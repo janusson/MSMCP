@@ -504,9 +504,14 @@ future work; they are not v1.1 release criteria:
 - [x] `get_library_provider` resolves `.mgf`/`.mgf.gz` and a documented local
       SQLite peak store, in addition to the MSP/NIST text reader.
 - [x] Every provider crosses the same `SecurityPolicy` as an acquisition —
-      allowed root with symlinks resolved, file-size limit, read-only — and is
-      probed before dispatch, so a malformed library of any format is a typed
-      tool error rather than a failed background job.
+      allowed root with symlinks resolved, file-size limit (including inflated
+      gzip bytes), read-only — and is probed before dispatch with a bounded
+      first-record parse, so a malformed first record of any format is a typed
+      tool error rather than a failed background job. Corruption beginning
+      later in a text library surfaces as a failed job with the parser's
+      record-naming error; full-file validation before dispatch is deliberately
+      not paid on every search. MGF headers are preserved as metadata and the
+      library digest covers the complete file within the policy size ceiling.
 - [x] The SQLite store is opened read-only by URI (`file:...?mode=ro`), with
       extension loading disabled and `ATTACH` refused. It is a binary format
       parsed by a library rather than by this project's own line reader, which

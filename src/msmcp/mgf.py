@@ -262,6 +262,8 @@ def iter_spectra(path: str | Path) -> Iterator[Spectrum]:
 
 def _iter_spectra_with_fields(
     path: str | Path,
+    *,
+    max_bytes: int | None = None,
 ) -> Iterator[tuple[Spectrum, dict[str, str]]]:
     """Stream spectra from *path*, one at a time.
 
@@ -273,7 +275,7 @@ def _iter_spectra_with_fields(
         truncated.
     """
     resolved = Path(path)
-    handle = security.open_text_stream(resolved)
+    handle = security.open_text_stream(resolved, max_bytes=max_bytes)
     index = 0
     try:
         with security.malformed_stream_errors(resolved):
@@ -329,14 +331,18 @@ def _iter_spectra_with_fields(
         handle.close()
 
 
-def declared_spectrum_count(path: str | Path) -> int:
+def declared_spectrum_count(
+    path: str | Path,
+    *,
+    max_bytes: int | None = None,
+) -> int:
     """Count ``BEGIN IONS`` blocks in *path*.
 
     MGF has no declared header count, so this is a full scan of the file; it
     exists so callers can report truthful totals before summarising a subset.
     """
     resolved = Path(path)
-    handle = security.open_text_stream(resolved)
+    handle = security.open_text_stream(resolved, max_bytes=max_bytes)
     count = 0
     try:
         with security.malformed_stream_errors(resolved):
