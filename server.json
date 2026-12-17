@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.janusson/msmcp",
+  "title": "MSMCP",
+  "description": "Model Context Protocol server for computational mass spectrometry",
+  "repository": {
+    "url": "https://github.com/janusson/MSMCP",
+    "source": "github",
+    "id": "1327095941"
+  },
+  "version": "1.0.4",
+  "websiteUrl": "https://msmcp.dev",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "msmcp",
+      "version": "1.0.4",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MSMCP_ALLOWED_ROOT",
+          "description": "Directory MSMCP may read; defaults to the server process working directory.",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

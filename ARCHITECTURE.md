@@ -4,10 +4,12 @@ This document describes what MSMCP is, what it is not, and how the pieces fit
 together. It is the reference for deciding whether a change belongs in the
 released version, in an optional capability, or outside the project for now.
 
-`1.0.2` is the current release (published on PyPI). The `1.0.0` acceptance criteria are met below. `v1.1` is the
-next milestone: its criteria are at the end of this document, and its narrative —
-why the milestone exists and what is deliberately excluded — is in
-[`docs/roadmap.md`](docs/roadmap.md).
+`1.0.3` is the current release (published on PyPI on 2026-12-17). The `1.0.0`
+acceptance criteria are met below. The tree also prepares the next `1.0.4`
+registry-ready package candidate; see [`docs/distribution.md`](docs/distribution.md).
+`v1.1` is the next milestone: its criteria are at the end of this document, and
+its narrative — why the milestone exists and what is deliberately excluded — is
+in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## The product in one sentence
 
@@ -109,8 +111,8 @@ Constraints that follow from the offline posture:
 
 The table below describes the current core of the server. Everything it lists —
 including the spectral library reader (`library.py`) and the instrument-class
-defaults (`instruments.py`) — is present in the released `1.0.2`; both arrived after
-`1.0.0`. The library reader shipped with MSP/NIST text, MGF and local SQLite
+defaults (`instruments.py`) — is present in the released `1.0.2` and `1.0.3`;
+both arrived after `1.0.0`. The library reader shipped with MSP/NIST text, MGF and local SQLite
 support; what v1.1 still owes is acquisition context, not the reader or its
 format coverage (see [`docs/roadmap.md`](docs/roadmap.md)).
 
@@ -390,11 +392,16 @@ during the v1.0 work:
    most recent deliveries. A job polled again after 1024 later searches re-sends
    its report once before digesting; a durable executor would keep this record
    beside the job instead.
-8. **PyPI distribution is published; registry and container distribution are not.**
-   `msmcp` 1.0.2 is on PyPI. The repository's `Dockerfile` is a local, stdio-only
-   packaging starting point and builds from the committed `uv.lock`. There is no
-   registry manifest (`server.json`), published image, signed artifact, or hosted
-   runtime yet; those require release decisions beyond this source-tree change.
+8. **PyPI distribution is published; registry manifest is prepared; container
+   publication is not.** `msmcp` 1.0.3 is on PyPI. The `1.0.4` candidate adds
+   `server.json` (validated against the 2025-12-11 MCP Registry schema) and the
+   PyPI README ownership token; publication requires releasing 1.0.4 and owner
+   authorization. The repository's `Dockerfile` remains an optional local,
+   stdio-only packaging starting point and is not published or registered: the
+   core wheel is small and supports tested offline wheelhouse installation, so
+   a separately maintained OCI image is not justified now. Published image,
+   signed artifact, hosted runtime and registry registration remain separate
+   owner decisions; see [`docs/distribution.md`](docs/distribution.md).
 
 ## Scientific validation
 
@@ -532,9 +539,10 @@ about making comparability **visible**, never about asserting it.
 ### Release
 
 - [x] A release containing the library reader is tagged (`1.0.2`, commit
-      `4aa052001b4449f575ea13c0a7907394479a3dae`). The `CHANGELOG`'s `[1.0.0]`
-      section stays byte-identical to tag `1.0.0`; new work sits under a new
-      version heading. The unreleased `1.0.3` maintenance tree is not yet tagged.
+      `4aa052001b4449f575ea13c0a7907394479a3dae`; `1.0.3`, commit
+      `98b79b2cb5ec74da9596e77c6c8b3745a2642f0c` published on PyPI).
+      The `CHANGELOG`'s `[1.0.0]` section stays byte-identical to tag `1.0.0`;
+      new work sits under a new version heading.
 - [x] *Known limitations* above reflects what is real: library readers cover
       MSP, MGF and SQLite, and production search reports no calibrated p/q or
       FDR claim; the legacy null model is offline research only.

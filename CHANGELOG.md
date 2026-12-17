@@ -7,6 +7,16 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.0.4]
+
+### Added
+
+- **MCP Registry manifest and offline distribution guide.** Added `server.json`
+  for the `io.github.janusson/msmcp` PyPI package, the PyPI README ownership token
+  required by the official registry, hermetic manifest/packaging checks, and
+  tested air-gapped wheelhouse installation instructions. Documented the decision
+  not to publish an OCI image and the verified publication infrastructure.
+
 ## [1.0.3]
 
 ### Fixed
