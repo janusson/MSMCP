@@ -194,8 +194,8 @@ PYTHONPATH=<msmcp>/src <dreams-env>/bin/python \
 ```
 
 Without the embedding cache the 1,000-spectrum embedding pass took about
-2.5 minutes on the measurement host; cached metric recomputation took 41 s
-including dataset hashing and checkpoint hashing.
+2.5 minutes on the measurement host; cached metric recomputation took about
+30 s including dataset hashing and checkpoint hashing.
 
 ## Limitations
 

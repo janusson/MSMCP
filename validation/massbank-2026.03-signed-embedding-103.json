@@ -4,9 +4,9 @@
   "provenance": {
     "issue": 103,
     "script": "signed_embedding_scores_103.py",
-    "script_sha256": "9da1808f12fe8dc8eb64c01f0794cb8648446af0a7675f512bbb1b0fdffcec2d",
+    "script_sha256": "c2e6c0234d195e468e4bbbd25cc02fe0c78cb0e414ca52c1beb16e801786167f",
     "dataset": {
-      "path": "/Users/ericjanusson/.cache/msmcp-workflow/MassBank_NISTformat.msp",
+      "filename": "MassBank_NISTformat.msp",
       "sha256": "cf49e1b293f1c8c1b4a645123638826eea70db656bd76e09ea0c47a1a56fc269",
       "expected_sha256": "cf49e1b293f1c8c1b4a645123638826eea70db656bd76e09ea0c47a1a56fc269",
       "sha256_verified": true,
@@ -26,13 +26,11 @@
       "checkpoints": [
         {
           "name": "embedding_model.ckpt",
-          "path": "/tmp/msmcp-dreams-probe/.venv/lib/python3.11/site-packages/dreams/models/pretrained/embedding_model.ckpt",
           "size_bytes": 1241290418,
           "sha256": "630ba2e5fd0d2ac288fe32772ed73f9bc7d0f4c45759490cc856a96087dd12f4"
         },
         {
           "name": "ssl_model.ckpt",
-          "path": "/tmp/msmcp-dreams-probe/.venv/lib/python3.11/site-packages/dreams/models/pretrained/ssl_model.ckpt",
           "size_bytes": 1392710212,
           "sha256": "4b73da583a4b4e4abef4bb3ab496dc12f716ed484ea0e4066ad45d6952856fef"
         }
@@ -47,7 +45,7 @@
       "torch": "2.2.1"
     },
     "embedding_cache_used": true,
-    "runtime_seconds": 41.283175875010784
+    "runtime_seconds": 30.151230540999677
   },
   "dataset_record_counts": {
     "total_records": 139006,

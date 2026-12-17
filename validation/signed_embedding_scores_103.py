@@ -633,7 +633,6 @@ def _provenance(
                 checkpoint_records.append(
                     {
                         "name": name,
-                        "path": str(candidate),
                         "size_bytes": candidate.stat().st_size,
                         "sha256": _sha256_file(candidate),
                     }
@@ -647,7 +646,7 @@ def _provenance(
         "script": script_path.name,
         "script_sha256": hashlib.sha256(script_path.read_bytes()).hexdigest(),
         "dataset": {
-            "path": str(data_path),
+            "filename": data_path.name,
             "sha256": dataset_sha,
             "expected_sha256": EXPECTED_DATASET_SHA256,
             "sha256_verified": dataset_sha == EXPECTED_DATASET_SHA256,
