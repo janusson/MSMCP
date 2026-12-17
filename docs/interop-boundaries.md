@@ -86,3 +86,38 @@ probabilities or FDR claims between projects.
    fingerprint is a claim of identity authenticity or analytical correctness.
 5. Re-check these boundaries at pinned commits before claiming integration;
    dated qualification does not automatically qualify later revisions.
+
+## Protocol error-contract interoperability (1.1.0 hardening)
+
+MSMCP now exposes a stable structured tool-error contract: `isError: true` with
+`structuredContent.error` carrying `code`, `category` (`invalid_request`,
+`execution_failure`, `unsupported_operation`), sanitized `field_paths`,
+input-free `message` and actionable `recovery`. Unknown arguments are rejected
+against `additionalProperties: false`; scientific negatives and
+insufficient-evidence statuses remain successful results (`isError: false`). See
+[`protocol-error-contract.md`](protocol-error-contract.md).
+
+Reusable conventions for sibling projects (documentation only — no sibling
+repository or runtime dependency was changed):
+
+- **ChromaMCP** (specification-only remote). Its specification has no binding
+  error contract; if implemented, it can adopt the same `code`/`category`/
+  `field_paths`/`recovery` shape and the rule that a valid negative answer is not
+  a protocol error. Field paths and recovery text should be sanitized the same
+  way.
+- **MassFlow** (analytical readers). Its `load_spectra` currently raises raw
+  dependency exceptions or silently returns empty results for some malformed
+  inputs, whereas MSMCP classifies malformed files, boundary violations and
+  unsupported formats separately and never includes raw paths or parser text in
+  client errors. A future bridge must map MassFlow failures into this contract
+  rather than forwarding raw exceptions, while preserving backend identity in
+  provenance.
+- **MassPilot** (downstream consumer). Adapter callers should branch on
+  `isError` and `structuredContent.error.code` and must not turn
+  `insufficient_evidence`/`not_comparable` statuses or `VALIDATION REJECTED`
+  into transport failures. The structured chromatogram and comparability result
+  schemas are unchanged by this hardening pass.
+- Generic rules worth reusing: stable public codes, three categories, sanitized
+  field paths, no raw input values/paths/tracebacks, truthful MCP annotations
+  (including `openWorldHint` when optional model download is possible), and
+  schema-declared rejection of unknown inputs.

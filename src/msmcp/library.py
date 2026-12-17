@@ -38,6 +38,7 @@ import re
 import sqlite3
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -49,9 +50,6 @@ from msmcp.errors import (
     UnsupportedFormatError,
 )
 from msmcp.mgf import _iter_spectra_with_fields as iter_mgf_spectra_with_fields
-from msmcp.mgf import (
-    declared_spectrum_count as mgf_declared_spectrum_count,
-)
 from msmcp.provenance import file_digest
 from msmcp.security import SecurityPolicy, resolve_path, validate_file_size
 
@@ -207,13 +205,26 @@ class LibraryProvider(ABC):
 
     format: str = "unknown"
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, max_file_size_bytes: int | None = None) -> None:
         self._path = path
+        self._max_file_size_bytes = max_file_size_bytes
 
     @property
     def path(self) -> Path:
         """The validated, symlink-resolved library file."""
         return self._path
+
+    def _digest(self) -> str | None:
+        """Hash the complete validated library within the policy size ceiling.
+
+        Library provenance requires a complete digest.  The general provenance
+        helper keeps a 64 MiB cap for cheap metadata records; a library has
+        already been validated against its policy's size ceiling, so that
+        ceiling is the bound here and a library up to it still gets a SHA-256.
+        """
+        if self._max_file_size_bytes is None:
+            return file_digest(self._path)
+        return file_digest(self._path, limit_bytes=self._max_file_size_bytes)
 
     @abstractmethod
     def describe(self) -> LibraryInfo:
@@ -802,7 +813,10 @@ def _opens_record(
 
 
 def iter_msp_spectra(
-    path: Path, stats: MSPParseStats | None = None
+    path: Path,
+    stats: MSPParseStats | None = None,
+    *,
+    max_bytes: int | None = None,
 ) -> Iterator[LibrarySpectrum]:
     """Stream :class:`LibrarySpectrum` objects from an MSP file.
 
@@ -815,7 +829,7 @@ def iter_msp_spectra(
     at all is skipped, and counted in *stats* when one is supplied, rather than
     invented or treated as fatal.
     """
-    handle = security.open_text_stream(path)
+    handle = security.open_text_stream(path, max_bytes=max_bytes)
     fields: dict[str, str] = {}
     peaks: list[tuple[float, float]] = []
     have_content = False
@@ -890,7 +904,11 @@ class MSPLibraryProvider(LibraryProvider):
         than left unmentioned.
         """
         stats = MSPParseStats()
-        for _spectrum in iter_msp_spectra(self._path, stats):
+        for _spectrum in iter_msp_spectra(
+            self._path,
+            stats,
+            max_bytes=self._max_file_size_bytes,
+        ):
             pass
         try:
             size = self._path.stat().st_size
@@ -902,7 +920,7 @@ class MSPLibraryProvider(LibraryProvider):
             format=self.format,
             version="NIST/MSP text",
             n_spectra=stats.spectra,
-            digest=file_digest(self._path),
+            digest=self._digest(),
             size_bytes=size,
             n_records_without_peaks=stats.records_without_peaks,
             n_repeated_declarations=stats.repeated_declarations,
@@ -913,7 +931,10 @@ class MSPLibraryProvider(LibraryProvider):
         if chunk_size < 1:
             raise ValueError(f"chunk_size must be positive, got {chunk_size!r}")
         chunk: list[LibrarySpectrum] = []
-        for spectrum in iter_msp_spectra(self._path):
+        for spectrum in iter_msp_spectra(
+            self._path,
+            max_bytes=self._max_file_size_bytes,
+        ):
             chunk.append(spectrum)
             if len(chunk) >= chunk_size:
                 yield chunk
@@ -928,18 +949,29 @@ class MGFLibraryProvider(LibraryProvider):
     format = "MGF"
 
     def describe(self) -> LibraryInfo:
-        """Count the library's spectra and digest the file it came from."""
+        """Count the library's spectra and digest the file it came from.
+
+        The count is taken with the same parser the scan uses, so a malformed
+        block (including an empty block the parser refuses) is reported here
+        rather than producing a count that disagrees with what is searched.
+        """
         try:
             size = self._path.stat().st_size
         except OSError:
             size = None
+        n_spectra = 0
+        for _spectrum, _fields in iter_mgf_spectra_with_fields(
+            self._path,
+            max_bytes=self._max_file_size_bytes,
+        ):
+            n_spectra += 1
         return LibraryInfo(
             path=str(self._path),
             name=self._path.name,
             format=self.format,
             version="MGF",
-            n_spectra=mgf_declared_spectrum_count(self._path),
-            digest=file_digest(self._path),
+            n_spectra=n_spectra,
+            digest=self._digest(),
             size_bytes=size,
             n_records_without_peaks=0,
         )
@@ -950,7 +982,10 @@ class MGFLibraryProvider(LibraryProvider):
             raise ValueError(f"chunk_size must be positive, got {chunk_size!r}")
 
         chunk: list[LibrarySpectrum] = []
-        for spectrum, fields in iter_mgf_spectra_with_fields(self._path):
+        for spectrum, fields in iter_mgf_spectra_with_fields(
+            self._path,
+            max_bytes=self._max_file_size_bytes,
+        ):
             peaks = tuple(
                 zip(spectrum.mz.tolist(), spectrum.intensity.tolist(), strict=True)
             )
@@ -958,19 +993,21 @@ class MGFLibraryProvider(LibraryProvider):
                 peaks, f"MGF library spectrum #{spectrum.index or 0}"
             )
 
-            metadata: dict[str, str] = {}
+            # Preserve every declared header, as the MSP reader does.  The MGF
+            # parser exposes normalised scalar fields for the acquisition
+            # readers, but dropping other headers (FORMULA, ADDUCT, ...) would
+            # make the context gates see them as unstated when they were
+            # explicitly supplied.
+            metadata = dict(fields)
             if spectrum.ms_level is not None:
-                metadata["MSLEVEL"] = str(spectrum.ms_level)
+                metadata.setdefault("MSLEVEL", str(spectrum.ms_level))
             if spectrum.retention_time is not None:
-                metadata["RTINMINUTES"] = str(spectrum.retention_time)
+                metadata.setdefault("RTINMINUTES", str(spectrum.retention_time))
             if spectrum.charge is not None:
-                metadata["CHARGE"] = str(spectrum.charge)
+                metadata.setdefault("CHARGE", str(spectrum.charge))
             if spectrum.isolation_window is not None:
-                metadata["ISOLATION_WINDOW"] = str(spectrum.isolation_window)
-
-            for key in ("TITLE", "NAME"):
-                if key in fields:
-                    metadata[key] = fields[key]
+                metadata.setdefault("ISOLATION_WINDOW", str(spectrum.isolation_window))
+            resolved = resolve_declarations(metadata)
 
             lib_spectrum = LibrarySpectrum(
                 index=spectrum.index or 0,
@@ -980,7 +1017,7 @@ class MGFLibraryProvider(LibraryProvider):
                     or f"Spectrum {spectrum.index or 0}"
                 ),
                 precursor_mz=spectrum.precursor_mz,
-                formula=None,
+                formula=_as_text(usable_value(resolved["formula"])),
                 peaks=peaks,
                 polarity=spectrum.polarity,
                 metadata=MappingProxyType(metadata),
@@ -1069,7 +1106,7 @@ class SQLiteLibraryProvider(LibraryProvider):
         n_spectra = 0
         n_records_without_peaks = 0
         try:
-            with self._connect() as conn:
+            with closing(self._connect()) as conn:
                 self._validate_schema(conn)
                 row = conn.execute(
                     "SELECT COUNT(*), "
@@ -1090,7 +1127,7 @@ class SQLiteLibraryProvider(LibraryProvider):
             format=self.format,
             version="SQLite peak store",
             n_spectra=n_spectra,
-            digest=file_digest(self._path),
+            digest=self._digest(),
             size_bytes=size,
             n_records_without_peaks=n_records_without_peaks,
         )
@@ -1101,7 +1138,7 @@ class SQLiteLibraryProvider(LibraryProvider):
             raise ValueError(f"chunk_size must be positive, got {chunk_size!r}")
 
         try:
-            with self._connect() as conn:
+            with closing(self._connect()) as conn:
                 self._validate_schema(conn)
                 cursor = conn.cursor()
 
@@ -1255,4 +1292,4 @@ def get_library_provider(path: str | Path, policy: SecurityPolicy) -> LibraryPro
     provider_class = _provider_class_for(resolved.name)
     if provider_class is None:  # pragma: no cover - guarded by resolve above
         raise UnsupportedFormatError(f"No library reader for '{resolved.name}'.")
-    return provider_class(resolved)
+    return provider_class(resolved, max_file_size_bytes=policy.max_file_size_bytes)

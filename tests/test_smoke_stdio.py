@@ -257,8 +257,12 @@ def _run_session(proc: subprocess.Popen[str], acquisition: Path, imzml: Path) ->
     validation = by_id[7]["result"]
     assert validation["isError"] is True
     validation_text = validation["content"][0]["text"]
-    assert "Check the tool's input schema and correct the arguments." in validation_text
-    assert "max_spectra" not in validation_text
+    error = validation["structuredContent"]["error"]
+    assert error["code"] == "INVALID_ARGUMENT"
+    assert error["field_paths"] == ["max_spectra"]
+    assert error["recovery"]
+    assert "Error [INVALID_ARGUMENT]" in validation_text
+    assert "max_spectra" in validation_text
 
     imaging = by_id[8]["result"]
     assert imaging["isError"] is True

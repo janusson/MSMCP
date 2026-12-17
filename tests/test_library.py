@@ -19,9 +19,9 @@ errors; the reader unit tests import it directly.
 from __future__ import annotations
 
 import gzip
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -586,6 +586,88 @@ class TestMGFReader:
         assert s2.precursor_mz == 200.0
         assert len(s2.peaks) == 1
         assert s2.peaks[0] == (150.0, 75.0)
+
+    def test_mgf_preserves_all_headers_and_resolves_formula(
+        self, tmp_path: Path
+    ) -> None:
+        from msmcp.library import get_library_provider
+
+        mgf = tmp_path / "headers.mgf"
+        mgf.write_text(
+            "BEGIN IONS\n"
+            "TITLE=Header test\n"
+            "PEPMASS=195.0877\n"
+            "IONMODE=POSITIVE\n"
+            "CHARGE=2+\n"
+            "FORMULA=C8H10N4O2\n"
+            "ADDUCT=[M+2H]2+\n"
+            "CUSTOM_FIELD=kept\n"
+            "100.0 10.0\n"
+            "END IONS\n",
+            encoding="utf-8",
+        )
+        provider = get_library_provider(str(mgf), SecurityPolicy(allowed_root=tmp_path))
+        spectrum = next(iter(provider.iter_spectra()))[0]
+
+        assert spectrum.formula == "C8H10N4O2"
+        assert spectrum.metadata["FORMULA"] == "C8H10N4O2"
+        assert spectrum.metadata["ADDUCT"] == "[M+2H]2+"
+        assert spectrum.metadata["CHARGE"] == "2+"
+        assert spectrum.metadata["CUSTOM_FIELD"] == "kept"
+
+    def test_digest_uses_the_policy_size_ceiling(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from msmcp import library
+        from msmcp.library import get_library_provider
+
+        mgf = _write_mgf(tmp_path / "lib.mgf")
+        policy = SecurityPolicy(allowed_root=tmp_path, max_file_size_bytes=123456)
+        provider = get_library_provider(str(mgf), policy)
+        seen: list[int | None] = []
+
+        def fake_digest(path: Path, *, limit_bytes: int = 0) -> str:
+            seen.append(limit_bytes)
+            return "sha256:" + "0" * 64
+
+        monkeypatch.setattr(library, "file_digest", fake_digest)
+        provider.describe()
+
+        assert seen == [123456]
+
+    def test_describe_rejects_empty_mgf_block(self, tmp_path: Path) -> None:
+        from msmcp.errors import MalformedFileError
+        from msmcp.library import get_library_provider
+
+        mgf = tmp_path / "empty_block.mgf"
+        mgf.write_text(
+            "BEGIN IONS\nTITLE=A\n100.0 10.0\nEND IONS\n"
+            "BEGIN IONS\nTITLE=Empty\nEND IONS\n",
+            encoding="utf-8",
+        )
+        provider = get_library_provider(str(mgf), SecurityPolicy(allowed_root=tmp_path))
+
+        with pytest.raises(MalformedFileError, match="contains no peak lines"):
+            provider.describe()
+
+    @pytest.mark.parametrize("suffix", [".msp.gz", ".mgf.gz"])
+    def test_provider_uses_explicit_policy_for_inflated_size(
+        self, tmp_path: Path, suffix: str
+    ) -> None:
+        from msmcp.library import get_library_provider
+        from msmcp.security import FileSizeExceededError
+
+        path = tmp_path / f"bomb{suffix}"
+        if suffix == ".msp.gz":
+            raw = b"Name: A\nNum Peaks: 1\n100.0 1.0\n" + b"#" * 5000 + b"\n"
+        else:
+            raw = b"BEGIN IONS\nTITLE=A\n100.0 1.0\nEND IONS\n" + b"#" * 5000 + b"\n"
+        path.write_bytes(gzip.compress(raw))
+        policy = SecurityPolicy(allowed_root=tmp_path, max_file_size_bytes=1000)
+        provider = get_library_provider(str(path), policy)
+
+        with pytest.raises(FileSizeExceededError):
+            provider.describe()
 
 
 # ---------------------------------------------------------------------------
@@ -1547,6 +1629,51 @@ class TestSQLiteLibraryProvider:
 
         spectra = [s for chunk in provider.iter_spectra(chunk_size=1000) for s in chunk]
         assert len(spectra) == 3
+
+    def test_connections_are_closed_after_describe_and_iteration(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import sqlite3
+
+        from msmcp.library import SQLiteLibraryProvider, get_library_provider
+        from msmcp.security import SecurityPolicy
+
+        path = tmp_path / "test.sqlite"
+        self._create_db(path)
+        provider = get_library_provider(
+            str(path), SecurityPolicy(allowed_root=tmp_path)
+        )
+        assert isinstance(provider, SQLiteLibraryProvider)
+        created: list[sqlite3.Connection] = []
+        original_connect = provider._connect
+
+        def tracking_connect() -> sqlite3.Connection:
+            conn = original_connect()
+            created.append(conn)
+            return conn
+
+        monkeypatch.setattr(provider, "_connect", tracking_connect)
+
+        provider.describe()
+        assert len(created) == 1
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            created.pop().execute("SELECT 1")
+
+        chunks = cast(
+            Generator[list[object]],
+            provider.iter_spectra(chunk_size=1),
+        )
+        next(chunks)
+        assert created[0].execute("SELECT 1").fetchone() == (1,)
+        chunks.close()
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            created.pop().execute("SELECT 1")
+
+        # Full iteration closes its connection as well.
+        list(provider.iter_spectra(chunk_size=1000))
+        assert len(created) == 1
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            created.pop().execute("SELECT 1")
 
 
 # ---------------------------------------------------------------------------

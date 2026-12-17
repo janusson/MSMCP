@@ -42,8 +42,10 @@ _RECOVERY: dict[type[BaseException], str] = {
     ),
     EmptySpectrumError: "Choose a populated scan using list_spectra with min_peaks=1.",
     EmbeddingBackendUnavailable: (
-        "The selected embedding backend is unavailable. "
-        "Configure its local dependencies and checkpoint or choose classical scoring."
+        "The selected embedding backend is unavailable. Install its optional ML "
+        "dependencies and configure a local checkpoint (MSMCP_DREAMS_CKPT or "
+        "MSMCP_LSM_MS2_CKPT) for offline inference, or choose classical scoring "
+        "which is fully offline."
     ),
     MalformedFileError: "Check the input format and re-export the file before retrying.",
     UnsupportedFormatError: (

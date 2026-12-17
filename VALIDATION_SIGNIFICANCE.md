@@ -40,6 +40,30 @@ Those peptide results do not validate this small-molecule null.
 [BH](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x) also requires valid null
 p-values and appropriate dependence assumptions for the defined testing family.
 
+## 2026-12-17 held-out research result
+
+`VALIDATION_NULL_MODEL_12_51.md` (issues #12/#51) records a real-data,
+identity-disjoint MassBank `2026.03` validation of the existing fitted GPD,
+empirical survival, tail-fraction variants, a zero-inflated bounded Beta and
+target–decoy competition. It is a **negative result**:
+
+- the fitted GPD is anti-conservative in the held-out extreme tail and
+  optimistic in upper-tail survival (e.g. predicted 0.000761 vs observed
+  0.00184 at score 0.5 on positive known-negative target pairs);
+- on a 100-query ground-truth evaluation it produced batch FDR 0.127–0.177 at
+  nominal q=0.05 for library sizes 200–2,000; the tested alternatives also
+  failed calibration or had near-zero power;
+- precursor gates worsen target–decoy nonexchangeability (target/decoy tail
+  ratio 3.79× at score 0.5 for a 5 ppm gate);
+- at 100,000 spectra the fitted point floor exceeds 0.05 and empirical n=2,000
+  or n=20,000 faces sample-size/uncertainty floors far above 0.05. Performance is
+  cheap (100,000-spectrum target scan ~1.2 s; fixed 20,000 decoy overhead ~0.44 s),
+  so the blocker is statistical validity, not cost.
+
+No model was adopted and no production behavior changed. Issues #12/#51 remain
+open; any future activation still requires independent validation and explicit
+owner approval.
+
 ## Evidence required to restore an error-rate claim
 
 A replacement should calibrate against independent, identity-confirmed queries
