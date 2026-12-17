@@ -112,7 +112,10 @@ analytical correctness, and the matching-policy discrepancy is quantified in
 `VALIDATION_MATCHING_59.md` (issue #59), including product-greedy and optimal
 one-to-one assignment comparisons; production semantics remain unchanged pending
 owner approval. `#12`/`#51` (the search-null floor) stays a separate research
-problem and the null model is unchanged until held-out decoy data exists.
+problem; a 2026-12-17 real-data held-out validation
+(`VALIDATION_NULL_MODEL_12_51.md`) is a negative result for the fitted GPD and
+tested alternatives, and the null model remains unchanged and inactive in
+production.
 
 The harness is opt-in (`make validate-similarity`); `matchms` is not a runtime
 dependency.
