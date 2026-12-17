@@ -85,10 +85,17 @@ functionality; the underlying PRs remain open for owner review.
 
 ### Hosted CI
 
-- `gate` check **SUCCESS** on exact candidate SHA `e9c1afe16bbd8f4dfed71a43dce2f21c05724121`:
+- `gate` check **SUCCESS** on exact candidate code SHA `e9c1afe16bbd8f4dfed71a43dce2f21c05724121`:
   pull-request run [50168744075](https://github.com/janusson/MSMCP/actions/runs/50168744075),
   job `154710816901`, duration 1m0s. The workflow runs the same format, lint,
   mypy, basedpyright, fast tests and eval notebook commands as above.
+- The subsequent readiness-only commit `39661c6596ba59754c6e6df8d9e19066689b5e71`
+  on the same branch also passed the hosted `gate` (run
+  [50169246202](https://github.com/janusson/MSMCP/actions/runs/50169246202),
+  1m1s); its only paths (`RELEASE_READINESS.md`, `docs/release-qualification/`)
+  are excluded from the wheel/sdist, and rebuilding from that commit reproduced
+  the identical artifact digests above. Later readiness-only edits on the same
+  documented scope do not change packaged contents.
 - PR: <https://github.com/janusson/MSMCP/pull/143> (draft; not merged).
 
 ### Readiness-candidate build and installed-package qualification
