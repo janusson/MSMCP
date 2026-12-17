@@ -58,8 +58,8 @@ def _run(cmd: list[str], *, input_text: str | None = None) -> str:
     return proc.stdout
 
 
-def _rpc_messages(root: Path) -> list[dict[str, Any]]:
-    data = str(root / "caffeine_spectrum.mgf")
+def _rpc_messages() -> list[dict[str, Any]]:
+    data = "/data/caffeine_spectrum.mgf"
     return [
         {
             "jsonrpc": "2.0",
@@ -200,7 +200,7 @@ def qualify(image: str) -> dict[str, Any]:
     assert proc.stdin is not None and proc.stdout is not None
     responses: list[dict[str, Any]] = []
     try:
-        for message in _rpc_messages(examples):
+        for message in _rpc_messages():
             proc.stdin.write(json.dumps(message) + "\n")
             proc.stdin.flush()
         deadline = time.monotonic() + 60.0
