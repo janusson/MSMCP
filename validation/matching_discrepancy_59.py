@@ -17,6 +17,10 @@ checkout/package available, for example from a MassFlow worktree venv::
       --out validation/massbank-2026.03-matching-discrepancy-59.json
 """
 
+# The optional validation dependencies (matchms and MassFlow) are not installed in
+# the runtime or the fast CI suite, so their imports must not fail static checks.
+# pyright: reportMissingImports=false
+
 from __future__ import annotations
 
 import argparse
