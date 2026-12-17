@@ -12,6 +12,41 @@ MSMCP is a computation server, not an identification engine. Every number it ret
 
 QC metrics are descriptive summaries over the provided spectra. They describe the acquisition as measured; they do not certify instrument performance or method validity.
 
+- **Noise-floor applicability** is reported per spectrum by representation:
+  a numeric noise floor or `k·MAD` cutoff is not estimated for centroided peak
+  lists, profile arrays without a validated noise-only model, or unknown
+  representation.
+- **Fragment-region observations** count finite-positive centroided peaks with
+  `m/z < precursor m/z` only when the precursor is unambiguous. They are
+  observations of recorded peaks, not noise-supported authenticity or chemical
+  assignment.
+- **Precursor isolation evidence** reports observed centroid MS1 window peak
+  composition only when an associated prior MS1 scan (explicit `spectrumRef` or
+  nearest preceding MS1 with matching stated polarity and ordered finite times)
+  and unambiguous derived isolation bounds exist. The reported precursor
+  intensity fraction assumes equal MS1 response/transmission across the window
+  and is **not isolation purity**; source-declared `MS:1003167` and any
+  `MS:1000236` transmission term are reported without independent verification.
+  Missing, ambiguous, conflicting and insufficient inputs are reported with
+  explicit statuses. See
+  `docs/science/acquisition-evidence-followup.md` for definitions and required
+  additional data.
+- **Background characterization requires declared background samples.**
+  Recorded centroid peaks and undeclared profile samples are never treated as a
+  background population; the deterministic estimator primitives return
+  `not_applicable_*` and no `median + k*scale` threshold. QC reports the
+  applicability statuses only, and synthetic estimator comparison is software
+  validation, not instrument-noise validation
+  (`validation/background-estimators-17.json`).
+- **Diagnostic coincidence detail is separate from support.** Mass error,
+  intensity fraction, applicability and acquisition context are reported per
+  nearest observed coincidence; without a declared background model, background
+  support is explicitly not evaluated and no identification is implied.
+- **Isolation interference reports observed other peaks in the declared window.**
+  Counts, observed intensity fraction and nearest-other-peak distance are
+  window-occupancy observations under an equal-transmission assumption, not
+  transmitted-ion purity.
+
 ## Provenance
 
 Every derived object carries an immutable record: operation, parameters, source file (with reader backend and digest), parent references, software and model versions. Use it to reproduce a result or audit a claim.

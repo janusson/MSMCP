@@ -7,6 +7,28 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Bounded acquisition-aware QC evidence (#17).** `generate_qc_summary`
+  reports representation-aware noise-floor applicability (no numeric noise
+  floor or `k·MAD` cutoff is estimated), centroided fragment-region
+  observations for an unambiguous precursor, observed prior-MS1 isolation-window
+  composition with explicit association/timing/transmission limits, and
+  source-declared isolation purity/transmission terms. Missing, ambiguous and
+  conflicting inputs remain explicit statuses; existing sections and tool
+  inputs are unchanged.
+- **Deterministic background, diagnostic-coincidence and isolation-interference
+  primitives (#17).** Added transport-independent estimator primitives that
+  require explicitly declared background samples, refuse thresholds for
+  centroid/undeclared-profile origins or insufficient/censored/saturated/zero
+  scale evidence, report per-coincidence mass error/intensity/applicability/
+  acquisition context with optional background model, and report observed
+  other-peak isolation-window occupancy without implying transmitted-ion
+  purity. Added a deterministic synthetic and real-fixture validation receipt
+  with dataset SHA-256 digests. QC now includes bounded diagnostic match detail
+  and observed other-window metrics; no scoring, confidence, SNR or FDR
+  semantics changed.
+
 ## [1.0.4]
 
 ### Added
