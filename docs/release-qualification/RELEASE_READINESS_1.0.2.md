@@ -23,11 +23,11 @@ PyPI lists `1.0.2` as the only release (`requires-python >=3.13`). A clean Pytho
 ### Installed-package qualification
 
 `make validate-installed QUALIFY_SERVER=<venv>/bin/msmcp` runs
-[`validation/installed_mcp_qualification.py`](validation/installed_mcp_qualification.py)
+[`validation/installed_mcp_qualification.py`](../../validation/installed_mcp_qualification.py)
 — the evidence script that drives the *installed* server with a real MCP stdio
 client, rather than importing the source tree — against the artifact installed
 from the index. The 1.0.2 run is committed as
-[`validation/installed-1.0.2-2026-11-09.json`](validation/installed-1.0.2-2026-11-09.json)
+[`validation/installed-1.0.2-2026-11-09.json`](../../validation/installed-1.0.2-2026-11-09.json)
 with machine paths scrubbed. It records: 15 tools; an MGF query searched against
 a real MSP library read from disk with the precursor gate enabled; provenance
 naming `msmcp 1.0.2`, `mcp 2.3.0`, `numpy 2.5.4` and Python 3.13.12; adduct
@@ -54,7 +54,7 @@ Two tags were deleted on 2026-11-09 because their trees did not declare the vers
 | `1.0.1` | `f07ce092dbe43aae6f8210600830380d0d1017a6` | `3d031cf7d854c6a24742af5a89d283ca8c3272ae` |
 | `1.0.2` (pre-correction) | `8af8b905b563905e61f81a0077653df02afe5094` | `8e34387f12dfe7de1ace6fa13aa8105480317407` |
 
-*Historical:* the qualification packet was refreshed on 2026-10-31 after PR #86. The corrected code tree was identical to the reviewed PR #86 source tree `af1d79a4cfeecb0b451ba522ffac2bd7ba87e82f`; that merge added no code changes, and hosted gate run `41253058734` passed on it. The detailed packet is [`docs/release-qualification/QUALIFICATION_REPORT.md`](docs/release-qualification/QUALIFICATION_REPORT.md). The identity and scope sections below still describe the released tree.
+*Historical:* the qualification packet was refreshed on 2026-10-31 after PR #86. The corrected code tree was identical to the reviewed PR #86 source tree `af1d79a4cfeecb0b451ba522ffac2bd7ba87e82f`; that merge added no code changes, and hosted gate run `41253058734` passed on it. The detailed packet is [`docs/release-qualification/QUALIFICATION_REPORT.md`](QUALIFICATION_REPORT.md). The identity and scope sections below still describe the released tree.
 
 ## Candidate identity
 
