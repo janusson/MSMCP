@@ -39,6 +39,7 @@ import sqlite3
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final, cast
@@ -106,9 +107,27 @@ _ION_MODE_KEYS: Final[tuple[str, ...]] = (
 )
 
 
+_NON_KEY_CHARACTERS: Final[re.Pattern[str]] = re.compile(r"[^A-Z0-9]")
+_KEY_CACHE_MAX_CHARS: Final[int] = 128
+
+
+@lru_cache(maxsize=512)
+def _normalise_cached_key(raw: str) -> str:
+    """Collapse a short, repeated header key to ``[A-Z0-9]``."""
+    return _NON_KEY_CHARACTERS.sub("", raw.upper())
+
+
 def _normalise_key(raw: str) -> str:
-    """Collapse a header key to ``[A-Z0-9]`` so spellings agree."""
-    return re.sub(r"[^A-Z0-9]", "", raw.upper())
+    """Collapse a header key to ``[A-Z0-9]`` so spellings agree.
+
+    Header keys repeat for every record, and resolving one record's metadata
+    normalises them across several field tables, so short keys are memoised
+    behind a bounded cache.  Long keys bypass the cache so a pathological file
+    cannot pin large strings in process memory.
+    """
+    if len(raw) <= _KEY_CACHE_MAX_CHARS:
+        return _normalise_cached_key(raw)
+    return _NON_KEY_CHARACTERS.sub("", raw.upper())
 
 
 def _to_float_or_none(raw: str | None) -> float | None:
@@ -500,6 +519,17 @@ _ADDUCT_KEYS: Final[tuple[str, ...]] = (
     "PRECURSORIONTYPE",
     "IONTYPE",
 )
+_DECLARATION_FIELDS: Final[tuple[tuple[str, ...], ...]] = (
+    _NAME_KEYS,
+    _FORMULA_KEYS,
+    _PRECURSOR_KEYS,
+    _ION_MODE_KEYS,
+    _CHARGE_KEYS,
+    _ADDUCT_KEYS,
+)
+_KEY_OWNERS: Final[dict[str, tuple[str, ...]]] = {
+    key: keys for keys in _DECLARATION_FIELDS for key in keys
+}
 _FORMULA_SYNTAX: Final = re.compile(r"(?:[A-Z][a-z]?\d*)+")
 _FORMULA_TERM: Final = re.compile(r"([A-Z][a-z]?)(\d*)")
 _SIGNED_CHARGE: Final = re.compile(r"([+-]?)(\d+)([+-]?)")
@@ -519,18 +549,6 @@ class Resolution:
     value: str | float | int | None
     declarations: tuple[tuple[str, str], ...] = ()
     unusable: int = 0
-
-
-def _declarations(
-    metadata: Mapping[str, str], keys: tuple[str, ...]
-) -> tuple[tuple[str, str], ...]:
-    """The non-empty declarations of one field, in source order."""
-    wanted = frozenset(keys)
-    return tuple(
-        (key, value.strip())
-        for key, value in metadata.items()
-        if _normalise_key(key) in wanted and value.strip()
-    )
 
 
 def _precedence(
@@ -573,8 +591,7 @@ def _parse_signed_charge(raw: str) -> int | None:
     return -magnitude if "-" in (lead, trail) else magnitude
 
 
-def _resolve_name(metadata: Mapping[str, str]) -> Resolution:
-    decls = _declarations(metadata, _NAME_KEYS)
+def _resolve_name(decls: tuple[tuple[str, str], ...]) -> Resolution:
     if not decls:
         return Resolution("absent", None)
     spellings = {" ".join(raw.casefold().split()) for _, raw in decls}
@@ -584,8 +601,7 @@ def _resolve_name(metadata: Mapping[str, str]) -> Resolution:
     return Resolution("declared" if len(decls) == 1 else "equivalent", display, decls)
 
 
-def _resolve_formula(metadata: Mapping[str, str]) -> Resolution:
-    decls = _declarations(metadata, _FORMULA_KEYS)
+def _resolve_formula(decls: tuple[tuple[str, str], ...]) -> Resolution:
     if not decls:
         return Resolution("absent", None)
     identities: set[tuple[str, object]] = set()
@@ -605,8 +621,7 @@ def _resolve_formula(metadata: Mapping[str, str]) -> Resolution:
     return Resolution(status, _precedence(decls, _FORMULA_KEYS), decls, unusable)
 
 
-def _resolve_polarity(metadata: Mapping[str, str]) -> Resolution:
-    decls = _declarations(metadata, _ION_MODE_KEYS)
+def _resolve_polarity(decls: tuple[tuple[str, str], ...]) -> Resolution:
     if not decls:
         return Resolution("absent", None)
     usable = {_polarity_from_ion_mode(raw) for _, raw in decls} - {None}
@@ -619,8 +634,7 @@ def _resolve_polarity(metadata: Mapping[str, str]) -> Resolution:
     return Resolution(status, usable.pop(), decls, unusable)
 
 
-def _resolve_precursor(metadata: Mapping[str, str]) -> Resolution:
-    decls = _declarations(metadata, _PRECURSOR_KEYS)
+def _resolve_precursor(decls: tuple[tuple[str, str], ...]) -> Resolution:
     if not decls:
         return Resolution("absent", None)
     numbers: list[float] = []
@@ -639,8 +653,7 @@ def _resolve_precursor(metadata: Mapping[str, str]) -> Resolution:
     return Resolution(status, numbers[0], decls, unusable)
 
 
-def _resolve_charge(metadata: Mapping[str, str]) -> Resolution:
-    decls = _declarations(metadata, _CHARGE_KEYS)
+def _resolve_charge(decls: tuple[tuple[str, str], ...]) -> Resolution:
     if not decls:
         return Resolution("absent", None)
     charges: list[int] = []
@@ -659,8 +672,7 @@ def _resolve_charge(metadata: Mapping[str, str]) -> Resolution:
     return Resolution(status, charges[0], decls, unusable)
 
 
-def _resolve_adduct(metadata: Mapping[str, str]) -> Resolution:
-    decls = _declarations(metadata, _ADDUCT_KEYS)
+def _resolve_adduct(decls: tuple[tuple[str, str], ...]) -> Resolution:
     if not decls:
         return Resolution("absent", None)
     forms = {normalise_adduct(raw) for _, raw in decls} - {""}
@@ -682,15 +694,28 @@ def resolve_declarations(metadata: Mapping[str, str]) -> dict[str, Resolution]:
     """Resolve every comparability-relevant field of one record's metadata.
 
     The result does not depend on the order of the metadata mapping; only the
-    ``declarations`` tuples keep source order.
+    ``declarations`` tuples keep source order.  Metadata keys are normalised
+    and grouped once per record, rather than once per field table, because the
+    search scan resolves every library record.
     """
+    grouped: dict[tuple[str, ...], list[tuple[str, str]]] = {
+        keys: [] for keys in _DECLARATION_FIELDS
+    }
+    for key, value in metadata.items():
+        owner = _KEY_OWNERS.get(_normalise_key(key))
+        if owner is None:
+            continue
+        stripped = value.strip()
+        if stripped:
+            grouped[owner].append((key, stripped))
+
     return {
-        "name": _resolve_name(metadata),
-        "formula": _resolve_formula(metadata),
-        "polarity": _resolve_polarity(metadata),
-        "precursor_mz": _resolve_precursor(metadata),
-        "charge": _resolve_charge(metadata),
-        "adduct": _resolve_adduct(metadata),
+        "name": _resolve_name(tuple(grouped[_NAME_KEYS])),
+        "formula": _resolve_formula(tuple(grouped[_FORMULA_KEYS])),
+        "polarity": _resolve_polarity(tuple(grouped[_ION_MODE_KEYS])),
+        "precursor_mz": _resolve_precursor(tuple(grouped[_PRECURSOR_KEYS])),
+        "charge": _resolve_charge(tuple(grouped[_CHARGE_KEYS])),
+        "adduct": _resolve_adduct(tuple(grouped[_ADDUCT_KEYS])),
     }
 
 

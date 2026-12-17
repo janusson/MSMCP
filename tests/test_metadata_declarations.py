@@ -140,6 +140,37 @@ class TestResolution:
         )["formula"]
         assert resolution.status == "ambiguous"
 
+    def test_keys_are_normalised_across_case_punctuation_and_length(self) -> None:
+        # Spelling variants collapse to the same field key; a key longer than
+        # the memoisation threshold takes the uncached path with the same result.
+        long_key = "Precursor_mz" + "!" * 120
+        resolved = resolve_declarations(
+            {
+                "ion mode": "P",
+                "Pre-Cursor Charge": "2+",
+                long_key: "300.1",
+                "Adduct": "[M+H]+",
+                "Name ": "Caffeine",
+            }
+        )
+        assert resolved["name"].value == "Caffeine"
+        assert resolved["polarity"].value == "positive"
+        assert resolved["precursor_mz"].value == pytest.approx(300.1)
+        assert resolved["charge"].value == 2
+        assert resolved["adduct"].value == "MH"
+        assert resolved["formula"].status == "absent"
+
+    def test_unrelated_bare_values_are_ignored_before_declaration_parsing(self) -> None:
+        # Keys this module does not interpret are skipped without touching values.
+        metadata: dict[str, Any] = {
+            "COMMENT": "not a declaration",
+            "NAME": "  ",
+            "OPAQUE": None,
+        }
+        resolved = resolve_declarations(metadata)
+        assert resolved["name"].status == "absent"
+        assert resolved["precursor_mz"].status == "absent"
+
 
 _ITEMS: list[tuple[str, str]] = [
     ("FORMULA", "C8H10N4O2"),
