@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import os
 import random
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -638,6 +639,61 @@ class TestSearchDispatcherAndPoller:
                 database_file=DB_FILE,
             )
 
+    async def test_cancelled_scan_discards_partial_result(
+        self,
+        search_tools: dict[str, Callable[..., Awaitable[str]]],
+        query_mzml: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Cancelling a running scan must never expose partial hits or report."""
+        from msmcp.execution import LocalAsyncExecutor
+
+        exec_ = LocalAsyncExecutor(max_concurrency=1, default_ttl_seconds=None)
+        monkeypatch.setattr(search, "_EXECUTOR", exec_)
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+        finished = threading.Event()
+        release = threading.Event()
+
+        def slow_scan(request: SearchRequest) -> object:
+            del request
+            loop.call_soon_threadsafe(started.set)
+            try:
+                release.wait(5.0)
+                return {"report": "PARTIAL REPORT MUST NOT ESCAPE"}
+            finally:
+                finished.set()
+
+        monkeypatch.setattr(search, "_run_scan", slow_scan)
+        dispatched = await search_tools["search_library"](
+            experimental_file=str(query_mzml), database_file=DB_FILE
+        )
+        job_id = dispatched.split("`")[1]
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            cancelled = await search_tools["cancel_search"](job_id=job_id)
+            assert "Search Cancelled" in cancelled
+            release.set()
+            assert await asyncio.to_thread(finished.wait, 5.0)
+            for _ in range(50):
+                if exec_._records[job_id].task is None:
+                    break
+                await asyncio.sleep(0)
+            assert exec_._records[job_id].task is None
+            snapshot = exec_.status(job_id)
+            assert snapshot.status == "cancelled"
+            outcome = exec_.result(job_id)
+            assert outcome.value is None
+            assert outcome.error is None
+            assert outcome.traceback is None
+            poll = await search_tools["check_search_status"](job_id=job_id)
+            assert "Cancelled" in poll
+            assert "PARTIAL REPORT MUST NOT ESCAPE" not in poll
+            assert "Spectral Library Search Results" not in poll
+        finally:
+            release.set()
+            exec_.shutdown()
+
     async def test_failed_job_hides_traceback_and_reports_error(
         self,
         search_tools: dict[str, Callable[..., Awaitable[str]]],
@@ -657,8 +713,8 @@ class TestSearchDispatcherAndPoller:
 
         out = await self._poll_until_final(search_tools["check_search_status"], job_id)
         assert out.startswith("❌ **Failed**")
-        assert "RuntimeError" in out
-        assert "synthetic library generation failure" in out
+        assert "An internal error occurred" in out
+        assert "synthetic library generation failure" not in out
         # The traceback carries absolute paths and internal source lines; it
         # belongs in the server log, not in a tool result.
         assert "Traceback" not in out
@@ -832,6 +888,55 @@ class TestQuerySpectrumSelection:
                 spectrum_index=99,
                 database_file=DB_FILE,
             )
+
+    async def test_out_of_range_refusal_escapes_the_file_name(
+        self,
+        search_tools: dict[str, Callable[..., Awaitable[str]]],
+        ms2_query_mzml: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The refusal quotes the path as data, not as report structure."""
+        from msmcp.errors import SpectrumIndexError
+
+        hostile = ms2_query_mzml.parent / "run & calc`index`.mzML"
+        hostile.write_bytes(ms2_query_mzml.read_bytes())
+        self._allow(hostile, monkeypatch)
+
+        with pytest.raises(SpectrumIndexError) as caught:
+            await search_tools["search_library"](
+                experimental_file=str(hostile),
+                spectrum_index=99,
+                database_file=DB_FILE,
+            )
+
+        message = str(caught.value)
+        assert "run & calc`index`.mzML" not in message
+        assert "run &amp; calc'index'.mzML" in message
+
+    async def test_empty_scan_refusal_escapes_the_file_name(
+        self,
+        search_tools: dict[str, Callable[..., Awaitable[str]]],
+        mzml_with_empty_scan: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The empty-scan message escapes the path the same way."""
+        from msmcp.errors import MsmcpError
+
+        hostile = mzml_with_empty_scan.parent / "run & calc`empty`.mzML"
+        hostile.write_bytes(mzml_with_empty_scan.read_bytes())
+        self._allow(hostile, monkeypatch)
+
+        with pytest.raises(MsmcpError) as caught:
+            await search_tools["search_library"](
+                experimental_file=str(hostile),
+                spectrum_index=1,
+                database_file=DB_FILE,
+            )
+
+        message = str(caught.value)
+        assert "no peaks" in message
+        assert "run & calc`empty`.mzML" not in message
+        assert "run &amp; calc'empty'.mzML" in message
 
     async def test_spectrum_index_without_a_file_is_rejected(
         self,

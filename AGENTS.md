@@ -3,44 +3,56 @@
 ## Project
 Mass spectrometry data MCP server.
 
-## Agent coordination
-This repository is worked on by two agents at once, and this file is the shared
-contract between them. Keep it accurate — both read it.
+## Coordination contract
+This file binds every coding agent working in this repository — Delta, Claude,
+Codex, Zed models, Hermes, OpenCode, and any future agent. The engineering rules below are
+not agent-specific; behaviour that genuinely differs per agent is confined to
+[Agent-specific notes](#agent-specific-notes).
 
-- **Zed agent** — the in-editor agent. Makes changes here, runs the local gate, and
-  keeps its own conversation in Zed.
-- **Hermes agent** — runs locally from this repository. It reads `AGENTS.md` from the
-  **working directory only** (parent and subdirectory copies are ignored), so run it
-  from the repo root for these rules to bind. It carries its own persistent memory and
-  skills across sessions.
+### Existing work comes first
+Before substantial edits:
+- inspect the current branch, working tree, recent history, and the relevant
+  branches, PRs and issues;
+- do not overwrite, duplicate or independently reimplement active work;
+- preserve unrelated user or agent changes;
+- write a short plan for multi-file or risky work;
+- use an isolated worktree for substantial parallel work (see
+  [Isolated worktrees](#isolated-worktrees)).
 
-Work lanes — use the right one rather than duplicating:
-- Independent review is the user-typed `/review` lane (`gpt-6-luna`); it snapshots the
-  last ten messages and treats `skills/` as binding, so aim it at the end of a work
-  block, before the diff scrolls out. Hermes' automatic background review only *adds*
-  memory entries and is not a verification step.
-- Multi-file or risky work gets a written plan first (`/plan` → `.hermes/plans/`).
-- Hermes runs scheduled sweeps via cron with `workdir` set to the repo root, and does
-  isolated edits in git worktrees; it never forks, opens PRs/issues, or publishes a
-  release without explicit approval.
-- `delegate_task` children are not a verification lane — they share the parent's blind
-  spots.
-- Coordinate before editing paths the other agent may be touching, and run the gate on
-  the combined tree after any merge.
+Coordinate before editing paths another agent may be touching, and run the gate
+on the combined tree after any merge.
 
-History: Hermes sessions live in `~/.hermes/state.db` (per-profile under
-`~/.hermes/profiles/<name>/`); Zed conversations in
-`~/Library/Application Support/Zed/threads/threads.db`. Neither agent has a verified
-reader for the other's store, so pass context across explicitly.
+### Act, don't only audit
+When asked to improve, fix or develop the repository, do worthwhile verified
+implementation work rather than stopping at a review or backlog. Reproduce
+defects where practical, add regression tests, implement the smallest robust
+fix, and verify it. A review or audit is appropriate only when explicitly
+requested, or when implementation would be unsafe without one.
 
-Coordination notes for this project live in `~/Hermes/Projects/MSMCP/README.md`. To let
-Hermes call this server's tools, register it under `mcp_servers` in
-`~/.hermes/config.yaml` (`uv run --project <repo> msmcp`) and restart it.
+### Scientific claim discipline
+Distinguish measured values, calculations, assumptions, rankings, validation
+evidence and unsupported inference. Passing unit or integration tests does not
+establish scientific validation. Do not strengthen a scientific claim beyond the
+evidence recorded in the repository. When prose conflicts with executable
+behaviour, investigate and record the discrepancy rather than silently choosing
+whichever is convenient.
+
+### Stop rule
+Do not manufacture work. Stop autonomous improvement when the remaining findings
+are speculative, cosmetic, already covered elsewhere, or low expected value.
+Report the single highest-value remaining task instead.
+
+### Owner boundaries
+Never merge to the default branch, publish or tag a release, deploy, open or
+close issues/PRs, delete important branches, or make consequential repository or
+project-management decisions without explicit owner approval. Push a task branch
+only when the current task authorizes it.
 
 ## Python
 - Python 3.13+ (`.python-version`, `pyproject.toml` `requires-python`)
 - pytest
 - ruff
+- mypy
 - basedpyright
 - uv
 
@@ -53,21 +65,12 @@ Hermes call this server's tools, register it under `mcp_servers` in
 - Validate external data at boundaries.
 
 ## Report rendering
-
 Tool reports are Markdown read by an LLM host, so any value that came out of a
 file the caller supplied — compound names, formulas, paths, digests — is
-untrusted text. Route it through `msmcp.reporting` before it enters a report:
-`escape_inline` outside tables, `escape_table_cell` inside them, and
-`fenced_code` for any block whose payload contains newlines. Screen-style
-reports also carry `UNTRUSTED_DATA_NOTE`. `skills/untrusted-report-text/` has
-the detail; the short version is that a raw f-string is only safe when every
-interpolated value is a constant, a number you formatted, or an enum.
-
-## Workflow
-- Inspect existing implementation before editing.
-- Run relevant tests after modifications.
-- Run ruff and type checking before declaring a task complete.
-- Keep changes focused.
+untrusted text. Route it through `msmcp.reporting` before it enters a report.
+See `skills/untrusted-report-text/` for the helpers, the anti-patterns and the
+regression tests; the short version is that a raw f-string is only safe when
+every interpolated value is a constant, a number you formatted, or an enum.
 
 ## Isolated worktrees
 
@@ -141,6 +144,28 @@ behind a target.
   ```
   git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin <branch>
   ```
+
+## Completion reporting
+When you finish, state:
+- what you actually changed;
+- the commits and branch involved;
+- the tests and checks you actually ran, with exact outcomes;
+- checks you did not run and why;
+- unresolved risks or uncertainties;
+- existing work you deliberately did not duplicate.
+
+Delegated sub-agents are not a verification lane; they share the parent's blind
+spots.
+
+## Agent-specific notes
+- **Hermes** reads `AGENTS.md` from the working directory only, so run it from
+  the repository root for these rules to bind.
+- **Zed** keeps its conversation in the editor. The user-typed `/review` lane is
+  an independent review, not a verification step; it does not replace the gate.
+- **OpenCode** reads `AGENTS.md` from the repository root and uses isolated
+  worktrees for substantial work. Delegated sub-agents and background sessions
+  are not a verification lane; independent review remains a user-initiated
+  review step, not a substitute for the gate.
 
 ## Skills
 - `skills/` holds agent playbooks for this project, version-controlled with the code.

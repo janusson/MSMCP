@@ -2,10 +2,15 @@
 
 import logging
 import sys
+from typing import Any
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
+from mcp.types import CallToolResult, InputRequiredResult
+from pydantic import ValidationError
 
 from msmcp.provenance import package_version
+from msmcp.recovery import recovery_message
 from msmcp.tools.chem import register_tools as _register_chem_tools
 from msmcp.tools.chromatograms import register_tools as _register_chromatogram_tools
 from msmcp.tools.io import register_tools as _register_io_tools
@@ -35,10 +40,35 @@ logger = logging.getLogger("msmcp")
 # line ("v0.1.0") drifted apart in an earlier release.
 SERVER_VERSION: str = package_version("msmcp") or "0.0.0+unknown"
 
+
 # ---------------------------------------------------------------------------
 # Server instance
 # ---------------------------------------------------------------------------
-mcp = MCPServer(
+class MSMCPServer(MCPServer[None]):
+    """Translate known tool failures at the MCP boundary."""
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        context: Context[None, Any] | None = None,
+    ) -> CallToolResult | InputRequiredResult:
+        try:
+            return await super().call_tool(name, arguments, context)
+        except ToolError as exc:
+            cause = exc.__cause__
+            if isinstance(cause, ValidationError):
+                raise ToolError(
+                    "Check the tool's input schema and correct the arguments."
+                ) from cause
+            if isinstance(exc, UnexpectedToolError) and cause is not None:
+                message = recovery_message(cause)
+                if message is not None:
+                    raise ToolError(message) from cause
+            raise
+
+
+mcp = MSMCPServer(
     "MSMCP-MassFlow-Adapter",
     version=SERVER_VERSION,
     instructions=(
@@ -49,10 +79,10 @@ mcp = MCPServer(
         "precursor-mass validation, and spectral similarity.\n\n"
         "extract_chromatograms returns structured scan-level TIC, base-peak, "
         "and optional multiple XIC traces from mzML in one bounded pass.\n\n"
-        "Supported input formats: .mzML/.mzML.gz, .mgf and .imzML (imaging, "
+        "Supported input formats: .mzML/.mzML.gz, .mgf/.mgf.gz and .imzML (imaging, "
         "requires the optional imaging extra, not the analytical MassFlow "
         "engine); search_library additionally reads MSP/NIST text "
-        "libraries (.msp, .msp.gz).\n\n"
+        "libraries (.msp, .msp.gz), MGF (.mgf, .mgf.gz), and SQLite databases (.sqlite, .db).\n\n"
         "Large data never needs to enter the conversation.  load_spectrum "
         "parses a spectrum and returns a short server-side reference "
         "('ptr:spectrum:...'); pass that reference to search_library, inspect "
@@ -66,7 +96,8 @@ mcp = MCPServer(
         "executor, returns a job_id immediately, and you must poll "
         "check_search_status until the job leaves the queued/running state.\n\n"
         "Caveat: search_library's query spectrum is always real data.  When "
-        "database_file names an MSP/NIST-style text library (.msp, .msp.gz) "
+        "database_file names an MSP/NIST-style text library (.msp, .msp.gz), "
+        "an MGF library (.mgf, .mgf.gz), or an SQLite database (.sqlite, .db), "
         "it is read from disk through the same security boundary as an "
         "acquisition and searched for real.  A path in a format MSMCP cannot "
         "read is refused, unless the server was started with "

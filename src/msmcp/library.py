@@ -951,7 +951,7 @@ class MGFLibraryProvider(LibraryProvider):
 
         chunk: list[LibrarySpectrum] = []
         for spectrum, fields in iter_mgf_spectra_with_fields(self._path):
-            peaks = list(
+            peaks = tuple(
                 zip(spectrum.mz.tolist(), spectrum.intensity.tolist(), strict=True)
             )
             _require_scorable_peaks(
@@ -968,6 +968,10 @@ class MGFLibraryProvider(LibraryProvider):
             if spectrum.isolation_window is not None:
                 metadata["ISOLATION_WINDOW"] = str(spectrum.isolation_window)
 
+            for key in ("TITLE", "NAME"):
+                if key in fields:
+                    metadata[key] = fields[key]
+
             lib_spectrum = LibrarySpectrum(
                 index=spectrum.index or 0,
                 compound_name=(
@@ -977,7 +981,7 @@ class MGFLibraryProvider(LibraryProvider):
                 ),
                 precursor_mz=spectrum.precursor_mz,
                 formula=None,
-                peaks=tuple(peaks),
+                peaks=peaks,
                 polarity=spectrum.polarity,
                 metadata=MappingProxyType(metadata),
             )

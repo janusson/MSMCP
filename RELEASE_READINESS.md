@@ -1,5 +1,14 @@
 # MSMCP 1.0.2 release readiness
 
+> **Historical record — 1.0.2 only.** This document preserves the 1.0.2 release
+> qualification and its dated outcome clarifications. Pre-publication sections
+> below (candidate identity, remaining blockers, recommendation, stop point) are
+> historical state, not current status. Current maintained documentation is
+> `README.md`, `ARCHITECTURE.md` and `docs/roadmap.md`; post-1.0.2 maintenance
+> work is tracked under `CHANGELOG.md` `[Unreleased]`. The tagged 1.0.2 tree
+> already includes MSP, MGF and SQLite library providers; older candidate scope
+> summaries that mention only MSP/MGF predate that integration.
+
 Status: **published — `msmcp 1.0.2` is on PyPI as of 2026-11-09.**
 
 `main` is at `4aa052001b4449f575ea13c0a7907394479a3dae` (the 1.0.2 candidate plus PR #89) and the annotated tag `1.0.2` names exactly that commit. The tag run ([`42564654644`](https://github.com/janusson/MSMCP/actions/runs/42564654644)) passed `gate and build` — the full gate, the tag-names-the-packaged-version check, and `uv build` — then the `upload to PyPI` job was approved and published. Both artifacts match byte for byte the ones that run built, and an independent rebuild from the tagged tree reproduces the same digests:

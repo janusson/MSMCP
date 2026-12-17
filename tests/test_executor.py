@@ -361,6 +361,54 @@ class TestCancellation:
         else:
             assert discarded == []
 
+    @pytest.mark.parametrize("finish", ["return", "raise"])
+    async def test_external_task_cancellation_drains_worker_before_releasing_slot(
+        self, finish: str
+    ) -> None:
+        """Cancelling the internal task directly must still hold its permit."""
+        exec_ = executor(max_concurrency=1)
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+        release = threading.Event()
+        follower_started = threading.Event()
+
+        def work() -> str:
+            loop.call_soon_threadsafe(started.set)
+            release.wait(5.0)
+            if finish == "raise":
+                raise RuntimeError("late failure after external cancellation")
+            return "late result"
+
+        first = exec_.submit("first", work)
+        task: asyncio.Task[None] | None = None
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            follower = exec_.submit("follower", lambda: follower_started.set())
+            record = exec_._records[first.job_id]
+            task = record.task
+            assert task is not None
+            task.cancel()
+            # Let cancellation reach the shielded wait without releasing the
+            # slot while the worker is still blocked.
+            for _ in range(10):
+                if task.done():
+                    break
+                await asyncio.sleep(0)
+            assert not task.done()
+            assert exec_.status(follower.job_id).phase == "queued"
+            assert not follower_started.is_set()
+        finally:
+            release.set()
+
+        assert task is not None
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await _wait_until_settled(exec_, follower.job_id)
+        assert follower_started.is_set()
+        assert exec_.status(first.job_id).status == "cancelled"
+        outcome = exec_.result(first.job_id)
+        assert outcome.value is outcome.error is outcome.traceback is None
+
 
 # ---------------------------------------------------------------------------
 # Retention
@@ -593,6 +641,31 @@ class TestTeardown:
         assert exec_.forget(handle.job_id) is False
         with pytest.raises(UnknownJobError):
             exec_.status(handle.job_id)
+
+    async def test_forget_running_worker_holds_capacity(self) -> None:
+        exec_ = executor(max_concurrency=1)
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+        release = threading.Event()
+
+        def work() -> None:
+            loop.call_soon_threadsafe(started.set)
+            release.wait()
+
+        handle = exec_.submit("work", work)
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            assert exec_.forget(handle.job_id)
+            with pytest.raises(UnknownJobError):
+                exec_.status(handle.job_id)
+            follower = exec_.submit("follower", lambda: "ok")
+            await asyncio.sleep(0)
+            assert exec_.status(follower.job_id).phase == "queued"
+        finally:
+            release.set()
+
+        await _wait_until_settled(exec_, follower.job_id)
+        assert exec_.result(follower.job_id).value == "ok"
 
     async def test_shutdown_clears_everything(self) -> None:
         exec_ = executor()

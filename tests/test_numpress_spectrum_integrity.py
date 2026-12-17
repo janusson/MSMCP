@@ -24,9 +24,14 @@ import numpy as np
 import pytest
 
 from msmcp import security
-from msmcp.errors import MalformedFileError, MissingDependencyError
+from msmcp.errors import (
+    MalformedFileError,
+    MissingDependencyError,
+    MissingNumpressDependencyError,
+)
 from msmcp.ingest import Source, resolve_source
 from msmcp.mzml import Spectrum
+from msmcp.recovery import recovery_message
 from msmcp.security import FileSizeExceededError, SecurityPolicy
 from msmcp.state import store as reference_store
 from msmcp.state.pointers import PointerStore
@@ -410,7 +415,13 @@ def test_missing_numpress_dependency_fails_through_source(
     monkeypatch.setitem(sys.modules, "pynumpress", None)
     with pytest.raises(MissingDependencyError, match="pynumpress") as error:
         list(source.iter_spectra())
+    assert isinstance(error.value, MissingNumpressDependencyError)
     assert isinstance(error.value.__cause__, ImportError)
+    guidance = recovery_message(error.value)
+    assert guidance is not None
+    assert "pynumpress==0.1.5" in guidance
+    assert "numpress" in guidance
+    assert "imaging extra" not in guidance
 
 
 @pytest.mark.parametrize(

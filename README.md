@@ -92,7 +92,7 @@ for are these:
 
 | Ask… | What happens | Tools it uses |
 |---|---|---|
-| "What's in this acquisition, and does it look healthy?" | Summarise a run, then score its quality | `load_mzml_summary`, `generate_qc_summary` |
+| "What's in this acquisition, and does it look healthy?" | Summarise a run and inspect its descriptive QC metrics | `load_mzml_summary`, `generate_qc_summary` |
 | "Which MS2 spectra are in this run, and which should I search?" | An index of the run's spectra — index, MS level, retention time, precursor m/z, peak count — to choose a query | `list_spectra` |
 | "Pull up the MS2 spectrum at index 12 and describe it." | Read one spectrum server-side and report its peaks | `load_spectrum`, `summarise_reference` |
 | "I think this feature is caffeine — does the chemistry hold up?" | Check the adduct, isotope envelope and precursor mass error | `predict_adduct_offset`, `annotate_isotopes`, `validate_precursor` |
@@ -151,8 +151,8 @@ MSMCP's dispatcher/poller split changes the failure model:
 |---|---|
 | Tool call exceeds the host timeout | `submit` returns in milliseconds; the scan continues on a worker thread via `asyncio.to_thread` |
 | Server restarts mid-search | Job state is in-memory and is lost — the price of zero infrastructure (see [limitations](#known-limitations--roadmap)) |
-| Too many concurrent searches | A bounded semaphore caps simultaneously running scans, so an eager agent cannot exhaust the CPU |
-| Failure with no signal | Failed jobs carry the full exception traceback, retrievable by the poller |
+| Too many concurrent searches | A semaphore limits active job coroutines. A cancelled running job keeps its slot until its worker thread exits |
+| Failure with no signal | The poller reports fixed recovery guidance or a generic internal error. The full diagnostic goes to server stderr |
 | "Is it done yet?" | Status transitions (queued → running → completed/failed/cancelled) are queryable by job ID at any time |
 
 Finished jobs are expired from the executor after a one-hour TTL, so a long-running server never accumulates unbounded state.
@@ -300,7 +300,7 @@ MSMCP keeps its *scientific* claims, its software tests and its identification c
 
 `make validate-similarity` runs that experiment **opt-in**: it needs the external dataset (`MSMCP_VALIDATION_DATA`) and supplies `matchms` for the one command, so neither the runtime nor the fast test suite depends on it. With no dataset it skips cleanly and downloads nothing.
 
-For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the current release is `1.0.2` (`uv pip install msmcp==1.0.2`).
+For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the latest published release is `1.0.2` (`uv pip install msmcp==1.0.2`). The qualified maintenance tree declares the unreleased `1.0.3` version; it is not tagged or published.
 
 ## Connecting an LLM client
 
@@ -337,7 +337,7 @@ Agent:   summarise_reference(reference="ptr:spectrum:9f3c…")
      Provenance: load_spectrum … source: run42/experiment.mzML"
 
 Agent:   search_library(spectrum_reference="ptr:spectrum:9f3c…",
-                        database_file="libraries/metabolomics.library",
+                        database_file="libraries/metabolomics.msp",
                         scoring_method="dreams")
   → "Job ID: 362c0267… (the peaks never entered the conversation)"
 
@@ -368,6 +368,10 @@ The agent carries references, job IDs and verdicts — never spectra.
 
 > **Note on this walkthrough:** the *query* spectrum is genuinely read from `experiment.mzML`. The **library** depends on the path: an MSP/NIST-style text library (`.msp`, `.msp.gz`), an MGF library (`.mgf`, `.mgf.gz`), or a SQLite peak store (`.sqlite`, `.db`) is read from disk through the same security boundary as the query. A path in any other format is **refused** — MSMCP will not answer a real search from a fabricated library, because a plausible hit table is worse than an error. To run the deterministic demonstration library on purpose, set `MSMCP_LIBRARY_FALLBACK=synthetic`; the report and provenance then say so, seeded from the path's *file name* so the same fixture yields the same library in every checkout. Either way the dispatch reply and the final report carry a banner naming which library answered the query, ahead of any hit table. Treat the hits as scoring results, never as identifications. See *Known limitations & roadmap*.
 
+An MGF library's `NAME` is a source-supplied candidate label. The reader
+retains `NAME` and `TITLE` as spectrum metadata; when `NAME` is absent the
+display label falls back to `TITLE`, then to the record index.
+
 ## Tool reference
 
 Fifteen tools are exposed to the model: compact Markdown (or a single sentence) for human/LLM reading, and structured objects for data references and chromatograms.
@@ -385,8 +389,8 @@ Fifteen tools are exposed to the model: compact Markdown (or a single sentence) 
 | `annotate_isotopes` | `tools/chem.py` | Exact isotope envelope (M … M+n) from a formula or SMILES; `isotopologues` sets the depth, so a halogen-rich formula's M+4 is reachable. Formula/SMILES input is capped at 4,096 characters and 10,000 atoms to bound exact expansion. |
 | `validate_precursor` | `tools/similarity.py` | Mass-error gate at the instrument class's precursor tolerance (5.0 ppm for the default `generic` class) |
 | `compute_cosine` | `tools/similarity.py` | Classical or real-embedding spectral similarity; each side may be inline peaks or a server-side reference (embeddings require real inference). Peak coordinates must be finite positive m/z and intensities finite non-negative values. The matching window comes from `ms2_tolerance`, or the instrument class when it is unset |
-| `generate_qc_summary` | `tools/qc.py` | Truthful QC metrics (TIC, spectrum counts, peak density, estimated SNR) from a real file, using the instrument class's diagnostic-ion window and SNR bands |
-| `search_library` | `tools/search.py` | Asynchronous similarity-ranked library search (job executor; classical or real-embedding scoring). MSP/NIST text and MGF libraries are read from disk through the security boundary; an unsupported format is refused unless `MSMCP_LIBRARY_FALLBACK=synthetic` opts into the labelled demonstration library. The **query** is always real data. MS1/non-MS2 queries are refused; for MS2 queries the stated precursor, polarity, charge and adduct are checked before ranking, and only the tolerance actually applied is recorded. Candidates missing a field stay ranked but are labelled *unknown*. Statistical significance is uncalibrated: production search applies no significance filter and reports no p-values or q-values.
+| `generate_qc_summary` | `tools/qc.py` | Descriptive QC metrics (TIC, spectrum counts, peak density and intensity distribution), diagnostic m/z matches and isolation-window metadata |
+| `search_library` | `tools/search.py` | Asynchronous similarity-ranked library search (job executor; classical or real-embedding scoring). MSP/NIST text, MGF and schema-compatible SQLite libraries are read from disk through the security boundary; an unsupported format is refused unless `MSMCP_LIBRARY_FALLBACK=synthetic` opts into the labelled demonstration library. The **query** is always real data. MS1/non-MS2 queries are refused; for MS2 queries the stated precursor, polarity, charge and adduct are checked before ranking, and only the tolerance actually applied is recorded. Candidates missing a field stay ranked but are labelled *unknown*. Statistical significance is uncalibrated: production search applies no significance filter and reports no p-values or q-values.
 | `check_search_status` | `tools/search.py` | Poll a dispatched search by job ID. The report is delivered once; later polls return a short digest, and `full_report=True` re-requests it |
 | `cancel_search` | `tools/search.py` | Cancel a pending or running search job |
 
@@ -404,26 +408,26 @@ positively; it is not remapped or evidence of an analytical mismatch. The freque
 of this failure for real encoders and libraries has not been measured. A policy
 for signed-model cosine scores requires [separate scientific review](https://github.com/janusson/MSMCP/issues/103).
 
-Only `cancel_search` and `release_reference` mutate server state, and both advertise that on the wire.
+`load_spectrum` registers a reference and `search_library` creates a job. `release_reference` and `cancel_search` provide explicit lifecycle controls.
 
 ## Instrument classes
 
 Several tools apply an experimental threshold: `validate_precursor`'s precursor
 gate, `compute_cosine`'s and `search_library`'s m/z matching window, and
-`generate_qc_summary`'s diagnostic-ion window and SNR bands. Each is resolved
+`generate_qc_summary`'s diagnostic-ion window. Each is resolved
 from the `instrument_class` argument (default `generic`), which names a
 documented profile in `src/msmcp/instruments.py`. For `search_library`, the
 precursor gate is applied only when the query is MS2 and states a precursor;
 the report and provenance say whether it was applied. Search has no significance
 threshold; historical profile values are metadata only and are not applied:
 
-| Class | Precursor gate | MS2 / diagnostic-ion window | SNR bands |
-|---|---|---|---|
-| `generic` (default) | 5.0 ppm | 0.02 Da | 5 / 20 |
-| `orbitrap` | 5.0 ppm | 0.01 Da | 5 / 20 |
-| `tof` | 15.0 ppm | 0.05 Da | 5 / 20 |
-| `ion_trap` | 0.5 Da | 0.5 Da | 5 / 20 |
-| `triple_quad` | 0.7 Da | 0.7 Da | 5 / 20 |
+| Class | Precursor gate | MS2 / diagnostic-ion window |
+|---|---|---|
+| `generic` (default) | 5.0 ppm | 0.02 Da |
+| `orbitrap` | 5.0 ppm | 0.01 Da |
+| `tof` | 15.0 ppm | 0.05 Da |
+| `ion_trap` | 0.5 Da | 0.5 Da |
+| `triple_quad` | 0.7 Da | 0.7 Da |
 
 Accurate-mass classes express the precursor gate in ppm; unit-resolution
 classes (`ion_trap`, `triple_quad`) use a Da window, because a ppm gate shrinks
@@ -457,7 +461,7 @@ The reader is chosen from the file extension; every reader produces the same spe
 
 The optional imaging distribution `massflow` (0.1.x) exposes `massflow.data_manager.MSDataManagerImzML`. It is unrelated to the analytical `MassFlow` engine, despite sharing a distribution name; keep them in separate environments. The `imaging` extra retains the existing imzML importer. It does not add an analytical-engine integration or zarr/HDF5 input support. Core mzML/MGF behavior is independent of both projects.
 
-Without the extra, imzML reads raise `MissingDependencyError` with source-install guidance rather than fabricating spectra. `ping` still reports `status="ok"`; its legacy `massflow_available` and `massflow_version` fields inventory installed distribution metadata only and do not verify the imaging importer or analytical engine. In the current MCP SDK the exception detail is masked in the wire-level tool error and remains in stderr logs.
+Without the extra, imzML reads raise `MissingDependencyError` with source-install guidance rather than fabricating spectra. `ping` still reports `status="ok"`; its legacy `massflow_available` and `massflow_version` fields inventory installed distribution metadata only and do not verify the imaging importer or analytical engine. At the MCP boundary, known domain failures (including missing optional dependencies) return fixed recovery guidance; unexpected failures return a generic tool error, while diagnostics remain in server stderr logs.
 
 Two imaging-backend behaviours are worth knowing; the import is lazy and neither occurs during core startup or `ping`:
 
@@ -587,9 +591,9 @@ user- and agent-facing story.
 
 ## Known limitations & roadmap
 
-**Forward focus: local MS database connectivity.** Reading spectral libraries the user already has is supported across **MSP/NIST-style text, MGF, and local SQLite peak stores** (`.sqlite`, `.db`), read from disk behind a `LibraryProvider` interface alongside the acquisition readers. MSMCP remains local, offline and self-contained: it ships no library data, downloads none, and never talks to a hosted service. See [ARCHITECTURE.md](ARCHITECTURE.md) → *Direction*.
+**Local spectral libraries.** `search_library` reads MSP/NIST-style text (`.msp`, `.msp.gz`), MGF (`.mgf`, `.mgf.gz`) and SQLite peak stores (`.sqlite`, `.db`). A SQLite library must be a checkpointed, sidecar-free `.sqlite` or `.db` file with the [supported spectra and peaks schema](docs/sqlite_schema.md). The provider opens the database read-only.
 
-- **Search names which library answered it**: the **query** spectrum is genuine data, read from disk through the ingestion layer or dereferenced from the store, so a missing or malformed query fails loudly before dispatch. A library path in a readable format (MSP/NIST text, MGF, or SQLite peak store: `.msp`/`.msp.gz`/`.mgf`/`.mgf.gz`/`.sqlite`/`.db`) is read from disk through the same `SecurityPolicy` as acquisitions — allowed root, size limit, read-only — and is refused with `PathEscapeError` if it resolves outside the allowed root. A path with no reader is refused before a job is dispatched; the synthetic library is a demonstration reachable only with `MSMCP_LIBRARY_FALLBACK=synthetic`, and the report then says so in a banner ahead of any hit table.
+- **Search names which library answered it**: the **query** spectrum is genuine data, read from disk through the ingestion layer or dereferenced from the store, so a missing or malformed query fails loudly before dispatch. A library path in a readable format (MSP/NIST text, MGF or a compatible SQLite peak store: `.msp`/`.msp.gz`/`.mgf`/`.mgf.gz`/`.sqlite`/`.db`) is read from disk through the same `SecurityPolicy` as acquisitions — allowed root, size limit, read-only — and is refused with `PathEscapeError` if it resolves outside the allowed root. A path with no reader is refused before a job is dispatched; the synthetic library is a demonstration reachable only with `MSMCP_LIBRARY_FALLBACK=synthetic`, and the report then says so in a banner ahead of any hit table.
 - **In-process job state**: jobs live in server memory and do not survive a restart; the poller reports a lost job as failed rather than pending. A durable executor is a drop-in `JobExecutor` implementation.
 - **MCP Tasks are not implemented by MSMCP**: the MCP Python SDK supports generic extension request handlers, but MSMCP has not registered the Tasks extension methods. It exposes local job state through `check_search_status`; representing a job snapshot with the MCP `Task` fields does not make it a Tasks-protocol implementation. See [ARCHITECTURE.md](ARCHITECTURE.md) for the tested SDK version and details.
 - **Readers MSMCP owns**: `.mzML`/`.mzML.gz` and `.mgf`/`.mgf.gz` are parsed by MSMCP itself without MassFlow. `.imzML` requires the optional imaging extra. Vendor formats are refused with conversion guidance.
@@ -609,7 +613,7 @@ To report a vulnerability, use GitHub's private vulnerability reporting for this
 - **Trust boundary** — anyone who can drive the LLM client can drive the server. Run it only on machines you own; it speaks stdio by design and must never be exposed as a network service.
 - **File access** — every file-reading tool (`load_mzml_summary`, `load_spectrum`, `generate_qc_summary`, and both `search_library`'s query and its `database_file` library path) is confined to a single allowed root directory (`src/msmcp/security.py`). The default root is the server's working directory, override it with `MSMCP_ALLOWED_ROOT`. Paths that resolve outside that root — including symlinks that point outside it — are rejected with `PathEscapeError`, and for imzML the paired `.ibd` payload is checked against the same root. Files are also capped by a size limit (`MSMCP_MAX_FILE_SIZE_BYTES`, default 500 MiB) and a per-request spectrum-count limit (`MSMCP_MAX_SPECTRA`); for compressed input — a `.gz` file or a zlib-compressed mzML binary array — the size limit is enforced against the **inflated** bytes as they are read (`bounded_stream` in `src/msmcp/security.py`), so a small compressed file cannot expand past the budget. Access failures are reported truthfully and distinctly (`InaccessiblePathError` for missing/unreadable paths, `MalformedFileError` for unparseable data, `UnsupportedFormatError` for vendor formats, `MissingDependencyError` when an optional decoder is absent) rather than as a generic failure.
 - **Server-side data** — registered references are bounded (`MSMCP_MAX_REFERENCES`, `MSMCP_MAX_TOTAL_BYTES`), expire after `MSMCP_REFERENCE_TTL_SECONDS` (default 3600), are held read-only, and are namespaced. Exceeding a limit refuses the request; it never silently discards data a caller still holds. Reference identifiers are opaque random tokens, never object ids, addresses or paths.
-- **Execution** — concurrent jobs are capped by the executor (default 4). A cancelled job's partial output is discarded rather than returned.
+- **Execution** — the executor limits active job coroutines (default 4). Running worker threads can outlive cancellation. A cancelled job's partial output is discarded rather than returned.
 - **Checkpoint loading** — the LSM-MS2 adapter deserialises a checkpoint file (`torch.jit.load`, falling back to `torch.load` with `weights_only=True`); checkpoint files can execute arbitrary code, so only point `MSMCP_LSM_MS2_CKPT` at files you trust. A checkpoint that needs full-pickle loading is **rejected unless `MSMCP_LSM_MS2_ALLOW_UNSAFE=1` explicitly opts in** — that fallback (`torch.load` without `weights_only`) can execute arbitrary code from the file. The DreaMS adapter downloads pre-trained weights from the upstream repository on first use — pin the `dreams` install to a commit you trust.
 - **Optional imaging dependency side effects** — importing the imaging `massflow` data manager reconfigures the Python root logger to write to stdout and creates a `logs/` directory in the working directory. MSMCP neutralises the first (it would corrupt the stdio framing) and documents the second. See [Supported input formats](#supported-input-formats).
 - **No secrets** — the server stores no credentials, requires no API keys, and makes no network calls of its own. This is a design constraint, not a current limitation: MSMCP is intended for onsite, offline use, so remote database adapters are explicitly out of scope (see [ARCHITECTURE.md](ARCHITECTURE.md) → *Out of scope*).

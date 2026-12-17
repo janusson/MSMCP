@@ -36,9 +36,25 @@ class MissingDependencyError(MsmcpError):
     """Raised when processing a file requires an optional package that is absent."""
 
 
+class MissingImagingDependencyError(MissingDependencyError):
+    """Raised when imzML reading requires the optional imaging backend."""
+
+
+class MissingNumpressDependencyError(MissingDependencyError):
+    """Raised when MS-Numpress decoding requires the qualified pynumpress decoder."""
+
+
 class UnsupportedFormatError(MsmcpError):
     """Raised when a file's format is recognised but not supported."""
 
 
 class SpectrumIndexError(MsmcpError):
     """Raised when a readable file has no spectrum at the requested index."""
+
+
+class EmptySpectrumError(MsmcpError):
+    """Raised when a requested operation requires peaks in an empty scan."""
+
+
+class UnsupportedSearchMSLevelError(MsmcpError):
+    """Raised when a stated query MS level is incompatible with library search."""

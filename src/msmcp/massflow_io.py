@@ -42,7 +42,7 @@ import numpy as np
 from msmcp.errors import (
     InaccessiblePathError,
     MalformedFileError,
-    MissingDependencyError,
+    MissingImagingDependencyError,
     UnsupportedFormatError,
 )
 from msmcp.mzml import Spectrum
@@ -121,7 +121,7 @@ def _import_manager() -> Any:
         module = importlib.import_module("massflow.data_manager")
         return module.MSDataManagerImzML
     except (ImportError, AttributeError) as exc:
-        raise MissingDependencyError(
+        raise MissingImagingDependencyError(
             "Reading imzML requires the optional imaging backend "
             "(massflow.data_manager.MSDataManagerImzML). Install it with "
             "`uv sync --extra imaging` or `pip install '.[imaging]'` from source. "

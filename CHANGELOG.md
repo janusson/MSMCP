@@ -7,25 +7,55 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.0.3]
+
+### Fixed
+
+- **Documentation reconciled with qualified behaviour.** Corrected
+  library-format/Numpress coverage, executor cancellation and recovery guidance,
+  source-digest limits, distribution status, query-validation descriptions,
+  agent-workflow instructions and significance/ranking references. Historical
+  1.0.2 qualification records remain labelled as historical evidence.
+- **Library search retains only the displayed top 20 candidate records.** The
+  scan still counts every ranked candidate, reports and summarises the full
+  total, and records `n_hits` in provenance; discarded candidates, peak arrays
+  and metadata are not retained. Search ordering remains score-descending with
+  first-seen tie stability.
+- MCP tools return actionable recovery guidance for expected input failures
+  while keeping internal diagnostics in server logs. Missing optional
+  dependencies now distinguish the imaging extra for imzML from the numpress
+  extra pinned to pynumpress==0.1.5 for MS-Numpress arrays.
+- MGF library records retain source NAME and TITLE metadata. The display label
+  uses NAME, then TITLE, then the record index.
+- Wheel and source distributions include the PEP 561 type marker.
+
 ### Security
 
 - **File-derived text is escaped before it reaches a report.** Compound names,
   formulas, source paths and digests from caller-supplied mzML/MGF/MSP files now
   pass through `msmcp.reporting` (`escape_inline`, `escape_table_cell`,
-  `fenced_code`) instead of being interpolated raw, so a hostile file cannot
-  inject Markdown structure or instructions into the report an LLM host reads.
+  `fenced_code`) instead of being interpolated raw. Escaping protects Markdown structure.
+  The untrusted-data note marks file content for the host.
+  `load_spectrum`'s out-of-range refusal, provenance blocks, and report summaries
+  in `io` now consistently escape paths and digests.
   Screen-style reports also carry `UNTRUSTED_DATA_NOTE`. See
   `skills/untrusted-report-text/`. The rendering rule is now part of
-  `AGENTS.md`.
+  `AGENTS.md`. `release_reference` also escapes the caller-supplied reference
+  it echoes, including in its idempotent not-held reply.
+- **File-usage refusals escape the path they quote.** `search_library`'s
+  out-of-range and empty-query messages and `generate_qc_summary`'s
+  no-spectra message now pass the caller-supplied path through
+  `escape_inline`, so a file name containing `&`, `>` or a backtick cannot
+  reshape those messages - or close the code span they sit in - before an LLM
+  host reads them.
 - **Malformed input can no longer surface as an internal fault.** A non-UTF-8
   MGF/MSP and a truncated or CRC-corrupt `.gz` mzML/MGF now raise
   `MalformedFileError` instead of leaking `UnicodeDecodeError`, `EOFError` or
   `gzip.BadGzipFile` out of the parsers. Found by the new Hypothesis suite
   (`tests/test_parser_robustness.py`); `security.open_text_stream` and
   `security.malformed_stream_errors` are the shared fix.
-- **Failed search jobs report `Type: message`, not a traceback.** The full
-  diagnostic still goes to the server log; the client no longer receives
-  absolute paths and internal source structure.
+- **Failed search jobs use fixed recovery guidance or a generic internal
+  error.** The full diagnostic goes to the server log.
 - **DreaMS is pinned to a commit.** The optional embedding backend installs
   from source; the URL now carries `DREAMS_COMMIT`
   (`dbec3a0b514a99e5056cfccde4559fda8cfe8129`) rather than a moving default

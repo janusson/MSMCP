@@ -211,10 +211,20 @@ def _provenance_block(provenance: dict[str, Any] | None) -> str:
         f"Provenance: {provenance.get('operation')} at {provenance.get('created_at')}",
     ]
     for source in sources:
+        path = (
+            escape_inline(source.get("path"))
+            if source.get("path") is not None
+            else "unknown"
+        )
+        digest = (
+            escape_inline(source.get("digest"))
+            if source.get("digest") is not None
+            else "unknown"
+        )
         lines.append(
-            f"  source: {escape_inline(source.get('path'))} "
+            f"  source: {path} "
             f"(format={source.get('format')}, reader={source.get('backend')}, "
-            f"digest={source.get('digest')})"
+            f"digest={digest})"
         )
     if provenance.get("parents"):
         lines.append(f"  parent references: {', '.join(provenance['parents'])}")
@@ -460,6 +470,8 @@ def register_tools(mcp: Any) -> None:
         lines = [
             "## Spectrum Index",
             "",
+            UNTRUSTED_DATA_NOTE,
+            "",
             f"**File:** `{escape_inline(os.path.basename(file_path))}`",
             f"**Format:** {source.format}  (reader: `{source.backend}`)",
             f"**Filter:** {filter_desc}",
@@ -656,9 +668,11 @@ def register_tools(mcp: Any) -> None:
         tic = float(np.sum(np.asarray(spectrum.intensity, dtype=np.float64)))
         body = _summarise_spectrum(spectrum, 0.0)
         lines = [
-            f"Reference: {validated.reference}",
+            f"Reference: {escape_inline(validated.reference)}",
             f"Held server-side: {stored.get('shape')} ({stored.get('n_bytes')} bytes)",
             "-" * 50,
+            UNTRUSTED_DATA_NOTE,
+            "",
             body,
         ]
         provenance = stored.get("provenance")
@@ -694,15 +708,16 @@ def register_tools(mcp: Any) -> None:
         """
         validated = ReferenceInput(reference=reference)
         removed = reference_store.release(validated.reference)
+        shown_reference = escape_inline(validated.reference)
 
         if removed:
             logger.info("release_reference(%s): released", validated.reference)
             return (
-                f"Released `{validated.reference}`.  The stored peaks are no "
+                f"Released `{shown_reference}`.  The stored peaks are no "
                 f"longer available; re-load them with `load_spectrum` if needed."
             )
         return (
-            f"`{validated.reference}` was not held by the server (already "
+            f"`{shown_reference}` was not held by the server (already "
             f"released, expired, or never created).  No action taken."
         )
 
