@@ -41,6 +41,14 @@ listed in `unresolved_groups`; dangling configuration and scan-settings
 references are listed separately in `unresolved_references`. A recorded value
 describes the declarations that could be read.
 
+Spectrum-level `sourceFileRef` and `dataProcessingRef` attributes are also
+preserved as raw identifiers on the context (`source_file_ref`,
+`data_processing_ref`) so merged or converted acquisitions retain which source
+file/processing entry a spectrum declared; the corresponding header
+`sourceFileList`, `softwareList` and `dataProcessingList` records remain outside
+the typed acquisition model. The strings are identifiers only and are not
+dereferenced, interpreted or defaulted.
+
 The wire record omits empty optional fields, so existing records and clients see
 the same keys for the metadata they already carried; the new scope fields are
 additive and appear only when present. An empty precursor or scan still
@@ -67,7 +75,8 @@ mzML/MGF acquisition record.
 | Report acquisition parameters bearing on comparability | Optional immutable record on `Spectrum`. `test_source_oracle` checks two external mzMLs. `test_load_reference_qc_and_search_reports` exercises registered I/O and QC tools, reference resolution and the search worker. | Partial. See the supported CV subset above. Configuration, component, scan-window and scan-settings scopes preserve source declarations; they do not establish delivered instrument performance. |
 | Expose absence without implying query/library comparability | Each precursor reports unknown collision energy when the supported CV evidence is missing. The library report explicitly labels activation comparability unknown. Sparse upstream conversion, sparse MGF, invalid energy and multiple-scan tests exercise missingness and grouping. | Library entries have no unified activation record. MSP retains free-text metadata, the MGF provider projects selected fields and SQLite reads its store schema. |
 | Record parameters in provenance for the result using them | The source record sits alongside operation parameters. Search retains its existing eligibility projection, declared precursor tolerance and actual comparison flag. The configured fragment window and the window used in classical scoring have distinct keys. | File and stored-reference queries carry acquisition evidence. New activation and instrument fields are descriptive. They supply no additional score, exclusion, probability or calibration. |
-| Issue 16 dependency and compatibility criteria | Standard library XML and dataclasses. Existing scalar fields and constructors continue to work; new fields are optional and additive. Existing search eligibility and reader tests run in the repository gate. `test_acquisition.py` additionally covers run/scan-list/scan/config/component/scan-window/scan-settings scopes, multiple configurations, referenceable parameter groups, repeated scan declarations, unknown CV terms, conflicting/malformed values and old constructors. | Independently checked source declarations establish parser fidelity only. The new XML-edited cases exercise parser behavior and are not independent experimental observations. |
+| Independent real-fixture validation | Eight pinned OpenMS fixtures (let7, yeast, sparse-conversion, qc-calculator, ms2-spectra, precursor-purity, sage-adapter, multiple-precursors) are checked by an independent ElementTree oracle in `validation/issue16_acquisition_fidelity.py`, which compares run/config/component/scan/window/precursor/selected-ion/activation declarations, group and configuration resolution, ordering, refs and unresolved lists; receipt: `validation/issue16-acquisition-fidelity.json`. | Parser fidelity on real-format fixtures only; no fixture establishes delivered instrument settings. Three fixtures have unverified experimental lineage; details and SHA-256 are in `tests/data/acquisition/README.md`. No upstream fixture with a linked `scanSettingsRef` or multiple configurations was found at the pinned commit; those branches remain covered by edited-XML tests only. |
+| Issue 16 dependency and compatibility criteria | Standard library XML and dataclasses. Existing scalar fields and constructors continue to work; new fields are optional and additive (`source_file_ref`, `data_processing_ref`). Existing search eligibility and reader tests run in the repository gate. `test_acquisition.py` additionally covers run/scan-list/scan/config/component/scan-window/scan-settings scopes, multiple configurations, referenceable parameter groups, repeated scan declarations, multiple precursors, unknown CV terms, conflicting/malformed values and old constructors. | Independently checked source declarations establish parser fidelity only. XML-edited cases exercise parser behavior and are not independent experimental observations. |
 
 `QueryContext` still carries the released scalar projection for candidate
 eligibility. It can represent fewer precursors and scans than the full source
@@ -77,14 +86,41 @@ including the diagnostic-ion window used by QC. Those choices provide no
 evidence of the instrument that acquired the file.
 
 The reader preserves declarations as raw CV evidence. `userParam` records,
-software/data-processing metadata, external scan dereferencing, vendor filter
-strings and inferred parameters remain outside this slice. Planned inclusion
-lists are preserved as scan-settings target CV terms without interpreting their
-selection semantics. Per-library activation and experimental validation of
-additional CV branches remain open. The upstream fixtures cannot establish
-actual delivered energy, instrument calibration, identification accuracy or
-consistency of an instrument's exported annotations; the added scope tests with
-edited XML establish parser behavior only.
+header software/data-processing metadata, external scan dereferencing, vendor
+filter strings and inferred parameters remain outside the typed slice. Real
+fixtures contain many `userParam` records (including run/scan/configuration and
+processing-method parameters), `softwareList`/`dataProcessingList` declarations
+and external spectrum identifiers; the oracle counts them in the validation
+receipt. Preserving all scoped `userParam`/processing declarations would
+materially enlarge per-spectrum provenance and has no validated consumer, so
+this slice keeps only raw spectrum-level `sourceFileRef`/`dataProcessingRef`
+identifiers plus the existing scan/precursor reference attributes. Planned
+inclusion lists are preserved as scan-settings target CV terms without
+interpreting their selection semantics. Per-library activation and experimental
+validation of additional CV branches remain open. The upstream fixtures cannot
+establish actual delivered energy, instrument calibration, identification
+accuracy or consistency of an instrument's exported annotations.
+
+## Issue #16 acceptance reconciliation
+
+All four stated acceptance criteria are satisfied on this branch:
+
+- [x] `InstrumentContext` parsed from real mzML and carried into provenance
+  (eight pinned real-format fixtures, independent XML oracle, tool-output tests).
+- [x] Absent parameters reported as absent, never defaulted (missing
+  representation/components, absent collision energy, unitless/generic activation
+  declarations, dangling refs and unresolved groups have explicit statuses/lists).
+- [x] Tests use real fixtures with and without instrument metadata (the eight
+  fixtures include sparse/no-component and unknown-representation cases plus
+  rich multi-precursor/multi-scan/component cases).
+- [x] No new required dependency (standard library XML/dataclasses only).
+
+Optional extensions not required for issue #16 closure: generic raw
+`userParam`/software/data-processing provenance, external survey-scan
+dereferencing, vendor filter-string parsing, planned inclusion-list semantics,
+and validation of additional per-library activation CV branches. The remaining
+non-software prerequisite is independent evidence of delivered instrument
+settings; real-file decoder fidelity does not supply it.
 
 The schema defines the scan override, run default, scan windows and scan
 settings. Term meanings and units follow the pinned PSI-MS CV.
