@@ -8,9 +8,12 @@ adapter, cross-package dependency or public API change.
 ## Compatibility
 
 The identically named distributions are different projects. MSMCP main installs
-the lowercase imaging package `massflow==0.1.2`; analytical MassFlow declares
-distribution `massflow==0.1.0` and imports as `MassFlow`. An adapter must never
-replace one with the other in the same environment.
+the lowercase imaging package `massflow` (`imaging` extra; `uv.lock` pins 0.1.3
+and 0.1.4 is the current published imaging release), while analytical MassFlow
+now declares distribution `massflow-msms` and imports as `MassFlow`. An adapter
+must never replace one with the other in the same environment. The 2026-12-17
+recheck and downstream handoff are in
+[`massflow-interop.md`](massflow-interop.md).
 
 | Boundary | MSMCP main | Analytical MassFlow main | Exchange requirement |
 |---|---|---|---|

@@ -70,7 +70,7 @@ class Source:
     def iter_spectra(self) -> Iterator[Spectrum]:
         """Stream this source's spectra, one at a time."""
         if self.backend == massflow_io.BACKEND:
-            return massflow_io.iter_spectra(self.path)
+            return massflow_io.iter_spectra(self.path, policy=self.policy)
         if self.backend == "msmcp.mgf":
             return _iter_mgf_spectra(self.path)
         return mzml.iter_spectra(self.path, policy=self.policy)
@@ -78,7 +78,7 @@ class Source:
     def declared_spectrum_count(self) -> int:
         """Return the source's total spectrum count, as cheaply as possible."""
         if self.backend == massflow_io.BACKEND:
-            return massflow_io.declared_spectrum_count(self.path)
+            return massflow_io.declared_spectrum_count(self.path, policy=self.policy)
         if self.backend == "msmcp.mgf":
             return _mgf_spectrum_count(self.path)
         return mzml.declared_spectrum_count(self.path)

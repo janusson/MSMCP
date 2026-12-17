@@ -51,6 +51,17 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   real-fixture validation receipt
   (`validation/issue18-comparability-validation.json`) and interoperability
   assessment for MassFlow/MassPilot.
+- **MassFlow data-access qualification for issues #10 and #3.** Re-ran the
+  separate-environment interoperability probe against analytical MassFlow main
+  `cd1bbc8` (published imaging library `massflow 0.1.4` remains distinct) and
+  documented that mzML/MGF readers are not equivalent yet (MS1, acquisition
+  context, RT normalisation and error boundaries differ), so MSMCP keeps its
+  own readers with provenance naming the actual backend. Added a reproducible
+  synthetic imzML ingestion benchmark with memory, timing, provenance and
+  boundary failure results, plus an enforced configurable
+  `MSMCP_MAX_IMZML_PIXELS` / `SecurityPolicy.max_imzml_pixels` ceiling
+  (default 262,144) checked before any spectrum is yielded. Added a precise
+  upstream engineering handoff and safe operating envelope.
 
 ## [1.0.4]
 

@@ -248,7 +248,14 @@ consequences occur only when the optional imaging backend is imported:
 MassFlow reading must never fabricate data. A payload that cannot be read is
 reported as a `MalformedFileError`; in particular, an acquisition in which
 *every* spectrum comes back empty is treated as a read failure, because real
-imaging data can contain empty pixels but not an entirely empty run.
+imaging data can contain empty pixels but not an entirely empty run. Because
+the backend materialises one placeholder per pixel during head loading, the
+reader also enforces `SecurityPolicy.max_imzml_pixels`
+(`MSMCP_MAX_IMZML_PIXELS`, default 262,144) immediately after the head load and
+closes the manager on refusal. The synthetic benchmark and safe operating
+envelope are recorded in [docs/massflow-interop.md](docs/massflow-interop.md).
+Analytical MassFlow `main` is not used as an mzML/MGF reader; the dated
+compatibility probe and upstream handoff are in the same document.
 
 ## Provenance
 
@@ -331,6 +338,7 @@ Every limit is enforced at one place, and fails loudly rather than degrading sil
 | Filesystem root (symlinks resolved) | `security.resolve_path` | `MSMCP_ALLOWED_ROOT` |
 | Per-file size | `security.validate_file_size` | `MSMCP_MAX_FILE_SIZE_BYTES` |
 | Spectra per request | `security.validate_spectrum_count` (refuse) / `tools.qc.generate_qc_summary` (cap + disclose) | `MSMCP_MAX_SPECTRA` |
+| imzML pixels loaded | `massflow_io._load` (refuse after head load, no spectrum yielded) | `MSMCP_MAX_IMZML_PIXELS` |
 | Chromatogram scans per request | `chromatograms.extract_chromatograms` (refuse, no partial result) | per-call `max_spectra`, hard ceiling 10,000 |
 | Live references | `state.pointers.PointerStore` | `MSMCP_MAX_REFERENCES` |
 | Reference bytes | `state.pointers.PointerStore` | `MSMCP_MAX_TOTAL_BYTES` |
@@ -385,7 +393,9 @@ during the v1.0 work:
    is reported explicitly, and declared-length mismatches retain the reader's
    warning behavior.
 5. **MassFlow materialises one placeholder per pixel** when loading an imzML
-   acquisition, so whole-slide images are bounded by MassFlow's own behaviour.
+   acquisition; MSMCP enforces `MSMCP_MAX_IMZML_PIXELS` (default 262,144) before
+   yielding any spectrum, and records the measured safe operating envelope and
+   failure-mode benchmark in `docs/massflow-interop.md`.
 6. **The eval notebook is the slowest artefact** to run (`make eval`, ~15 s).
 7. **Report delivery is remembered in-process and bounded.** The poller hands a
    finished report out once and digests every later poll, remembering the 1024

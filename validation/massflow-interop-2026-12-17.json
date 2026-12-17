@@ -1,0 +1,3834 @@
+{
+  "all_characterization_checks_passed": true,
+  "boundary": {
+    "massflow": {
+      "child_stdout_other_lines": 0,
+      "commented_msp": {
+        "message": "KeyError: 'num peaks'",
+        "ok": false,
+        "rejections": [],
+        "type": "KeyError"
+      },
+      "library_outside_root": {
+        "n_spectra": 2,
+        "ok": true,
+        "rejections": []
+      },
+      "load_spectra_parameters": [
+        "file_path",
+        "file_format",
+        "rejection_reporter",
+        "assign_record_ids",
+        "diagnostic_reporter"
+      ],
+      "malformed_mgf": {
+        "message": "PyteomicsError: Pyteomics error, message: 'Error when parsing <scratch>/allowed/malformed.mgf. Line:\\nnot a peak\\n'",
+        "ok": false,
+        "rejections": [],
+        "type": "PyteomicsError"
+      },
+      "malformed_msp": {
+        "n_spectra": 0,
+        "ok": true,
+        "rejections": []
+      },
+      "outside_root": {
+        "n_spectra": 1,
+        "ok": true,
+        "rejections": []
+      },
+      "oversize": {
+        "n_spectra": 1,
+        "ok": true,
+        "rejections": []
+      },
+      "runtime_identity": {
+        "packages": {
+          "massflow-msms": "0.1.0a1",
+          "matchms": "0.33.1",
+          "numpy": "2.2.6",
+          "polars": "1.40.1",
+          "pyteomics": "4.7.5",
+          "zarr": "3.2.1"
+        },
+        "python": "3.13.12"
+      },
+      "symlink_escape": {
+        "n_spectra": 1,
+        "ok": true,
+        "rejections": []
+      },
+      "truncated_mzml": {
+        "message": "XMLSyntaxError: Premature end of data in tag not-closed line 1, line 1, column 19 (truncated.mzML, line 1)",
+        "ok": false,
+        "rejections": [],
+        "type": "XMLSyntaxError"
+      }
+    },
+    "msmcp": {
+      "child_stdout_other_lines": 0,
+      "commented_msp": {
+        "format": "MSP",
+        "n_spectra": 1,
+        "ok": true,
+        "provider": "MSPLibraryProvider"
+      },
+      "library_outside_root": {
+        "message": "PathEscapeError: Refusing to read '<scratch>/outside_library.msp': it resolves to '<scratch>/outside_library.msp', outside the allowed root '<scratch>/allowed'. Symlinked paths are resolved and must stay within the configured root.",
+        "ok": false,
+        "type": "PathEscapeError"
+      },
+      "malformed_mgf": {
+        "message": "MalformedFileError: MGF peak line 3 has a non-numeric value: 'not a peak'",
+        "ok": false,
+        "type": "MalformedFileError"
+      },
+      "malformed_msp": {
+        "message": "MalformedFileError: MSP peak line 4 is not '<m/z> <intensity>': 'not-a-peak'",
+        "ok": false,
+        "type": "MalformedFileError"
+      },
+      "outside_root": {
+        "message": "PathEscapeError: Refusing to read '<scratch>/outside.mgf': it resolves to '<scratch>/outside.mgf', outside the allowed root '<scratch>/allowed'. Symlinked paths are resolved and must stay within the configured root.",
+        "ok": false,
+        "type": "PathEscapeError"
+      },
+      "oversize": {
+        "message": "FileSizeExceededError: File '<scratch>/allowed/oversize.mgf' is 90 bytes, which exceeds the configured maximum of 10 bytes.",
+        "ok": false,
+        "type": "FileSizeExceededError"
+      },
+      "resolve_source_parameters": [
+        "path",
+        "policy"
+      ],
+      "runtime_identity": {
+        "packages": {
+          "msmcp": "1.0.4",
+          "numpy": "2.5.5"
+        },
+        "python": "3.13.18"
+      },
+      "symlink_escape": {
+        "message": "PathEscapeError: Refusing to read '<scratch>/allowed/link.mgf': it resolves to '<scratch>/outside.mgf', outside the allowed root '<scratch>/allowed'. Symlinked paths are resolved and must stay within the configured root.",
+        "ok": false,
+        "type": "PathEscapeError"
+      },
+      "truncated_mzml": {
+        "message": "MalformedFileError: Malformed mzML: no element found: line 1, column 18",
+        "ok": false,
+        "type": "MalformedFileError"
+      }
+    }
+  },
+  "checks": {
+    "backend_identity_and_source_digests_recorded": true,
+    "dtypes_float64_both": true,
+    "inputs_unchanged": true,
+    "massflow_accepts_outside_symlink_and_oversize": true,
+    "massflow_crashes_on_commented_msp": true,
+    "massflow_failed_open_mutates_msmcp_sqlite": true,
+    "massflow_load_api_has_no_security_policy": true,
+    "massflow_malformed_behavior_characterized": true,
+    "massflow_missing_store_is_created": true,
+    "massflow_omits_acquisition_context": true,
+    "massflow_retention_time_not_normalized": true,
+    "massflow_returns_only_ms2_scans": true,
+    "massflow_sqlite_readonly_upgrade_not_supported": true,
+    "massflow_sqlite_store_round_trip": true,
+    "massflow_warm_readonly_store_open_characterized": true,
+    "msmcp_arrays_immutable": true,
+    "msmcp_enforces_root_symlink_and_size_policy": true,
+    "msmcp_has_acquisition_context": true,
+    "msmcp_preserves_native_ids_and_order": true,
+    "msmcp_preserves_pinned_scan_counts": true,
+    "msmcp_reads_commented_msp_and_rejects_malformed_msp": true,
+    "msmcp_rejects_massflow_sqlite_without_mutation": true,
+    "msmcp_retention_times_normalized_minutes": true,
+    "msmcp_sqlite_readonly_and_sidecar_free": true,
+    "msmcp_sqlite_store_round_trip": true,
+    "runtime_measurements_complete": true,
+    "shared_ms2_peak_arrays_match": true,
+    "shared_ms2_precursors_charge_polarity_match": true,
+    "shared_ms2_tic_match": true
+  },
+  "input": "Pinned OpenMS mzML fixtures plus synthetic boundary, malformed-input, SQLite schema and runtime probes; not an identification, purity, significance or performance qualification.",
+  "observations": {
+    "boundary": {
+      "massflow": {
+        "commented_msp": {
+          "error_type": "KeyError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        },
+        "library_outside_root": {
+          "error_type": null,
+          "n_spectra": 2,
+          "ok": true,
+          "rejections": []
+        },
+        "malformed_mgf": {
+          "error_type": "PyteomicsError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        },
+        "malformed_msp": {
+          "error_type": null,
+          "n_spectra": 0,
+          "ok": true,
+          "rejections": []
+        },
+        "outside_root": {
+          "error_type": null,
+          "n_spectra": 1,
+          "ok": true,
+          "rejections": []
+        },
+        "oversize": {
+          "error_type": null,
+          "n_spectra": 1,
+          "ok": true,
+          "rejections": []
+        },
+        "symlink_escape": {
+          "error_type": null,
+          "n_spectra": 1,
+          "ok": true,
+          "rejections": []
+        },
+        "truncated_mzml": {
+          "error_type": "XMLSyntaxError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        }
+      },
+      "massflow_load_spectra_parameters": [
+        "file_path",
+        "file_format",
+        "rejection_reporter",
+        "assign_record_ids",
+        "diagnostic_reporter"
+      ],
+      "msmcp": {
+        "commented_msp": {
+          "error_type": null,
+          "n_spectra": 1,
+          "ok": true,
+          "rejections": []
+        },
+        "library_outside_root": {
+          "error_type": "PathEscapeError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        },
+        "malformed_mgf": {
+          "error_type": "MalformedFileError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        },
+        "malformed_msp": {
+          "error_type": "MalformedFileError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        },
+        "outside_root": {
+          "error_type": "PathEscapeError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        },
+        "oversize": {
+          "error_type": "FileSizeExceededError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        },
+        "symlink_escape": {
+          "error_type": "PathEscapeError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        },
+        "truncated_mzml": {
+          "error_type": "MalformedFileError",
+          "n_spectra": null,
+          "ok": false,
+          "rejections": []
+        }
+      },
+      "msmcp_resolve_source_parameters": [
+        "path",
+        "policy"
+      ]
+    },
+    "dtypes_float64": true,
+    "inputs_unchanged": true,
+    "massflow_acquisition_context_present": false,
+    "massflow_arrays_writeable": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "massflow_backends": {
+      "let7.mzML": "MassFlow.io.load_spectra",
+      "sparse-conversion.mzML": "MassFlow.io.load_spectra",
+      "yeast.mzML": "MassFlow.io.load_spectra"
+    },
+    "massflow_counts": {
+      "let7.mzML": 1,
+      "sparse-conversion.mzML": 0,
+      "yeast.mzML": 3
+    },
+    "massflow_native_ids": {
+      "let7.mzML": [
+        "controllerType=0 controllerNumber=1 scan=88"
+      ],
+      "sparse-conversion.mzML": [],
+      "yeast.mzML": [
+        "spectrum=0",
+        "spectrum=1",
+        "spectrum=2"
+      ]
+    },
+    "massflow_retention_normalized": false,
+    "massflow_scan_start_time_present": true,
+    "msmcp_acquisition_context_present": true,
+    "msmcp_arrays_immutable": true,
+    "msmcp_backends": {
+      "let7.mzML": "msmcp.mzml",
+      "sparse-conversion.mzML": "msmcp.mzml",
+      "yeast.mzML": "msmcp.mzml"
+    },
+    "msmcp_counts": {
+      "let7.mzML": 1,
+      "sparse-conversion.mzML": 8,
+      "yeast.mzML": 3
+    },
+    "msmcp_native_ids": {
+      "let7.mzML": [
+        "controllerType=0 controllerNumber=1 scan=88"
+      ],
+      "sparse-conversion.mzML": [
+        "index=0",
+        "index=1",
+        "index=2",
+        "index=3",
+        "index=4",
+        "index=5",
+        "index=6",
+        "index=7"
+      ],
+      "yeast.mzML": [
+        "spectrum=0",
+        "spectrum=1",
+        "spectrum=2"
+      ]
+    },
+    "msmcp_retention_minutes_complete": true,
+    "runtime": {
+      "massflow": {
+        "child_stdout_other_lines": 0,
+        "files": {
+          "let7.mzML": {
+            "max_ms": 1.2441669969120994,
+            "median_ms": 0.653062503261026,
+            "min_ms": 0.6316249928204343,
+            "outputs_per_pass": [
+              1
+            ]
+          },
+          "sparse-conversion.mzML": {
+            "max_ms": 1.5422500000568107,
+            "median_ms": 0.7727919946773909,
+            "min_ms": 0.7635829970240593,
+            "outputs_per_pass": [
+              0
+            ]
+          },
+          "yeast.mzML": {
+            "max_ms": 1.6911659913603216,
+            "median_ms": 1.222624494403135,
+            "min_ms": 1.20916600280907,
+            "outputs_per_pass": [
+              3
+            ]
+          }
+        },
+        "import_ms": 4058.460208994802,
+        "module_path": "src/MassFlow/io.py",
+        "peak_rss_bytes": 362971136,
+        "repeats": 20,
+        "rss_after_import_bytes": 359530496,
+        "runtime_identity": {
+          "packages": {
+            "massflow-msms": "0.1.0a1",
+            "matchms": "0.33.1",
+            "numpy": "2.2.6",
+            "polars": "1.40.1",
+            "pyteomics": "4.7.5",
+            "zarr": "3.2.1"
+          },
+          "python": "3.13.12"
+        }
+      },
+      "msmcp": {
+        "child_stdout_other_lines": 0,
+        "files": {
+          "let7.mzML": {
+            "max_ms": 0.6919579900568351,
+            "median_ms": 0.48050050099845976,
+            "min_ms": 0.4680840065702796,
+            "outputs_per_pass": [
+              1
+            ]
+          },
+          "sparse-conversion.mzML": {
+            "max_ms": 0.6561660120496526,
+            "median_ms": 0.5663749980158173,
+            "min_ms": 0.5535420059459284,
+            "outputs_per_pass": [
+              8
+            ]
+          },
+          "yeast.mzML": {
+            "max_ms": 0.7647500024177134,
+            "median_ms": 0.7101664959918708,
+            "min_ms": 0.6986659864196554,
+            "outputs_per_pass": [
+              3
+            ]
+          }
+        },
+        "import_ms": 25.260499998694286,
+        "module_path": "src/msmcp/ingest.py",
+        "peak_rss_bytes": 38551552,
+        "repeats": 20,
+        "rss_after_import_bytes": 37961728,
+        "runtime_identity": {
+          "packages": {
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5"
+          },
+          "python": "3.13.18"
+        }
+      }
+    },
+    "shared_ms2_arrays_equal": true,
+    "shared_ms2_precursors_equal": true,
+    "shared_ms2_tic_equal": true,
+    "source_digests_match": true,
+    "sqlite": {
+      "massflow_build": {
+        "added": 2,
+        "rejections": [],
+        "roundtrip": [
+          {
+            "compound_name": "Alpha",
+            "ionmode": "p",
+            "peaks": [
+              [
+                100.0,
+                10.0
+              ],
+              [
+                150.0,
+                20.0
+              ]
+            ],
+            "precursor_mz": 200.1
+          },
+          {
+            "compound_name": "Beta",
+            "ionmode": "p",
+            "peaks": [
+              [
+                120.0,
+                5.0
+              ],
+              [
+                180.0,
+                15.0
+              ]
+            ],
+            "precursor_mz": 300.2
+          }
+        ],
+        "schema": {
+          "columns": {
+            "library_builds": [
+              "id",
+              "built_at",
+              "massflow_version",
+              "source_path",
+              "source_sha256",
+              "source_size",
+              "category",
+              "spectrum_count",
+              "storage_backend",
+              "processing_config",
+              "similarity_config",
+              "processing_fingerprint",
+              "config_digest_sha256",
+              "details"
+            ],
+            "spectra": [
+              "id",
+              "original_id",
+              "name",
+              "precursor_mz",
+              "charge",
+              "ionmode",
+              "adduct",
+              "category",
+              "metadata",
+              "mz_array",
+              "intensity_array",
+              "triage_flags"
+            ],
+            "sqlite_sequence": [
+              "name",
+              "seq"
+            ],
+            "store_meta": [
+              "key",
+              "value"
+            ]
+          },
+          "definitions": [
+            "CREATE TABLE library_builds (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            built_at TEXT NOT NULL,\n            massflow_version TEXT,\n            source_path TEXT,\n            source_sha256 TEXT,\n            source_size INTEGER,\n            category TEXT,\n            spectrum_count INTEGER,\n            storage_backend TEXT,\n            processing_config TEXT,\n            similarity_config TEXT,\n            processing_fingerprint TEXT,\n            config_digest_sha256 TEXT,\n            details TEXT\n        )",
+            "CREATE TABLE spectra (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                original_id TEXT,\n                name TEXT,\n                precursor_mz REAL,\n                charge INTEGER,\n                ionmode TEXT,\n                adduct TEXT,\n                category TEXT,\n                metadata TEXT,\n                mz_array BLOB,\n                intensity_array BLOB,\n                triage_flags TEXT\n            )",
+            "CREATE TABLE sqlite_sequence(name,seq)",
+            "CREATE TABLE store_meta (\n            key TEXT PRIMARY KEY,\n            value TEXT NOT NULL\n        )",
+            "CREATE INDEX spectra_original_id_idx ON spectra(original_id)"
+          ],
+          "tables": [
+            "library_builds",
+            "spectra",
+            "sqlite_sequence",
+            "store_meta"
+          ]
+        }
+      },
+      "massflow_probe": {
+        "child_stdout_other_lines": 0,
+        "missing_store_creates_file": {
+          "created": true,
+          "n_spectra": 0,
+          "ok": true,
+          "size_bytes": 28672
+        },
+        "msmcp_schema_store": {
+          "hash_unchanged": false,
+          "message": "OperationalError: no such column: original_id",
+          "ok": false,
+          "schema_after": {
+            "columns": {
+              "peaks": [
+                "spectrum_id",
+                "mz",
+                "intensity"
+              ],
+              "spectra": [
+                "id",
+                "compound_name",
+                "precursor_mz",
+                "formula",
+                "polarity",
+                "metadata",
+                "triage_flags"
+              ]
+            },
+            "definitions": [
+              "CREATE TABLE peaks (spectrum_id INTEGER, mz REAL, intensity REAL, FOREIGN KEY(spectrum_id) REFERENCES spectra(id))",
+              "CREATE TABLE spectra (id INTEGER PRIMARY KEY, compound_name TEXT, precursor_mz REAL, formula TEXT, polarity INTEGER, metadata JSON, triage_flags TEXT)",
+              "CREATE INDEX idx_peaks_spectrum_id ON peaks(spectrum_id)"
+            ],
+            "tables": [
+              "peaks",
+              "spectra"
+            ]
+          },
+          "schema_before": {
+            "columns": {
+              "peaks": [
+                "spectrum_id",
+                "mz",
+                "intensity"
+              ],
+              "spectra": [
+                "id",
+                "compound_name",
+                "precursor_mz",
+                "formula",
+                "polarity",
+                "metadata"
+              ]
+            },
+            "definitions": [
+              "CREATE TABLE peaks (spectrum_id INTEGER, mz REAL, intensity REAL, FOREIGN KEY(spectrum_id) REFERENCES spectra(id))",
+              "CREATE TABLE spectra (id INTEGER PRIMARY KEY, compound_name TEXT, precursor_mz REAL, formula TEXT, polarity INTEGER, metadata JSON)",
+              "CREATE INDEX idx_peaks_spectrum_id ON peaks(spectrum_id)"
+            ],
+            "tables": [
+              "peaks",
+              "spectra"
+            ]
+          },
+          "type": "OperationalError"
+        },
+        "own_store_open": {
+          "ok": true,
+          "schema": {
+            "columns": {
+              "library_builds": [
+                "id",
+                "built_at",
+                "massflow_version",
+                "source_path",
+                "source_sha256",
+                "source_size",
+                "category",
+                "spectrum_count",
+                "storage_backend",
+                "processing_config",
+                "similarity_config",
+                "processing_fingerprint",
+                "config_digest_sha256",
+                "details"
+              ],
+              "spectra": [
+                "id",
+                "original_id",
+                "name",
+                "precursor_mz",
+                "charge",
+                "ionmode",
+                "adduct",
+                "category",
+                "metadata",
+                "mz_array",
+                "intensity_array",
+                "triage_flags"
+              ],
+              "sqlite_sequence": [
+                "name",
+                "seq"
+              ],
+              "store_meta": [
+                "key",
+                "value"
+              ]
+            },
+            "definitions": [
+              "CREATE TABLE library_builds (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            built_at TEXT NOT NULL,\n            massflow_version TEXT,\n            source_path TEXT,\n            source_sha256 TEXT,\n            source_size INTEGER,\n            category TEXT,\n            spectrum_count INTEGER,\n            storage_backend TEXT,\n            processing_config TEXT,\n            similarity_config TEXT,\n            processing_fingerprint TEXT,\n            config_digest_sha256 TEXT,\n            details TEXT\n        )",
+              "CREATE TABLE spectra (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                original_id TEXT,\n                name TEXT,\n                precursor_mz REAL,\n                charge INTEGER,\n                ionmode TEXT,\n                adduct TEXT,\n                category TEXT,\n                metadata TEXT,\n                mz_array BLOB,\n                intensity_array BLOB,\n                triage_flags TEXT\n            )",
+              "CREATE TABLE sqlite_sequence(name,seq)",
+              "CREATE TABLE store_meta (\n            key TEXT PRIMARY KEY,\n            value TEXT NOT NULL\n        )",
+              "CREATE INDEX spectra_original_id_idx ON spectra(original_id)"
+            ],
+            "tables": [
+              "library_builds",
+              "spectra",
+              "sqlite_sequence",
+              "store_meta"
+            ]
+          }
+        },
+        "provenance_upgrade_on_open": {
+          "hash_changed": true,
+          "n_spectra": 0,
+          "ok": true,
+          "tables_after": [
+            "library_builds",
+            "spectra",
+            "sqlite_sequence",
+            "store_meta"
+          ],
+          "tables_before": [
+            "spectra",
+            "sqlite_sequence"
+          ]
+        },
+        "readonly_provenance_upgrade_open": {
+          "hash_unchanged": true,
+          "message": "OperationalError: attempt to write a readonly database",
+          "ok": false,
+          "type": "OperationalError"
+        },
+        "runtime_identity": {
+          "packages": {
+            "massflow-msms": "0.1.0a1",
+            "matchms": "0.33.1",
+            "numpy": "2.2.6",
+            "polars": "1.40.1",
+            "pyteomics": "4.7.5",
+            "zarr": "3.2.1"
+          },
+          "python": "3.13.12"
+        },
+        "warm_readonly_open": {
+          "hash_unchanged": true,
+          "n_spectra": 2,
+          "ok": true
+        }
+      },
+      "msmcp_build": {
+        "describe": {
+          "format": "SQLite",
+          "n_records_without_peaks": 0,
+          "n_spectra": 2,
+          "version": "SQLite peak store"
+        },
+        "rows": [
+          {
+            "compound_name": "Alpha",
+            "formula": "C10H16",
+            "index": 0,
+            "peaks": [
+              [
+                100.0,
+                10.0
+              ],
+              [
+                150.0,
+                20.0
+              ]
+            ],
+            "polarity": "positive",
+            "precursor_mz": 200.1
+          },
+          {
+            "compound_name": "Beta",
+            "formula": "C8H10N4O2",
+            "index": 1,
+            "peaks": [
+              [
+                120.0,
+                5.0
+              ],
+              [
+                180.0,
+                15.0
+              ]
+            ],
+            "polarity": "positive",
+            "precursor_mz": 300.2
+          }
+        ],
+        "schema": {
+          "columns": {
+            "peaks": [
+              "spectrum_id",
+              "mz",
+              "intensity"
+            ],
+            "spectra": [
+              "id",
+              "compound_name",
+              "precursor_mz",
+              "formula",
+              "polarity",
+              "metadata"
+            ]
+          },
+          "definitions": [
+            "CREATE TABLE peaks (spectrum_id INTEGER, mz REAL, intensity REAL, FOREIGN KEY(spectrum_id) REFERENCES spectra(id))",
+            "CREATE TABLE spectra (id INTEGER PRIMARY KEY, compound_name TEXT, precursor_mz REAL, formula TEXT, polarity INTEGER, metadata JSON)",
+            "CREATE INDEX idx_peaks_spectrum_id ON peaks(spectrum_id)"
+          ],
+          "tables": [
+            "peaks",
+            "spectra"
+          ]
+        }
+      },
+      "msmcp_probe": {
+        "child_stdout_other_lines": 0,
+        "massflow_schema_store": {
+          "hash_unchanged": true,
+          "message": "MalformedFileError: Failed to read SQLite library: no such column: compound_name",
+          "ok": false,
+          "type": "MalformedFileError"
+        },
+        "own_store": {
+          "format": "SQLite",
+          "hash_unchanged": true,
+          "n_spectra": 2,
+          "ok": true,
+          "provider": "SQLiteLibraryProvider"
+        },
+        "readonly_open": {
+          "format": "SQLite",
+          "hash_unchanged": true,
+          "n_spectra": 2,
+          "ok": true,
+          "provider": "SQLiteLibraryProvider"
+        },
+        "runtime_identity": {
+          "packages": {
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5"
+          },
+          "python": "3.13.18"
+        },
+        "sidecar_rejection": {
+          "hash_unchanged": true,
+          "message": "MalformedFileError: SQLite libraries must be checkpointed and sidecar-free; found 'sidecar_store.sqlite-wal'.",
+          "ok": false,
+          "type": "MalformedFileError"
+        }
+      }
+    }
+  },
+  "pinned_experimental": {
+    "files": {
+      "let7.mzML": {
+        "massflow": {
+          "backend": "MassFlow.io.load_spectra",
+          "path_name": "let7.mzML",
+          "rejections": [],
+          "rows": [
+            {
+              "arrays_writeable": true,
+              "charge": 3,
+              "first_peaks": [
+                [
+                  200.0578155517578,
+                  4155.62939453125
+                ],
+                [
+                  203.8896484375,
+                  4526.4228515625
+                ]
+              ],
+              "intensity_dtype": "float64",
+              "intensity_sha256": "51727d9a6c1a42183b1b8edf557dbb78d019a7a196954c6eb0f41cc9f51188bb",
+              "ionmode": "negative",
+              "last_peaks": [
+                [
+                  3840.7919921875,
+                  6529.54052734375
+                ],
+                [
+                  5022.54541015625,
+                  6292.1455078125
+                ]
+              ],
+              "metadata": {
+                "charge": 3,
+                "id": "controllerType=0 controllerNumber=1 scan=88",
+                "ionmode": "negative",
+                "massflow_native_id": "controllerType=0 controllerNumber=1 scan=88",
+                "massflow_source_index": 0,
+                "precursor_mz": 2263.62036132812,
+                "retention_time": [],
+                "scan_number": null,
+                "scan_start_time": [
+                  14.10438
+                ],
+                "title": "minimal_01a.88.88.3 File:\"minimal_01a.raw\", NativeID:\"controllerType=0 controllerNumber=1 scan=88\""
+              },
+              "metadata_keys": [
+                "charge",
+                "id",
+                "ionmode",
+                "massflow_native_id",
+                "massflow_source_index",
+                "precursor_mz",
+                "retention_time",
+                "scan_number",
+                "scan_start_time",
+                "title"
+              ],
+              "ms_level": null,
+              "mz_dtype": "float64",
+              "mz_max": 5022.54541015625,
+              "mz_min": 200.0578155517578,
+              "mz_sha256": "8e252c644b9816d7cac86446a11f4ec33532a582b537eb5772289f40bf06bf0d",
+              "mz_sorted": true,
+              "n_peaks": 405,
+              "native_id": "controllerType=0 controllerNumber=1 scan=88",
+              "precursor_mz": 2263.62036132812,
+              "retention_time_raw": [],
+              "scan_start_time_raw": [
+                14.10438
+              ],
+              "source_index": 0,
+              "tic": 13858872.763427734,
+              "title": "minimal_01a.88.88.3 File:\"minimal_01a.raw\", NativeID:\"controllerType=0 controllerNumber=1 scan=88\""
+            }
+          ],
+          "source_sha256": "77da1ed84210d5ef6fdec15304f1bb6ffbb4259117fba5e8c1e2a17326e8080a"
+        },
+        "msmcp": {
+          "backend": "msmcp.mzml",
+          "declared_spectrum_count": 1,
+          "format": "mzML",
+          "path_name": "let7.mzML",
+          "provenance_digest": "sha256:77da1ed84210d5ef6fdec15304f1bb6ffbb4259117fba5e8c1e2a17326e8080a",
+          "rows": [
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "controllerType=0 controllerNumber=1 scan=88",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000127",
+                    "cv_ref": "MS",
+                    "source_name": "centroid spectrum"
+                  },
+                  {
+                    "accession": "MS:1000580",
+                    "cv_ref": "MS",
+                    "source_name": "MSn spectrum"
+                  },
+                  {
+                    "accession": "MS:1000504",
+                    "cv_ref": "MS",
+                    "source_name": "base peak m/z",
+                    "unit_accession": "MS:1000040",
+                    "unit_cv_ref": "MS",
+                    "unit_name": "m/z",
+                    "value": "650.0649809"
+                  },
+                  {
+                    "accession": "MS:1000505",
+                    "cv_ref": "MS",
+                    "source_name": "base peak intensity",
+                    "unit_accession": "MS:1000131",
+                    "unit_cv_ref": "MS",
+                    "unit_name": "number of detector counts",
+                    "value": "391023.22"
+                  },
+                  {
+                    "accession": "MS:1000285",
+                    "cv_ref": "MS",
+                    "source_name": "total ion current",
+                    "value": "13936228"
+                  },
+                  {
+                    "accession": "MS:1000528",
+                    "cv_ref": "MS",
+                    "source_name": "lowest observed m/z",
+                    "unit_accession": "MS:1000040",
+                    "unit_cv_ref": "MS",
+                    "unit_name": "m/z",
+                    "value": "200.057815551758"
+                  },
+                  {
+                    "accession": "MS:1000527",
+                    "cv_ref": "MS",
+                    "source_name": "highest observed m/z",
+                    "unit_accession": "MS:1000040",
+                    "unit_cv_ref": "MS",
+                    "unit_name": "m/z",
+                    "value": "5022.54541015625"
+                  },
+                  {
+                    "accession": "MS:1000796",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum title",
+                    "value": "minimal_01a.88.88.3 File:\"minimal_01a.raw\", NativeID:\"controllerType=0 controllerNumber=1 scan=88\""
+                  }
+                ],
+                "precursors": [
+                  {
+                    "activation": [
+                      {
+                        "accession": "MS:1000422",
+                        "cv_ref": "MS",
+                        "source_name": "beam-type collision-induced dissociation"
+                      },
+                      {
+                        "accession": "MS:1000045",
+                        "cv_ref": "MS",
+                        "source_name": "collision energy",
+                        "unit_accession": "UO:0000266",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "electronvolt",
+                        "value": "22"
+                      }
+                    ],
+                    "collision_energy_ev": {
+                      "status": "reported",
+                      "value": 22.0
+                    },
+                    "derived_isolation_bounds_mz": [
+                      2262.920361340041,
+                      2264.320361316199
+                    ],
+                    "isolation_window": [
+                      {
+                        "accession": "MS:1000827",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window target m/z",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "2263.62036132812"
+                      },
+                      {
+                        "accession": "MS:1000828",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window lower offset",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "0.699999988079"
+                      },
+                      {
+                        "accession": "MS:1000829",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window upper offset",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "0.699999988079"
+                      }
+                    ],
+                    "normalized_collision_energy_percent": {
+                      "status": "unknown"
+                    },
+                    "selected_ion_other_terms": [
+                      [
+                        0,
+                        [
+                          {
+                            "accession": "MS:1000042",
+                            "cv_ref": "MS",
+                            "source_name": "peak intensity",
+                            "unit_accession": "MS:1000132",
+                            "unit_cv_ref": "MS",
+                            "unit_name": "percent of base peak",
+                            "value": "3688524"
+                          }
+                        ]
+                      ]
+                    ],
+                    "selected_ions": [
+                      [
+                        {
+                          "accession": "MS:1000744",
+                          "cv_ref": "MS",
+                          "source_name": "selected ion m/z",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "2263.62036132812"
+                        },
+                        {
+                          "accession": "MS:1000041",
+                          "cv_ref": "MS",
+                          "source_name": "charge state",
+                          "value": "3"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "components": [
+                        {
+                          "kind": "source",
+                          "order": "1",
+                          "terms": [
+                            {
+                              "accession": "MS:1000485",
+                              "cv_ref": "MS",
+                              "source_name": "nanospray inlet"
+                            },
+                            {
+                              "accession": "MS:1000398",
+                              "cv_ref": "MS",
+                              "source_name": "nanoelectrospray"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "analyzer",
+                          "order": "2",
+                          "terms": [
+                            {
+                              "accession": "MS:1000014",
+                              "cv_ref": "MS",
+                              "source_name": "accuracy",
+                              "unit_accession": "UO:0000169",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "parts per million",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000022",
+                              "cv_ref": "MS",
+                              "source_name": "TOF Total Path Length",
+                              "unit_accession": "UO:0000008",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "meter",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000024",
+                              "cv_ref": "MS",
+                              "source_name": "final MS exponent",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000025",
+                              "cv_ref": "MS",
+                              "source_name": "magnetic field strength",
+                              "unit_accession": "UO:0000228",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "tesla",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000081",
+                              "cv_ref": "MS",
+                              "source_name": "quadrupole"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "analyzer",
+                          "order": "3",
+                          "terms": [
+                            {
+                              "accession": "MS:1000014",
+                              "cv_ref": "MS",
+                              "source_name": "accuracy",
+                              "unit_accession": "UO:0000169",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "parts per million",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000022",
+                              "cv_ref": "MS",
+                              "source_name": "TOF Total Path Length",
+                              "unit_accession": "UO:0000008",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "meter",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000024",
+                              "cv_ref": "MS",
+                              "source_name": "final MS exponent",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000025",
+                              "cv_ref": "MS",
+                              "source_name": "magnetic field strength",
+                              "unit_accession": "UO:0000228",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "tesla",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000484",
+                              "cv_ref": "MS",
+                              "source_name": "orbitrap"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "detector",
+                          "order": "4",
+                          "terms": [
+                            {
+                              "accession": "MS:1000028",
+                              "cv_ref": "MS",
+                              "source_name": "detector resolution",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000029",
+                              "cv_ref": "MS",
+                              "source_name": "sampling frequency",
+                              "unit_accession": "UO:0000106",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "hertz",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000624",
+                              "cv_ref": "MS",
+                              "source_name": "inductive detector"
+                            }
+                          ]
+                        }
+                      ],
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1001911",
+                          "cv_ref": "MS",
+                          "source_name": "Q Exactive"
+                        },
+                        {
+                          "accession": "MS:1000529",
+                          "cv_ref": "MS",
+                          "source_name": "instrument serial number",
+                          "value": "Exactive Series slot #2589"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "scan_windows": [
+                      [
+                        {
+                          "accession": "MS:1000501",
+                          "cv_ref": "MS",
+                          "source_name": "scan window lower limit",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "200"
+                        },
+                        {
+                          "accession": "MS:1000500",
+                          "cv_ref": "MS",
+                          "source_name": "scan window upper limit",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "6000"
+                        }
+                      ]
+                    ],
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "14.10438"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "2"
+                  },
+                  {
+                    "accession": "MS:1000129",
+                    "cv_ref": "MS",
+                    "source_name": "negative scan"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": 3,
+              "first_peaks": [
+                [
+                  200.0578155517578,
+                  4155.62939453125
+                ],
+                [
+                  203.8896484375,
+                  4526.4228515625
+                ]
+              ],
+              "index": 0,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "51727d9a6c1a42183b1b8edf557dbb78d019a7a196954c6eb0f41cc9f51188bb",
+              "isolation_window": 1.399999976158,
+              "last_peaks": [
+                [
+                  3840.7919921875,
+                  6529.54052734375
+                ],
+                [
+                  5022.54541015625,
+                  6292.1455078125
+                ]
+              ],
+              "ms_level": 2,
+              "mz_dtype": "float64",
+              "mz_max": 5022.54541015625,
+              "mz_min": 200.0578155517578,
+              "mz_sha256": "8e252c644b9816d7cac86446a11f4ec33532a582b537eb5772289f40bf06bf0d",
+              "mz_sorted": true,
+              "n_peaks": 405,
+              "native_id": "controllerType=0 controllerNumber=1 scan=88",
+              "polarity": "negative",
+              "precursor_mz": 2263.62036132812,
+              "representation": "centroid",
+              "retention_time_min": 0.235073,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 14.10438,
+              "tic": 13858872.763427734
+            }
+          ],
+          "source_sha256": "77da1ed84210d5ef6fdec15304f1bb6ffbb4259117fba5e8c1e2a17326e8080a"
+        },
+        "sha256_after": "77da1ed84210d5ef6fdec15304f1bb6ffbb4259117fba5e8c1e2a17326e8080a",
+        "sha256_before": "77da1ed84210d5ef6fdec15304f1bb6ffbb4259117fba5e8c1e2a17326e8080a"
+      },
+      "sparse-conversion.mzML": {
+        "massflow": {
+          "backend": "MassFlow.io.load_spectra",
+          "path_name": "sparse-conversion.mzML",
+          "rejections": [],
+          "rows": [],
+          "source_sha256": "c5f4d98e9d0b4ca6d8df49a309dfd5e237b2eeac340f3587278ffce5617c1935"
+        },
+        "msmcp": {
+          "backend": "msmcp.mzml",
+          "declared_spectrum_count": 8,
+          "format": "mzML",
+          "path_name": "sparse-conversion.mzML",
+          "provenance_digest": "sha256:c5f4d98e9d0b4ca6d8df49a309dfd5e237b2eeac340f3587278ffce5617c1935",
+          "rows": [
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "index=0",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000525",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum representation"
+                  },
+                  {
+                    "accession": "MS:1000294",
+                    "cv_ref": "MS",
+                    "source_name": "mass spectrum"
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000031",
+                          "cv_ref": "MS",
+                          "source_name": "instrument model"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "0"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "1"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": null,
+              "first_peaks": [
+                [
+                  500.0,
+                  50.0
+                ]
+              ],
+              "index": 0,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "fe555d486cc8379252e92fe7c97b5e5b603a97a9f965105cfd169a1ab4327fb9",
+              "isolation_window": null,
+              "last_peaks": [
+                [
+                  500.0,
+                  50.0
+                ]
+              ],
+              "ms_level": 1,
+              "mz_dtype": "float64",
+              "mz_max": 500.0,
+              "mz_min": 500.0,
+              "mz_sha256": "35ba779625877df3fea7b5cc8f8c8b7842a6fb8ebb44f00d39aaa18c342c4575",
+              "mz_sorted": true,
+              "n_peaks": 1,
+              "native_id": "index=0",
+              "polarity": null,
+              "precursor_mz": null,
+              "representation": null,
+              "retention_time_min": 0.0,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 0.0,
+              "tic": 50.0
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "index=1",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000525",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum representation"
+                  },
+                  {
+                    "accession": "MS:1000294",
+                    "cv_ref": "MS",
+                    "source_name": "mass spectrum"
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000031",
+                          "cv_ref": "MS",
+                          "source_name": "instrument model"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "1"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "1"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": null,
+              "first_peaks": [
+                [
+                  600.0,
+                  100.0
+                ]
+              ],
+              "index": 1,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "00754a39f7de30495780d4c6242f680316f56bf4bf735c3681b3ac1d14f1512e",
+              "isolation_window": null,
+              "last_peaks": [
+                [
+                  600.0,
+                  100.0
+                ]
+              ],
+              "ms_level": 1,
+              "mz_dtype": "float64",
+              "mz_max": 600.0,
+              "mz_min": 600.0,
+              "mz_sha256": "fb3f2f641a2dd50aedb6a8cbb7d2cb0672c5fd42c3767b7888520385ef702c03",
+              "mz_sorted": true,
+              "n_peaks": 1,
+              "native_id": "index=1",
+              "polarity": null,
+              "precursor_mz": null,
+              "representation": null,
+              "retention_time_min": 0.016666666666666666,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 1.0,
+              "tic": 100.0
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "index=2",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000525",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum representation"
+                  },
+                  {
+                    "accession": "MS:1000294",
+                    "cv_ref": "MS",
+                    "source_name": "mass spectrum"
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000031",
+                          "cv_ref": "MS",
+                          "source_name": "instrument model"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "2"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "1"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": null,
+              "first_peaks": [
+                [
+                  700.0,
+                  200.0
+                ]
+              ],
+              "index": 2,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "c30d5efd01ab79c7da031ce3f5237bd3e1de500d22bfbf0da3b79ea25256aacc",
+              "isolation_window": null,
+              "last_peaks": [
+                [
+                  700.0,
+                  200.0
+                ]
+              ],
+              "ms_level": 1,
+              "mz_dtype": "float64",
+              "mz_max": 700.0,
+              "mz_min": 700.0,
+              "mz_sha256": "379786eafb8b68f5753b9110eb73a7a5109435150f64d234e5e0a05cf56ee32f",
+              "mz_sorted": true,
+              "n_peaks": 1,
+              "native_id": "index=2",
+              "polarity": null,
+              "precursor_mz": null,
+              "representation": null,
+              "retention_time_min": 0.03333333333333333,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 2.0,
+              "tic": 200.0
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "index=3",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000525",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum representation"
+                  },
+                  {
+                    "accession": "MS:1000294",
+                    "cv_ref": "MS",
+                    "source_name": "mass spectrum"
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000031",
+                          "cv_ref": "MS",
+                          "source_name": "instrument model"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "3"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "1"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": null,
+              "first_peaks": [
+                [
+                  800.0,
+                  400.0
+                ]
+              ],
+              "index": 3,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "d23ed22dfc38d6df90dd24233e59ea26555d24f372e25b5513eabf0656b2880f",
+              "isolation_window": null,
+              "last_peaks": [
+                [
+                  800.0,
+                  400.0
+                ]
+              ],
+              "ms_level": 1,
+              "mz_dtype": "float64",
+              "mz_max": 800.0,
+              "mz_min": 800.0,
+              "mz_sha256": "dae53183ebec0e2590da55c4401b23f832e64046ee6730b389a781985066da95",
+              "mz_sorted": true,
+              "n_peaks": 1,
+              "native_id": "index=3",
+              "polarity": null,
+              "precursor_mz": null,
+              "representation": null,
+              "retention_time_min": 0.05,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 3.0,
+              "tic": 400.0
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "index=4",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000525",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum representation"
+                  },
+                  {
+                    "accession": "MS:1000294",
+                    "cv_ref": "MS",
+                    "source_name": "mass spectrum"
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000031",
+                          "cv_ref": "MS",
+                          "source_name": "instrument model"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "4"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "1"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": null,
+              "first_peaks": [
+                [
+                  900.0,
+                  200.0
+                ]
+              ],
+              "index": 4,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "c30d5efd01ab79c7da031ce3f5237bd3e1de500d22bfbf0da3b79ea25256aacc",
+              "isolation_window": null,
+              "last_peaks": [
+                [
+                  900.0,
+                  200.0
+                ]
+              ],
+              "ms_level": 1,
+              "mz_dtype": "float64",
+              "mz_max": 900.0,
+              "mz_min": 900.0,
+              "mz_sha256": "84be6ce063b80def4fdd2520cdd3d1026f845e376a935e7d60bd456f6eddd9d5",
+              "mz_sorted": true,
+              "n_peaks": 1,
+              "native_id": "index=4",
+              "polarity": null,
+              "precursor_mz": null,
+              "representation": null,
+              "retention_time_min": 0.06666666666666667,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 4.0,
+              "tic": 200.0
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "index=5",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000525",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum representation"
+                  },
+                  {
+                    "accession": "MS:1000294",
+                    "cv_ref": "MS",
+                    "source_name": "mass spectrum"
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000031",
+                          "cv_ref": "MS",
+                          "source_name": "instrument model"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "5"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "1"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": null,
+              "first_peaks": [
+                [
+                  1000.0,
+                  100.0
+                ]
+              ],
+              "index": 5,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "00754a39f7de30495780d4c6242f680316f56bf4bf735c3681b3ac1d14f1512e",
+              "isolation_window": null,
+              "last_peaks": [
+                [
+                  1000.0,
+                  100.0
+                ]
+              ],
+              "ms_level": 1,
+              "mz_dtype": "float64",
+              "mz_max": 1000.0,
+              "mz_min": 1000.0,
+              "mz_sha256": "139107fd63d004e94cb64abb75361dd8490810c6709a9311896ca17496f5ecde",
+              "mz_sorted": true,
+              "n_peaks": 1,
+              "native_id": "index=5",
+              "polarity": null,
+              "precursor_mz": null,
+              "representation": null,
+              "retention_time_min": 0.08333333333333333,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 5.0,
+              "tic": 100.0
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "index=6",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000525",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum representation"
+                  },
+                  {
+                    "accession": "MS:1000294",
+                    "cv_ref": "MS",
+                    "source_name": "mass spectrum"
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000031",
+                          "cv_ref": "MS",
+                          "source_name": "instrument model"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "6"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "1"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": null,
+              "first_peaks": [
+                [
+                  1100.0,
+                  50.0
+                ]
+              ],
+              "index": 6,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "fe555d486cc8379252e92fe7c97b5e5b603a97a9f965105cfd169a1ab4327fb9",
+              "isolation_window": null,
+              "last_peaks": [
+                [
+                  1100.0,
+                  50.0
+                ]
+              ],
+              "ms_level": 1,
+              "mz_dtype": "float64",
+              "mz_max": 1100.0,
+              "mz_min": 1100.0,
+              "mz_sha256": "6e820e5a72c9fdf0f95a95c1991839f3e6c21c489b5a72ee9ca141e6aa89b87f",
+              "mz_sorted": true,
+              "n_peaks": 1,
+              "native_id": "index=6",
+              "polarity": null,
+              "precursor_mz": null,
+              "representation": null,
+              "retention_time_min": 0.1,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 6.0,
+              "tic": 50.0
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "index=7",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000525",
+                    "cv_ref": "MS",
+                    "source_name": "spectrum representation"
+                  },
+                  {
+                    "accession": "MS:1000294",
+                    "cv_ref": "MS",
+                    "source_name": "mass spectrum"
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000031",
+                          "cv_ref": "MS",
+                          "source_name": "instrument model"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "2"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "1"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": null,
+              "first_peaks": [
+                [
+                  900.0,
+                  200.0
+                ]
+              ],
+              "index": 7,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "c30d5efd01ab79c7da031ce3f5237bd3e1de500d22bfbf0da3b79ea25256aacc",
+              "isolation_window": null,
+              "last_peaks": [
+                [
+                  900.0,
+                  200.0
+                ]
+              ],
+              "ms_level": 1,
+              "mz_dtype": "float64",
+              "mz_max": 900.0,
+              "mz_min": 900.0,
+              "mz_sha256": "84be6ce063b80def4fdd2520cdd3d1026f845e376a935e7d60bd456f6eddd9d5",
+              "mz_sorted": true,
+              "n_peaks": 1,
+              "native_id": "index=7",
+              "polarity": null,
+              "precursor_mz": null,
+              "representation": null,
+              "retention_time_min": 0.03333333333333333,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 2.0,
+              "tic": 200.0
+            }
+          ],
+          "source_sha256": "c5f4d98e9d0b4ca6d8df49a309dfd5e237b2eeac340f3587278ffce5617c1935"
+        },
+        "sha256_after": "c5f4d98e9d0b4ca6d8df49a309dfd5e237b2eeac340f3587278ffce5617c1935",
+        "sha256_before": "c5f4d98e9d0b4ca6d8df49a309dfd5e237b2eeac340f3587278ffce5617c1935"
+      },
+      "yeast.mzML": {
+        "massflow": {
+          "backend": "MassFlow.io.load_spectra",
+          "path_name": "yeast.mzML",
+          "rejections": [],
+          "rows": [
+            {
+              "arrays_writeable": true,
+              "charge": 3,
+              "first_peaks": [
+                [
+                  100.75296020507812,
+                  71.02821350097656
+                ],
+                [
+                  102.05451965332031,
+                  106.40421295166016
+                ]
+              ],
+              "intensity_dtype": "float64",
+              "intensity_sha256": "bc736f426bc3cf7f8cfb60c5703cb20c7f7ebc711dcc1a7551915e0a0f8ebb4f",
+              "ionmode": "positive",
+              "last_peaks": [
+                [
+                  1177.0338134765625,
+                  89.48828125
+                ],
+                [
+                  1225.658935546875,
+                  222.22491455078125
+                ]
+              ],
+              "metadata": {
+                "charge": 3,
+                "id": "spectrum=0",
+                "ionmode": "positive",
+                "massflow_native_id": "spectrum=0",
+                "massflow_source_index": 0,
+                "precursor_mz": 520.262817382812,
+                "retention_time": [],
+                "scan_number": null,
+                "scan_start_time": [
+                  2655.095703125
+                ],
+                "title": null
+              },
+              "metadata_keys": [
+                "charge",
+                "id",
+                "ionmode",
+                "massflow_native_id",
+                "massflow_source_index",
+                "precursor_mz",
+                "retention_time",
+                "scan_number",
+                "scan_start_time",
+                "title"
+              ],
+              "ms_level": null,
+              "mz_dtype": "float64",
+              "mz_max": 1225.658935546875,
+              "mz_min": 100.75296020507812,
+              "mz_sha256": "d8fac3e7795b09bbefd530b6b76ff9366ba29f01d84db898be086a99f83b4aa2",
+              "mz_sorted": true,
+              "n_peaks": 309,
+              "native_id": "spectrum=0",
+              "precursor_mz": 520.262817382812,
+              "retention_time_raw": [],
+              "scan_start_time_raw": [
+                2655.095703125
+              ],
+              "source_index": 0,
+              "tic": 209432.38758087158,
+              "title": null
+            },
+            {
+              "arrays_writeable": true,
+              "charge": 3,
+              "first_peaks": [
+                [
+                  116.06963348388672,
+                  58.2313346862793
+                ],
+                [
+                  124.27873992919922,
+                  39.296142578125
+                ]
+              ],
+              "intensity_dtype": "float64",
+              "intensity_sha256": "6be28a2b98e26e9f2c01a786fda35ff12266d9cbe65640c4d3d8d621fe67a8bf",
+              "ionmode": "positive",
+              "last_peaks": [
+                [
+                  1939.8685302734375,
+                  59.196075439453125
+                ],
+                [
+                  1950.10205078125,
+                  101.47164916992188
+                ]
+              ],
+              "metadata": {
+                "charge": 3,
+                "id": "spectrum=1",
+                "ionmode": "positive",
+                "massflow_native_id": "spectrum=1",
+                "massflow_source_index": 1,
+                "precursor_mz": 1063.20983886719,
+                "retention_time": [],
+                "scan_number": null,
+                "scan_start_time": [
+                  4587.6689453125
+                ],
+                "title": null
+              },
+              "metadata_keys": [
+                "charge",
+                "id",
+                "ionmode",
+                "massflow_native_id",
+                "massflow_source_index",
+                "precursor_mz",
+                "retention_time",
+                "scan_number",
+                "scan_start_time",
+                "title"
+              ],
+              "ms_level": null,
+              "mz_dtype": "float64",
+              "mz_max": 1950.10205078125,
+              "mz_min": 116.06963348388672,
+              "mz_sha256": "8576501584cdd26e3d025d047799f8af97aa4eed8af4ef23d7c4fbf20c7e496d",
+              "mz_sorted": true,
+              "n_peaks": 440,
+              "native_id": "spectrum=1",
+              "precursor_mz": 1063.20983886719,
+              "retention_time_raw": [],
+              "scan_start_time_raw": [
+                4587.6689453125
+              ],
+              "source_index": 1,
+              "tic": 159149.30908584595,
+              "title": null
+            },
+            {
+              "arrays_writeable": true,
+              "charge": 3,
+              "first_peaks": [
+                [
+                  112.05047607421875,
+                  316.0863037109375
+                ],
+                [
+                  120.08074951171875,
+                  1747.8408203125
+                ]
+              ],
+              "intensity_dtype": "float64",
+              "intensity_sha256": "fb4c7f64aa9f8a9491033b10ffdb7c453aabf0bdabe9b8a949a256157a4af7d4",
+              "ionmode": "positive",
+              "last_peaks": [
+                [
+                  1876.4991455078125,
+                  50.76142501831055
+                ],
+                [
+                  1908.086181640625,
+                  69.62452697753906
+                ]
+              ],
+              "metadata": {
+                "charge": 3,
+                "id": "spectrum=2",
+                "ionmode": "positive",
+                "massflow_native_id": "spectrum=2",
+                "massflow_source_index": 2,
+                "precursor_mz": 775.38720703125,
+                "retention_time": [],
+                "scan_number": null,
+                "scan_start_time": [
+                  4923.77734375
+                ],
+                "title": null
+              },
+              "metadata_keys": [
+                "charge",
+                "id",
+                "ionmode",
+                "massflow_native_id",
+                "massflow_source_index",
+                "precursor_mz",
+                "retention_time",
+                "scan_number",
+                "scan_start_time",
+                "title"
+              ],
+              "ms_level": null,
+              "mz_dtype": "float64",
+              "mz_max": 1908.086181640625,
+              "mz_min": 112.05047607421875,
+              "mz_sha256": "8face5cc2a2a48886eba5456d82de8fcbcaa2b3fc3eccd7c6cebae8d03648ca7",
+              "mz_sorted": true,
+              "n_peaks": 159,
+              "native_id": "spectrum=2",
+              "precursor_mz": 775.38720703125,
+              "retention_time_raw": [],
+              "scan_start_time_raw": [
+                4923.77734375
+              ],
+              "source_index": 2,
+              "tic": 36257.119453430176,
+              "title": null
+            }
+          ],
+          "source_sha256": "e281957d38c443e9459ba86d717eb06b17fd90b3f27afe74d2fac2cc160c62ea"
+        },
+        "msmcp": {
+          "backend": "msmcp.mzml",
+          "declared_spectrum_count": 3,
+          "format": "mzML",
+          "path_name": "yeast.mzML",
+          "provenance_digest": "sha256:e281957d38c443e9459ba86d717eb06b17fd90b3f27afe74d2fac2cc160c62ea",
+          "rows": [
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "spectrum=0",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000127",
+                    "cv_ref": "MS",
+                    "source_name": "centroid spectrum"
+                  },
+                  {
+                    "accession": "MS:1000580",
+                    "cv_ref": "MS",
+                    "source_name": "MSn spectrum"
+                  }
+                ],
+                "precursors": [
+                  {
+                    "activation": [
+                      {
+                        "accession": "MS:1000509",
+                        "cv_ref": "MS",
+                        "source_name": "activation energy",
+                        "unit_accession": "UO:0000266",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "electronvolt",
+                        "value": "0"
+                      },
+                      {
+                        "accession": "MS:1000422",
+                        "cv_ref": "MS",
+                        "source_name": "high-energy collision-induced dissociation"
+                      }
+                    ],
+                    "collision_energy_ev": {
+                      "status": "unknown"
+                    },
+                    "derived_isolation_bounds_mz": [
+                      519.262817382812,
+                      521.262817382812
+                    ],
+                    "isolation_window": [
+                      {
+                        "accession": "MS:1000827",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window target m/z",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "520.262817382812"
+                      },
+                      {
+                        "accession": "MS:1000828",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window lower offset",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "1"
+                      },
+                      {
+                        "accession": "MS:1000829",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window upper offset",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "1"
+                      }
+                    ],
+                    "normalized_collision_energy_percent": {
+                      "status": "unknown"
+                    },
+                    "selected_ion_other_terms": [
+                      [
+                        0,
+                        [
+                          {
+                            "accession": "MS:1000042",
+                            "cv_ref": "MS",
+                            "source_name": "peak intensity",
+                            "unit_accession": "MS:1000132",
+                            "unit_cv_ref": "MS",
+                            "unit_name": "percent of base peak",
+                            "value": "71778.1015625"
+                          }
+                        ]
+                      ]
+                    ],
+                    "selected_ions": [
+                      [
+                        {
+                          "accession": "MS:1000744",
+                          "cv_ref": "MS",
+                          "source_name": "selected ion m/z",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "520.262817382812"
+                        },
+                        {
+                          "accession": "MS:1000041",
+                          "cv_ref": "MS",
+                          "source_name": "charge state",
+                          "value": "3"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "components": [
+                        {
+                          "kind": "source",
+                          "order": "1",
+                          "terms": [
+                            {
+                              "accession": "MS:1000485",
+                              "cv_ref": "MS",
+                              "source_name": "nanospray inlet"
+                            },
+                            {
+                              "accession": "MS:1000398",
+                              "cv_ref": "MS",
+                              "source_name": "nanoelectrospray"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "analyzer",
+                          "order": "2",
+                          "terms": [
+                            {
+                              "accession": "MS:1000014",
+                              "cv_ref": "MS",
+                              "source_name": "accuracy",
+                              "unit_accession": "UO:0000169",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "parts per million",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000022",
+                              "cv_ref": "MS",
+                              "source_name": "TOF Total Path Length",
+                              "unit_accession": "UO:0000008",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "meter",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000024",
+                              "cv_ref": "MS",
+                              "source_name": "final MS exponent",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000025",
+                              "cv_ref": "MS",
+                              "source_name": "magnetic field strength",
+                              "unit_accession": "UO:0000228",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "tesla",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000484",
+                              "cv_ref": "MS",
+                              "source_name": "orbitrap"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "detector",
+                          "order": "3",
+                          "terms": [
+                            {
+                              "accession": "MS:1000028",
+                              "cv_ref": "MS",
+                              "source_name": "detector resolution",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000029",
+                              "cv_ref": "MS",
+                              "source_name": "sampling frequency",
+                              "unit_accession": "UO:0000106",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "hertz",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000624",
+                              "cv_ref": "MS",
+                              "source_name": "inductive detector"
+                            }
+                          ]
+                        }
+                      ],
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000855",
+                          "cv_ref": "MS",
+                          "source_name": "LTQ Velos"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "scan_windows": [
+                      [
+                        {
+                          "accession": "MS:1000501",
+                          "cv_ref": "MS",
+                          "source_name": "scan window lower limit",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "100"
+                        },
+                        {
+                          "accession": "MS:1000500",
+                          "cv_ref": "MS",
+                          "source_name": "scan window upper limit",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "1575"
+                        }
+                      ]
+                    ],
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "2655.095703125"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "2"
+                  },
+                  {
+                    "accession": "MS:1000130",
+                    "cv_ref": "MS",
+                    "source_name": "positive scan"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": 3,
+              "first_peaks": [
+                [
+                  100.75296020507812,
+                  71.02821350097656
+                ],
+                [
+                  102.05451965332031,
+                  106.40421295166016
+                ]
+              ],
+              "index": 0,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "bc736f426bc3cf7f8cfb60c5703cb20c7f7ebc711dcc1a7551915e0a0f8ebb4f",
+              "isolation_window": 2.0,
+              "last_peaks": [
+                [
+                  1177.0338134765625,
+                  89.48828125
+                ],
+                [
+                  1225.658935546875,
+                  222.22491455078125
+                ]
+              ],
+              "ms_level": 2,
+              "mz_dtype": "float64",
+              "mz_max": 1225.658935546875,
+              "mz_min": 100.75296020507812,
+              "mz_sha256": "d8fac3e7795b09bbefd530b6b76ff9366ba29f01d84db898be086a99f83b4aa2",
+              "mz_sorted": true,
+              "n_peaks": 309,
+              "native_id": "spectrum=0",
+              "polarity": "positive",
+              "precursor_mz": 520.262817382812,
+              "representation": "centroid",
+              "retention_time_min": 44.25159505208333,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 2655.095703125,
+              "tic": 209432.38758087158
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "spectrum=1",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000127",
+                    "cv_ref": "MS",
+                    "source_name": "centroid spectrum"
+                  },
+                  {
+                    "accession": "MS:1000580",
+                    "cv_ref": "MS",
+                    "source_name": "MSn spectrum"
+                  }
+                ],
+                "precursors": [
+                  {
+                    "activation": [
+                      {
+                        "accession": "MS:1000509",
+                        "cv_ref": "MS",
+                        "source_name": "activation energy",
+                        "unit_accession": "UO:0000266",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "electronvolt",
+                        "value": "0"
+                      },
+                      {
+                        "accession": "MS:1000422",
+                        "cv_ref": "MS",
+                        "source_name": "high-energy collision-induced dissociation"
+                      }
+                    ],
+                    "collision_energy_ev": {
+                      "status": "unknown"
+                    },
+                    "derived_isolation_bounds_mz": [
+                      1062.20983886719,
+                      1064.20983886719
+                    ],
+                    "isolation_window": [
+                      {
+                        "accession": "MS:1000827",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window target m/z",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "1063.20983886719"
+                      },
+                      {
+                        "accession": "MS:1000828",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window lower offset",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "1"
+                      },
+                      {
+                        "accession": "MS:1000829",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window upper offset",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "1"
+                      }
+                    ],
+                    "normalized_collision_energy_percent": {
+                      "status": "unknown"
+                    },
+                    "selected_ion_other_terms": [
+                      [
+                        0,
+                        [
+                          {
+                            "accession": "MS:1000042",
+                            "cv_ref": "MS",
+                            "source_name": "peak intensity",
+                            "unit_accession": "MS:1000132",
+                            "unit_cv_ref": "MS",
+                            "unit_name": "percent of base peak",
+                            "value": "39909.89453125"
+                          }
+                        ]
+                      ]
+                    ],
+                    "selected_ions": [
+                      [
+                        {
+                          "accession": "MS:1000744",
+                          "cv_ref": "MS",
+                          "source_name": "selected ion m/z",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "1063.20983886719"
+                        },
+                        {
+                          "accession": "MS:1000041",
+                          "cv_ref": "MS",
+                          "source_name": "charge state",
+                          "value": "3"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "components": [
+                        {
+                          "kind": "source",
+                          "order": "1",
+                          "terms": [
+                            {
+                              "accession": "MS:1000485",
+                              "cv_ref": "MS",
+                              "source_name": "nanospray inlet"
+                            },
+                            {
+                              "accession": "MS:1000398",
+                              "cv_ref": "MS",
+                              "source_name": "nanoelectrospray"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "analyzer",
+                          "order": "2",
+                          "terms": [
+                            {
+                              "accession": "MS:1000014",
+                              "cv_ref": "MS",
+                              "source_name": "accuracy",
+                              "unit_accession": "UO:0000169",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "parts per million",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000022",
+                              "cv_ref": "MS",
+                              "source_name": "TOF Total Path Length",
+                              "unit_accession": "UO:0000008",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "meter",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000024",
+                              "cv_ref": "MS",
+                              "source_name": "final MS exponent",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000025",
+                              "cv_ref": "MS",
+                              "source_name": "magnetic field strength",
+                              "unit_accession": "UO:0000228",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "tesla",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000484",
+                              "cv_ref": "MS",
+                              "source_name": "orbitrap"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "detector",
+                          "order": "3",
+                          "terms": [
+                            {
+                              "accession": "MS:1000028",
+                              "cv_ref": "MS",
+                              "source_name": "detector resolution",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000029",
+                              "cv_ref": "MS",
+                              "source_name": "sampling frequency",
+                              "unit_accession": "UO:0000106",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "hertz",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000624",
+                              "cv_ref": "MS",
+                              "source_name": "inductive detector"
+                            }
+                          ]
+                        }
+                      ],
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000855",
+                          "cv_ref": "MS",
+                          "source_name": "LTQ Velos"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "scan_windows": [
+                      [
+                        {
+                          "accession": "MS:1000501",
+                          "cv_ref": "MS",
+                          "source_name": "scan window lower limit",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "100"
+                        },
+                        {
+                          "accession": "MS:1000500",
+                          "cv_ref": "MS",
+                          "source_name": "scan window upper limit",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "2000"
+                        }
+                      ]
+                    ],
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "4587.6689453125"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "2"
+                  },
+                  {
+                    "accession": "MS:1000130",
+                    "cv_ref": "MS",
+                    "source_name": "positive scan"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": 3,
+              "first_peaks": [
+                [
+                  116.06963348388672,
+                  58.2313346862793
+                ],
+                [
+                  124.27873992919922,
+                  39.296142578125
+                ]
+              ],
+              "index": 1,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "6be28a2b98e26e9f2c01a786fda35ff12266d9cbe65640c4d3d8d621fe67a8bf",
+              "isolation_window": 2.0,
+              "last_peaks": [
+                [
+                  1939.8685302734375,
+                  59.196075439453125
+                ],
+                [
+                  1950.10205078125,
+                  101.47164916992188
+                ]
+              ],
+              "ms_level": 2,
+              "mz_dtype": "float64",
+              "mz_max": 1950.10205078125,
+              "mz_min": 116.06963348388672,
+              "mz_sha256": "8576501584cdd26e3d025d047799f8af97aa4eed8af4ef23d7c4fbf20c7e496d",
+              "mz_sorted": true,
+              "n_peaks": 440,
+              "native_id": "spectrum=1",
+              "polarity": "positive",
+              "precursor_mz": 1063.20983886719,
+              "representation": "centroid",
+              "retention_time_min": 76.46114908854166,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 4587.6689453125,
+              "tic": 159149.30908584595
+            },
+            {
+              "acquisition": {
+                "format": "mzML",
+                "native_id": "spectrum=2",
+                "other_spectrum_terms": [
+                  {
+                    "accession": "MS:1000127",
+                    "cv_ref": "MS",
+                    "source_name": "centroid spectrum"
+                  },
+                  {
+                    "accession": "MS:1000580",
+                    "cv_ref": "MS",
+                    "source_name": "MSn spectrum"
+                  }
+                ],
+                "precursors": [
+                  {
+                    "activation": [
+                      {
+                        "accession": "MS:1000509",
+                        "cv_ref": "MS",
+                        "source_name": "activation energy",
+                        "unit_accession": "UO:0000266",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "electronvolt",
+                        "value": "0"
+                      },
+                      {
+                        "accession": "MS:1000422",
+                        "cv_ref": "MS",
+                        "source_name": "high-energy collision-induced dissociation"
+                      }
+                    ],
+                    "collision_energy_ev": {
+                      "status": "unknown"
+                    },
+                    "derived_isolation_bounds_mz": [
+                      774.38720703125,
+                      776.38720703125
+                    ],
+                    "isolation_window": [
+                      {
+                        "accession": "MS:1000827",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window target m/z",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "775.38720703125"
+                      },
+                      {
+                        "accession": "MS:1000828",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window lower offset",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "1"
+                      },
+                      {
+                        "accession": "MS:1000829",
+                        "cv_ref": "MS",
+                        "source_name": "isolation window upper offset",
+                        "unit_accession": "MS:1000040",
+                        "unit_cv_ref": "MS",
+                        "unit_name": "m/z",
+                        "value": "1"
+                      }
+                    ],
+                    "normalized_collision_energy_percent": {
+                      "status": "unknown"
+                    },
+                    "selected_ion_other_terms": [
+                      [
+                        0,
+                        [
+                          {
+                            "accession": "MS:1000042",
+                            "cv_ref": "MS",
+                            "source_name": "peak intensity",
+                            "unit_accession": "MS:1000132",
+                            "unit_cv_ref": "MS",
+                            "unit_name": "percent of base peak",
+                            "value": "17461.837890625"
+                          }
+                        ]
+                      ]
+                    ],
+                    "selected_ions": [
+                      [
+                        {
+                          "accession": "MS:1000744",
+                          "cv_ref": "MS",
+                          "source_name": "selected ion m/z",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "775.38720703125"
+                        },
+                        {
+                          "accession": "MS:1000041",
+                          "cv_ref": "MS",
+                          "source_name": "charge state",
+                          "value": "3"
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                "run_default_instrument_configuration_ref": "ic_0",
+                "run_id": "ru_0",
+                "scan_list_terms": [
+                  {
+                    "accession": "MS:1000795",
+                    "cv_ref": "MS",
+                    "source_name": "no combination"
+                  }
+                ],
+                "scans": [
+                  {
+                    "configuration": {
+                      "components": [
+                        {
+                          "kind": "source",
+                          "order": "1",
+                          "terms": [
+                            {
+                              "accession": "MS:1000485",
+                              "cv_ref": "MS",
+                              "source_name": "nanospray inlet"
+                            },
+                            {
+                              "accession": "MS:1000398",
+                              "cv_ref": "MS",
+                              "source_name": "nanoelectrospray"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "analyzer",
+                          "order": "2",
+                          "terms": [
+                            {
+                              "accession": "MS:1000014",
+                              "cv_ref": "MS",
+                              "source_name": "accuracy",
+                              "unit_accession": "UO:0000169",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "parts per million",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000022",
+                              "cv_ref": "MS",
+                              "source_name": "TOF Total Path Length",
+                              "unit_accession": "UO:0000008",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "meter",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000024",
+                              "cv_ref": "MS",
+                              "source_name": "final MS exponent",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000025",
+                              "cv_ref": "MS",
+                              "source_name": "magnetic field strength",
+                              "unit_accession": "UO:0000228",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "tesla",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000484",
+                              "cv_ref": "MS",
+                              "source_name": "orbitrap"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "detector",
+                          "order": "3",
+                          "terms": [
+                            {
+                              "accession": "MS:1000028",
+                              "cv_ref": "MS",
+                              "source_name": "detector resolution",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000029",
+                              "cv_ref": "MS",
+                              "source_name": "sampling frequency",
+                              "unit_accession": "UO:0000106",
+                              "unit_cv_ref": "UO",
+                              "unit_name": "hertz",
+                              "value": "0"
+                            },
+                            {
+                              "accession": "MS:1000624",
+                              "cv_ref": "MS",
+                              "source_name": "inductive detector"
+                            }
+                          ]
+                        }
+                      ],
+                      "id": "ic_0",
+                      "terms": [
+                        {
+                          "accession": "MS:1000855",
+                          "cv_ref": "MS",
+                          "source_name": "LTQ Velos"
+                        }
+                      ]
+                    },
+                    "configuration_ref": "ic_0",
+                    "reference_source": "run",
+                    "scan_windows": [
+                      [
+                        {
+                          "accession": "MS:1000501",
+                          "cv_ref": "MS",
+                          "source_name": "scan window lower limit",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "100"
+                        },
+                        {
+                          "accession": "MS:1000500",
+                          "cv_ref": "MS",
+                          "source_name": "scan window upper limit",
+                          "unit_accession": "MS:1000040",
+                          "unit_cv_ref": "MS",
+                          "unit_name": "m/z",
+                          "value": "2000"
+                        }
+                      ]
+                    ],
+                    "terms": [
+                      {
+                        "accession": "MS:1000016",
+                        "cv_ref": "MS",
+                        "source_name": "scan start time",
+                        "unit_accession": "UO:0000010",
+                        "unit_cv_ref": "UO",
+                        "unit_name": "second",
+                        "value": "4923.77734375"
+                      }
+                    ]
+                  }
+                ],
+                "spectrum_terms": [
+                  {
+                    "accession": "MS:1000511",
+                    "cv_ref": "MS",
+                    "source_name": "ms level",
+                    "value": "2"
+                  },
+                  {
+                    "accession": "MS:1000130",
+                    "cv_ref": "MS",
+                    "source_name": "positive scan"
+                  }
+                ]
+              },
+              "arrays_writeable": false,
+              "charge": 3,
+              "first_peaks": [
+                [
+                  112.05047607421875,
+                  316.0863037109375
+                ],
+                [
+                  120.08074951171875,
+                  1747.8408203125
+                ]
+              ],
+              "index": 2,
+              "intensity_dtype": "float64",
+              "intensity_sha256": "fb4c7f64aa9f8a9491033b10ffdb7c453aabf0bdabe9b8a949a256157a4af7d4",
+              "isolation_window": 2.0,
+              "last_peaks": [
+                [
+                  1876.4991455078125,
+                  50.76142501831055
+                ],
+                [
+                  1908.086181640625,
+                  69.62452697753906
+                ]
+              ],
+              "ms_level": 2,
+              "mz_dtype": "float64",
+              "mz_max": 1908.086181640625,
+              "mz_min": 112.05047607421875,
+              "mz_sha256": "8face5cc2a2a48886eba5456d82de8fcbcaa2b3fc3eccd7c6cebae8d03648ca7",
+              "mz_sorted": true,
+              "n_peaks": 159,
+              "native_id": "spectrum=2",
+              "polarity": "positive",
+              "precursor_mz": 775.38720703125,
+              "representation": "centroid",
+              "retention_time_min": 82.06295572916666,
+              "retention_time_source_unit_name": "second",
+              "retention_time_source_value": 4923.77734375,
+              "tic": 36257.119453430176
+            }
+          ],
+          "source_sha256": "e281957d38c443e9459ba86d717eb06b17fd90b3f27afe74d2fac2cc160c62ea"
+        },
+        "sha256_after": "e281957d38c443e9459ba86d717eb06b17fd90b3f27afe74d2fac2cc160c62ea",
+        "sha256_before": "e281957d38c443e9459ba86d717eb06b17fd90b3f27afe74d2fac2cc160c62ea"
+      }
+    },
+    "massflow_backend_module_path": "src/MassFlow/io.py",
+    "massflow_load_spectra_parameters": [
+      "file_path",
+      "file_format",
+      "rejection_reporter",
+      "assign_record_ids",
+      "diagnostic_reporter"
+    ],
+    "msmcp_backend_module_path": "src/msmcp/ingest.py"
+  },
+  "references": {
+    "massflow": {
+      "head": "cd1bbc81cfedfcd39a4da714faf499f6c8004303",
+      "head_source": "explicit --massflow-head for an exported commit archive",
+      "runtime_identity": {
+        "packages": {
+          "massflow-msms": "0.1.0a1",
+          "matchms": "0.33.1",
+          "numpy": "2.2.6",
+          "polars": "1.40.1",
+          "pyteomics": "4.7.5",
+          "zarr": "3.2.1"
+        },
+        "python": "3.13.12"
+      },
+      "source_fingerprints": {
+        "src/MassFlow/__init__.py": "8d657d5dc0391ae14b510d77deb11ceaa87a59d5c5584feddcfd42a809a906f5",
+        "src/MassFlow/acceleration.py": "968d393997eb9e0660b0230575554823491bb66762a016ffe8b01d6835642976",
+        "src/MassFlow/cheminformatics.py": "200c460496fd5eb03730e7678e244d1464c9770a9be03797ec3286d8e5fc544c",
+        "src/MassFlow/cli.py": "aa134d1d1bbfa712e6d8e2720e4b7cc365c3cc02eec6d15db1071a2909b4d4d3",
+        "src/MassFlow/confidence.py": "0bbd556a6cfb94d4da50b9c813d0e665e71200ff18698cc8656088c434712b20",
+        "src/MassFlow/config.py": "97506951cf932dbaaf081da26fc14c57ec319315621d77cf806e9e9fc224e74e",
+        "src/MassFlow/convert.py": "bd2b3bcdf078b2cc442abdd146a9413efd0ff885bf35aa6836f64d04eccfb332",
+        "src/MassFlow/database.py": "a08b4a7448ddc69301a964f1ad418a61f0aea308cab29b7f404e59259b1f8999",
+        "src/MassFlow/diagnostics.py": "bffccee47e473e7855d593d6ae83da7d67a3df2003f2ed8949b8682d0d02cce5",
+        "src/MassFlow/generated/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/MassFlow/generated/massflow/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/MassFlow/generated/massflow/v1/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/MassFlow/generated/massflow/v1/ml_pb2.py": "a4c96fa2416251ed26ec8573bab4cc571f21cdf6221144221411973d9f8364ab",
+        "src/MassFlow/generated/massflow/v1/ml_pb2_grpc.py": "2e56c213d6395d4b4f40a7a5da42bd540e66ddd91efbfd2ac71d320c13c8ec39",
+        "src/MassFlow/hnsw.py": "970c7dd16958b03331d8f9375ef7572e811f8750d96a1c6727ab25304740d785",
+        "src/MassFlow/io.py": "6303611e26d883a9e5aef7eda5661a5aa53f394f3ed247b9478c7daa8fcc47ee",
+        "src/MassFlow/library.py": "82bbd47c29642dc7409e4fb3f9115ddd18ee8857a4f9a7e3ff8d8875f7113426",
+        "src/MassFlow/log_config.py": "8db69f239f06cb33c96699fd634023b699ad537aa0976229d087f672c9453932",
+        "src/MassFlow/ml_client.py": "6236aea3b7ea14252c11fb4cdfd25e45d2fc6cd6d42221506c864666ac0fa71c",
+        "src/MassFlow/models.py": "3b5104897b8bb7537709e7455ab65479d5b61f0f12f7f7f42ef9300152f4c1d4",
+        "src/MassFlow/peak_assignment.py": "bfd3c73c7ad94d1e347995ef7393bdfe60acdc5a38054e4ad42d03eb02a60ec8",
+        "src/MassFlow/processing.py": "280c412ae29d59df902d1841c30735179dee3de5b6df84402e6e01eb95b02175",
+        "src/MassFlow/protocols.py": "0073f7149c6bf8ff83d97e2610513f18622a8a035116c5fd6b7c35c3274aaffb",
+        "src/MassFlow/retention.py": "5ed560b1523038a4b55e557e4714d3148fbceb5e8428fdad053688fdcd05ad0a",
+        "src/MassFlow/similarity.py": "c1e3438904785f0e315f9d03374794f8785b2ecb548d1f6835832cf165096a58",
+        "src/MassFlow/spectral_entropy.py": "a4b4117f612b6ec86a0ef126610f0b94bb935385a5f5182e954eda1e8fb9fdd9",
+        "src/MassFlow/storage.py": "ab2d4f3fd783bb1cd5373384a5ad3bb3113c7491d7590ab009e9804e6f282bc1",
+        "src/MassFlow/streaming/__init__.py": "14edcc3b46170399e79b20f6ee2edf5489bcf49c12ef33d2b32f629c20c53d44",
+        "src/MassFlow/streaming/engine.py": "1c13dda2653ae0d52110b367d7e148537b721e8cd8c9e528d607a83930251f00",
+        "src/MassFlow/streaming/generated/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/MassFlow/streaming/generated/massflow/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/MassFlow/streaming/generated/massflow/v1/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "src/MassFlow/streaming/generated/massflow/v1/streaming_pb2.py": "769d55fb3080a7089ce289baa8895e4b822cf4b58193972236387b303d51353b",
+        "src/MassFlow/streaming/generated/massflow/v1/streaming_pb2_grpc.py": "40fe082cd5977e75aedfb0eb68a68e515fa2467e1edbb58f1055879614ba51ca",
+        "src/MassFlow/streaming/queue.py": "ec4b42d03e5f6c3cf574dd9533d0fe2dcbe70e40b2cc54d78d0cb21f9a67daaf",
+        "src/MassFlow/streaming/server.py": "1a0ed0c14f81b14832033449f57e1c2f14cb2ddb01ec7c1aeaa0d5a794e59dc7",
+        "src/MassFlow/tui/__init__.py": "67b0d1c026362fb5c2ee58bcf925f37833ebfc43fe4b953930111c62826c14c7",
+        "src/MassFlow/tui/app.py": "564867590948c674dadc9c48cce5222690cca39aaec7fa328c51b017819fd421",
+        "src/MassFlow/tui/diagnostics.py": "36d9082f6232c570dad13cae31c3484ef866ced4053f10532283006b218186dd",
+        "src/MassFlow/tui/files.py": "e8100163fe5f999b47a5eeffc0b00bb3d16e04e0be1264bd0d6d811a82f4331c",
+        "src/MassFlow/tui/pipeline.py": "2f402dfb14577c6597d59f80301d1f6f243d908d37ae51f391acb75b1fd26934",
+        "src/MassFlow/tui/plot.py": "6389994a0caee8f087b0f53c4ee1c6e6562e42668cc46b6f0a1e208d7667a3c3",
+        "src/MassFlow/tui/spectrum_data.py": "961dc13415a10947bb8696eb83b881b541ea78cb7fd6456cddb00a7992328017",
+        "src/MassFlow/tui/state.py": "d43ff6627be0fb9b592dccb98db0af626800e3f57b6c8a256eee116dbf743bb6",
+        "src/MassFlow/wizard.py": "8265b3574daa162e1e8c277f072c58ca215d34bef9c64bdf69aac474bfb33116",
+        "src/MassFlow/workflow.py": "a2c22d58d6078cf1c241090875c05bee1733b25aea15f3063ab23101c28f3db5",
+        "src/MassFlow/zarr_store.py": "633aaac90830d505cb5bdf4e7cf2fa63f35204356aec6b9aa483c0be291692ab"
+      }
+    },
+    "msmcp": {
+      "head": "a56ae15296e267b6a9d737bf1690663ddc7c29b5",
+      "runtime_identity": {
+        "packages": {
+          "msmcp": "1.0.4",
+          "numpy": "2.5.5"
+        },
+        "python": "3.13.18"
+      },
+      "source_fingerprints": {
+        "src/msmcp/__init__.py": "e47a2b78d832d600685f241b2bf077359c60afc1bbbb31e93988c2d078724bb1",
+        "src/msmcp/acquisition.py": "2b4602c214e8fc2af1e50c99e56484ddfe212bd8fcfbf75881c9bad46955dfe2",
+        "src/msmcp/chromatograms.py": "a799a3b207a518ea9ad0fc0c9e7bec03fdc85a2333f124e0a364fe8bf0e816ce",
+        "src/msmcp/errors.py": "93504b491aa085608d8769c8c83db762129df6f766a3e4d91fc523ed732cfe7e",
+        "src/msmcp/execution/__init__.py": "2a9a90f213672cfeb8aa565fe6ab021371c997cbd3db662e04c03b022c4c609f",
+        "src/msmcp/execution/executor.py": "2f1f3f3a1f74c81b6c1231b1997cbbe019c41c834718e64b04f19254df33a32d",
+        "src/msmcp/ingest.py": "fd2d0d07b67a30369edb12de89e4c52d7ea3f071e5901ab38eb97bd8eca76cb6",
+        "src/msmcp/instruments.py": "422c4a9c5b9f1e026e3f228ddd0d26cf3a586243ff9dd13b67c383087a734383",
+        "src/msmcp/library.py": "9eec31d2c85f46a99b13ab12df61569c362d2431f22adfaf49add9ebc1a377ad",
+        "src/msmcp/massflow_io.py": "45fc5cb3a7f545e9d4b7494df3c37abf8f36ec7e2b5502eaddee89c1ef789e5d",
+        "src/msmcp/mgf.py": "1f98d6b40c9b41ca8f219860f31bcef68c155f536f89ecb47fd7ec437653dd50",
+        "src/msmcp/models/__init__.py": "64710a1cab27e020d0564d9b88eeb4b98ca508a237a88c22363cd06fd2b0128b",
+        "src/msmcp/models/backends.py": "2206cf8012343c1a05d1b53581912b5536c18e13d5d504fda639bf67dd7be95b",
+        "src/msmcp/models/embeddings.py": "136823329361faacaafd99da95615522a0af801c26151c2a7561fee1abfeb0c6",
+        "src/msmcp/models/null_model.py": "87f23ce48146d5965402b42e3d87175dde1dd4dfcd1c0a5f70ff5c9646f592b9",
+        "src/msmcp/models/scoring.py": "c33ed69cd84927c9a912381463a29f6ebbbcb98c4c8c1ef0a4ef707de3e3ca90",
+        "src/msmcp/mzml.py": "fd4156838915ed78037c235def710c7e8bb71efd2fc107eff0b705d990079375",
+        "src/msmcp/provenance.py": "66ce5982f32c87d7e431a1d6fa5f2582debf87403970b5206541127d3f85a503",
+        "src/msmcp/recovery.py": "5bd5a27c7cc7134256989eba2ee3417648728a82df81f903b498067fb64efd1d",
+        "src/msmcp/reporting.py": "fc9a5264fdac2fdaf565bfc2634fa51d644cafeab9647b4d5b7bda23be13484b",
+        "src/msmcp/security.py": "09229041d52b04153f63d30c2c2eff717e4a28c17eca73b014b477ccc02051ea",
+        "src/msmcp/server.py": "020b3e6648c775585747a9073352a828f60dfc47fbbb085f12a9c668fd2ceab2",
+        "src/msmcp/state/__init__.py": "b1368d6638b11799ee5775574f4a1587b4cd0acacf2f2d677fbf14430159ae8a",
+        "src/msmcp/state/pointers.py": "f9f8f0dbc272a69e0ccda0455e506f760c2aac34124893552af316b536697cfa",
+        "src/msmcp/state/store.py": "38baa13d37e15a8071c49e0b965ff043b343dbd7e99aac53b793b671b81f697c",
+        "src/msmcp/tools/__init__.py": "e9d2b4fc4c4db5fea089e7cef4f103db951d94084c79e01f65fb707c394c4a44",
+        "src/msmcp/tools/chem.py": "d4ae7b679fae794ce9c4ccf0890e4dd209a14032e09b0368f060084cedba178c",
+        "src/msmcp/tools/chromatograms.py": "3c4c593fe1eee5891edcfb6e61f23ebe5b4f6e977089f84f568f4247b3073546",
+        "src/msmcp/tools/io.py": "4ce278f3324c1b9d58afbe7d1d113c9e06cd2ab8a8d339c3c9575435fa0168f3",
+        "src/msmcp/tools/qc.py": "f610bcf41a5ca283a9829b275f8bac5d1ebc71d6b206f6d89e507dc4a1e284f1",
+        "src/msmcp/tools/search.py": "a986338f61aebf7041cf22305553eaad6a42bff3267ab1f46472e0e07e3f89e4",
+        "src/msmcp/tools/similarity.py": "10c0be8c2695d4a60cb83f1e61d9653577b1f326d3d91ca57bc7f93a22abf615",
+        "src/msmcp/tools/system.py": "7118585ef714d6bf65351ae3690b4864aa083cb7cd3479f2caa19af5ee0f7313"
+      }
+    }
+  },
+  "runtime": {
+    "massflow": {
+      "child_stdout_other_lines": 0,
+      "files": {
+        "let7.mzML": {
+          "max_ms": 1.2441669969120994,
+          "median_ms": 0.653062503261026,
+          "min_ms": 0.6316249928204343,
+          "outputs_per_pass": [
+            1
+          ]
+        },
+        "sparse-conversion.mzML": {
+          "max_ms": 1.5422500000568107,
+          "median_ms": 0.7727919946773909,
+          "min_ms": 0.7635829970240593,
+          "outputs_per_pass": [
+            0
+          ]
+        },
+        "yeast.mzML": {
+          "max_ms": 1.6911659913603216,
+          "median_ms": 1.222624494403135,
+          "min_ms": 1.20916600280907,
+          "outputs_per_pass": [
+            3
+          ]
+        }
+      },
+      "import_ms": 4058.460208994802,
+      "module_path": "src/MassFlow/io.py",
+      "peak_rss_bytes": 362971136,
+      "repeats": 20,
+      "rss_after_import_bytes": 359530496,
+      "runtime_identity": {
+        "packages": {
+          "massflow-msms": "0.1.0a1",
+          "matchms": "0.33.1",
+          "numpy": "2.2.6",
+          "polars": "1.40.1",
+          "pyteomics": "4.7.5",
+          "zarr": "3.2.1"
+        },
+        "python": "3.13.12"
+      }
+    },
+    "msmcp": {
+      "child_stdout_other_lines": 0,
+      "files": {
+        "let7.mzML": {
+          "max_ms": 0.6919579900568351,
+          "median_ms": 0.48050050099845976,
+          "min_ms": 0.4680840065702796,
+          "outputs_per_pass": [
+            1
+          ]
+        },
+        "sparse-conversion.mzML": {
+          "max_ms": 0.6561660120496526,
+          "median_ms": 0.5663749980158173,
+          "min_ms": 0.5535420059459284,
+          "outputs_per_pass": [
+            8
+          ]
+        },
+        "yeast.mzML": {
+          "max_ms": 0.7647500024177134,
+          "median_ms": 0.7101664959918708,
+          "min_ms": 0.6986659864196554,
+          "outputs_per_pass": [
+            3
+          ]
+        }
+      },
+      "import_ms": 25.260499998694286,
+      "module_path": "src/msmcp/ingest.py",
+      "peak_rss_bytes": 38551552,
+      "repeats": 20,
+      "rss_after_import_bytes": 37961728,
+      "runtime_identity": {
+        "packages": {
+          "msmcp": "1.0.4",
+          "numpy": "2.5.5"
+        },
+        "python": "3.13.18"
+      }
+    }
+  },
+  "sqlite": {
+    "massflow_build": {
+      "added": 2,
+      "child_stdout_other_lines": 0,
+      "rejections": [],
+      "roundtrip": [
+        {
+          "compound_name": "Alpha",
+          "ionmode": "p",
+          "peaks": [
+            [
+              100.0,
+              10.0
+            ],
+            [
+              150.0,
+              20.0
+            ]
+          ],
+          "precursor_mz": 200.1
+        },
+        {
+          "compound_name": "Beta",
+          "ionmode": "p",
+          "peaks": [
+            [
+              120.0,
+              5.0
+            ],
+            [
+              180.0,
+              15.0
+            ]
+          ],
+          "precursor_mz": 300.2
+        }
+      ],
+      "runtime_identity": {
+        "packages": {
+          "massflow-msms": "0.1.0a1",
+          "matchms": "0.33.1",
+          "numpy": "2.2.6",
+          "polars": "1.40.1",
+          "pyteomics": "4.7.5",
+          "zarr": "3.2.1"
+        },
+        "python": "3.13.12"
+      },
+      "schema": {
+        "columns": {
+          "library_builds": [
+            "id",
+            "built_at",
+            "massflow_version",
+            "source_path",
+            "source_sha256",
+            "source_size",
+            "category",
+            "spectrum_count",
+            "storage_backend",
+            "processing_config",
+            "similarity_config",
+            "processing_fingerprint",
+            "config_digest_sha256",
+            "details"
+          ],
+          "spectra": [
+            "id",
+            "original_id",
+            "name",
+            "precursor_mz",
+            "charge",
+            "ionmode",
+            "adduct",
+            "category",
+            "metadata",
+            "mz_array",
+            "intensity_array",
+            "triage_flags"
+          ],
+          "sqlite_sequence": [
+            "name",
+            "seq"
+          ],
+          "store_meta": [
+            "key",
+            "value"
+          ]
+        },
+        "definitions": [
+          "CREATE TABLE library_builds (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            built_at TEXT NOT NULL,\n            massflow_version TEXT,\n            source_path TEXT,\n            source_sha256 TEXT,\n            source_size INTEGER,\n            category TEXT,\n            spectrum_count INTEGER,\n            storage_backend TEXT,\n            processing_config TEXT,\n            similarity_config TEXT,\n            processing_fingerprint TEXT,\n            config_digest_sha256 TEXT,\n            details TEXT\n        )",
+          "CREATE TABLE spectra (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                original_id TEXT,\n                name TEXT,\n                precursor_mz REAL,\n                charge INTEGER,\n                ionmode TEXT,\n                adduct TEXT,\n                category TEXT,\n                metadata TEXT,\n                mz_array BLOB,\n                intensity_array BLOB,\n                triage_flags TEXT\n            )",
+          "CREATE TABLE sqlite_sequence(name,seq)",
+          "CREATE TABLE store_meta (\n            key TEXT PRIMARY KEY,\n            value TEXT NOT NULL\n        )",
+          "CREATE INDEX spectra_original_id_idx ON spectra(original_id)"
+        ],
+        "tables": [
+          "library_builds",
+          "spectra",
+          "sqlite_sequence",
+          "store_meta"
+        ]
+      },
+      "store_sha256": "fb6fbbeb88e863a61d43566033d02edd7dc60492237db0092985649eed29eee7"
+    },
+    "massflow_probe": {
+      "child_stdout_other_lines": 0,
+      "missing_store_creates_file": {
+        "created": true,
+        "n_spectra": 0,
+        "ok": true,
+        "size_bytes": 28672
+      },
+      "msmcp_schema_store": {
+        "hash_unchanged": false,
+        "message": "OperationalError: no such column: original_id",
+        "ok": false,
+        "schema_after": {
+          "columns": {
+            "peaks": [
+              "spectrum_id",
+              "mz",
+              "intensity"
+            ],
+            "spectra": [
+              "id",
+              "compound_name",
+              "precursor_mz",
+              "formula",
+              "polarity",
+              "metadata",
+              "triage_flags"
+            ]
+          },
+          "definitions": [
+            "CREATE TABLE peaks (spectrum_id INTEGER, mz REAL, intensity REAL, FOREIGN KEY(spectrum_id) REFERENCES spectra(id))",
+            "CREATE TABLE spectra (id INTEGER PRIMARY KEY, compound_name TEXT, precursor_mz REAL, formula TEXT, polarity INTEGER, metadata JSON, triage_flags TEXT)",
+            "CREATE INDEX idx_peaks_spectrum_id ON peaks(spectrum_id)"
+          ],
+          "tables": [
+            "peaks",
+            "spectra"
+          ]
+        },
+        "schema_before": {
+          "columns": {
+            "peaks": [
+              "spectrum_id",
+              "mz",
+              "intensity"
+            ],
+            "spectra": [
+              "id",
+              "compound_name",
+              "precursor_mz",
+              "formula",
+              "polarity",
+              "metadata"
+            ]
+          },
+          "definitions": [
+            "CREATE TABLE peaks (spectrum_id INTEGER, mz REAL, intensity REAL, FOREIGN KEY(spectrum_id) REFERENCES spectra(id))",
+            "CREATE TABLE spectra (id INTEGER PRIMARY KEY, compound_name TEXT, precursor_mz REAL, formula TEXT, polarity INTEGER, metadata JSON)",
+            "CREATE INDEX idx_peaks_spectrum_id ON peaks(spectrum_id)"
+          ],
+          "tables": [
+            "peaks",
+            "spectra"
+          ]
+        },
+        "type": "OperationalError"
+      },
+      "own_store_open": {
+        "ok": true,
+        "schema": {
+          "columns": {
+            "library_builds": [
+              "id",
+              "built_at",
+              "massflow_version",
+              "source_path",
+              "source_sha256",
+              "source_size",
+              "category",
+              "spectrum_count",
+              "storage_backend",
+              "processing_config",
+              "similarity_config",
+              "processing_fingerprint",
+              "config_digest_sha256",
+              "details"
+            ],
+            "spectra": [
+              "id",
+              "original_id",
+              "name",
+              "precursor_mz",
+              "charge",
+              "ionmode",
+              "adduct",
+              "category",
+              "metadata",
+              "mz_array",
+              "intensity_array",
+              "triage_flags"
+            ],
+            "sqlite_sequence": [
+              "name",
+              "seq"
+            ],
+            "store_meta": [
+              "key",
+              "value"
+            ]
+          },
+          "definitions": [
+            "CREATE TABLE library_builds (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            built_at TEXT NOT NULL,\n            massflow_version TEXT,\n            source_path TEXT,\n            source_sha256 TEXT,\n            source_size INTEGER,\n            category TEXT,\n            spectrum_count INTEGER,\n            storage_backend TEXT,\n            processing_config TEXT,\n            similarity_config TEXT,\n            processing_fingerprint TEXT,\n            config_digest_sha256 TEXT,\n            details TEXT\n        )",
+            "CREATE TABLE spectra (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                original_id TEXT,\n                name TEXT,\n                precursor_mz REAL,\n                charge INTEGER,\n                ionmode TEXT,\n                adduct TEXT,\n                category TEXT,\n                metadata TEXT,\n                mz_array BLOB,\n                intensity_array BLOB,\n                triage_flags TEXT\n            )",
+            "CREATE TABLE sqlite_sequence(name,seq)",
+            "CREATE TABLE store_meta (\n            key TEXT PRIMARY KEY,\n            value TEXT NOT NULL\n        )",
+            "CREATE INDEX spectra_original_id_idx ON spectra(original_id)"
+          ],
+          "tables": [
+            "library_builds",
+            "spectra",
+            "sqlite_sequence",
+            "store_meta"
+          ]
+        }
+      },
+      "provenance_upgrade_on_open": {
+        "hash_changed": true,
+        "n_spectra": 0,
+        "ok": true,
+        "tables_after": [
+          "library_builds",
+          "spectra",
+          "sqlite_sequence",
+          "store_meta"
+        ],
+        "tables_before": [
+          "spectra",
+          "sqlite_sequence"
+        ]
+      },
+      "readonly_provenance_upgrade_open": {
+        "hash_unchanged": true,
+        "message": "OperationalError: attempt to write a readonly database",
+        "ok": false,
+        "type": "OperationalError"
+      },
+      "runtime_identity": {
+        "packages": {
+          "massflow-msms": "0.1.0a1",
+          "matchms": "0.33.1",
+          "numpy": "2.2.6",
+          "polars": "1.40.1",
+          "pyteomics": "4.7.5",
+          "zarr": "3.2.1"
+        },
+        "python": "3.13.12"
+      },
+      "warm_readonly_open": {
+        "hash_unchanged": true,
+        "n_spectra": 2,
+        "ok": true
+      }
+    },
+    "msmcp_build": {
+      "child_stdout_other_lines": 0,
+      "describe": {
+        "format": "SQLite",
+        "n_records_without_peaks": 0,
+        "n_spectra": 2,
+        "version": "SQLite peak store"
+      },
+      "rows": [
+        {
+          "compound_name": "Alpha",
+          "formula": "C10H16",
+          "index": 0,
+          "peaks": [
+            [
+              100.0,
+              10.0
+            ],
+            [
+              150.0,
+              20.0
+            ]
+          ],
+          "polarity": "positive",
+          "precursor_mz": 200.1
+        },
+        {
+          "compound_name": "Beta",
+          "formula": "C8H10N4O2",
+          "index": 1,
+          "peaks": [
+            [
+              120.0,
+              5.0
+            ],
+            [
+              180.0,
+              15.0
+            ]
+          ],
+          "polarity": "positive",
+          "precursor_mz": 300.2
+        }
+      ],
+      "runtime_identity": {
+        "packages": {
+          "msmcp": "1.0.4",
+          "numpy": "2.5.5"
+        },
+        "python": "3.13.18"
+      },
+      "schema": {
+        "columns": {
+          "peaks": [
+            "spectrum_id",
+            "mz",
+            "intensity"
+          ],
+          "spectra": [
+            "id",
+            "compound_name",
+            "precursor_mz",
+            "formula",
+            "polarity",
+            "metadata"
+          ]
+        },
+        "definitions": [
+          "CREATE TABLE peaks (spectrum_id INTEGER, mz REAL, intensity REAL, FOREIGN KEY(spectrum_id) REFERENCES spectra(id))",
+          "CREATE TABLE spectra (id INTEGER PRIMARY KEY, compound_name TEXT, precursor_mz REAL, formula TEXT, polarity INTEGER, metadata JSON)",
+          "CREATE INDEX idx_peaks_spectrum_id ON peaks(spectrum_id)"
+        ],
+        "tables": [
+          "peaks",
+          "spectra"
+        ]
+      },
+      "store_sha256": "b2e23184f6bdf91ab05307d706b41b1ed4e72fa6b24f429ca4c13e1abc68ba23"
+    },
+    "msmcp_probe": {
+      "child_stdout_other_lines": 0,
+      "massflow_schema_store": {
+        "hash_unchanged": true,
+        "message": "MalformedFileError: Failed to read SQLite library: no such column: compound_name",
+        "ok": false,
+        "type": "MalformedFileError"
+      },
+      "own_store": {
+        "format": "SQLite",
+        "hash_unchanged": true,
+        "n_spectra": 2,
+        "ok": true,
+        "provider": "SQLiteLibraryProvider"
+      },
+      "readonly_open": {
+        "format": "SQLite",
+        "hash_unchanged": true,
+        "n_spectra": 2,
+        "ok": true,
+        "provider": "SQLiteLibraryProvider"
+      },
+      "runtime_identity": {
+        "packages": {
+          "msmcp": "1.0.4",
+          "numpy": "2.5.5"
+        },
+        "python": "3.13.18"
+      },
+      "sidecar_rejection": {
+        "hash_unchanged": true,
+        "message": "MalformedFileError: SQLite libraries must be checkpointed and sidecar-free; found 'sidecar_store.sqlite-wal'.",
+        "ok": false,
+        "type": "MalformedFileError"
+      }
+    }
+  }
+}
