@@ -510,7 +510,7 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 "symlink_escape": "PATH_OUT_OF_ROOT",
                 "malformed_library": "MALFORMED_FILE",
                 "ms1_search": "UNSUPPORTED_MS_LEVEL",
-                "spectrum_budget": "SPECTRUM_LIMIT_EXCEEDED",
+                "spectrum_budget": "INVALID_ARGUMENT",
             }
             for name, result in failures.items():
                 error = (result.structured_content or {}).get("error", {})

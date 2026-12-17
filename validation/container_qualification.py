@@ -17,6 +17,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -166,9 +167,10 @@ def qualify(image: str) -> dict[str, Any]:
             f"{write_check.stdout}\n{write_check.stderr}"
         )
 
-    # 2. Real stdio JSON-RPC session under the hardened runtime.
-    lines = "\n".join(json.dumps(message) for message in _rpc_messages(examples)) + "\n"
-    stdout = _run(
+    # 2. Real stdio JSON-RPC session under the hardened runtime.  Keep stdin
+    # open until every response arrives; closing it early can exit the server
+    # before the final async tool responses are flushed.
+    proc = subprocess.Popen(
         [
             "docker",
             "run",
@@ -189,9 +191,37 @@ def qualify(image: str) -> dict[str, Any]:
             f"{examples}:/data:ro",
             image,
         ],
-        input_text=lines,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
     )
-    responses = [json.loads(line) for line in stdout.splitlines() if line.strip()]
+    assert proc.stdin is not None and proc.stdout is not None
+    responses: list[dict[str, Any]] = []
+    try:
+        for message in _rpc_messages(examples):
+            proc.stdin.write(json.dumps(message) + "\n")
+            proc.stdin.flush()
+        deadline = time.monotonic() + 60.0
+        while len(responses) < 6 and time.monotonic() < deadline:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            if line.strip():
+                responses.append(json.loads(line))
+        if len(responses) < 6:
+            proc.kill()
+            raise RuntimeError(
+                f"incomplete container responses: {responses}; "
+                f"stderr={proc.stderr.read() if proc.stderr else ''}"
+            )
+        proc.stdin.close()
+        proc.wait(timeout=30)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=10)
     by_id = {response.get("id"): response for response in responses}
     init = by_id.get(1, {}).get("result", {})
     if init.get("serverInfo", {}).get("name") != "MSMCP-MassFlow-Adapter":

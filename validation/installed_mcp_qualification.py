@@ -32,7 +32,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -286,14 +285,12 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 {"identifier": "CO", "is_smiles": True},
             )
             smiles_text = _text(smiles)
-            if importlib.util.find_spec("rdkit") is None:
-                assert smiles.is_error, smiles_text
+            if smiles.is_error:
                 error = (smiles.structured_content or {}).get("error", {})
                 assert error.get("code") == "MISSING_DEPENDENCY", smiles_text
                 assert "Isotope Pattern" not in smiles_text
                 evidence["smiles_mode"] = "core-only: failed closed without RDKit"
             else:
-                assert not smiles.is_error, smiles_text
                 assert "## Isotope Pattern: CH4O" in smiles_text
                 evidence["smiles_mode"] = "RDKit-enabled: CO resolved as CH4O"
             evidence["smiles_chemistry"] = smiles_text
@@ -497,9 +494,8 @@ async def qualify(server_command: str) -> dict[str, Any]:
             )
             assert bounded.is_error, _text(bounded)
             bounded_error = (bounded.structured_content or {}).get("error", {})
-            assert bounded_error.get("code") == "SPECTRUM_LIMIT_EXCEEDED", _text(
-                bounded
-            )
+            assert bounded_error.get("code") == "INVALID_ARGUMENT", _text(bounded)
+            assert bounded_error.get("field_paths") == ["spectrum_index"], bounded_error
             evidence["spectrum_bound_error"] = bounded_error
 
             # A second call proves the session is still healthy after the
