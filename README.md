@@ -426,9 +426,13 @@ clamped, treated as a mismatch, or silently omitted. Valid scores of `0.0` and
 whose cosine can legitimately be negative. That raw cosine is not a valid
 `[0, 1]` *library-search* score under the current contract. A negative cosine for
 any eligible candidate fails the entire job, even if other candidates score
-positively; it is not remapped or evidence of an analytical mismatch. The frequency
-of this failure for real encoders and libraries has not been measured. A policy
-for signed-model cosine scores requires [separate scientific review](https://github.com/janusson/MSMCP/issues/103).
+positively; it is not remapped or evidence of an analytical mismatch. A bounded
+measurement with real DreaMS inference on a pinned MassBank slice
+(`VALIDATION_SIGNED_EMBEDDING_103.md`) found 16.19 % negative query–reference
+pairs and 100 % fragment-only query failure on its 200-query × 800-reference
+sample; an explicit policy for signed-model cosine scores remains an owner
+decision ([issue #103](https://github.com/janusson/MSMCP/issues/103)), and the
+production contract is unchanged.
 
 `load_spectrum` registers a reference and `search_library` creates a job. `release_reference` and `cancel_search` provide explicit lifecycle controls.
 
