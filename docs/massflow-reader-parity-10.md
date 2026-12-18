@@ -4,7 +4,8 @@ Date: 2026-12-18. Baseline: MSMCP `origin/main`
 `ef7efd1952cda40be3345bb36221ffdc46c4992f`; analytical MassFlow `origin/main`
 `052ec45` (includes PR #170 after the previously probed `cd1bbc8`).
 
-**Disposition: DEFER — UPSTREAM BLOCKER.** MSMCP keeps its own mzML and MGF
+**Disposition: DEFER — UPSTREAM BLOCKER. Owner confirmed 2026-12-18: wait for
+the additive MassFlow raw-reader API.** MSMCP keeps its own mzML and MGF
 readers. No MassFlow dependency is added to MSMCP and no production semantics
 change.
 
