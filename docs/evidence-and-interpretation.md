@@ -17,7 +17,7 @@ provenance.
 ## Scores
 
 - **Classical similarity** returns a value in `[0, 1]` over the supplied query and candidate spectra. It ranks candidates; it is not a probability of correct identification and carries no calibrated false-discovery rate.
-- **Embedding similarity** returns a cosine over model embeddings. Depending on the encoder, raw cosines may be signed; MSMCP currently requires a finite value in `[0, 1]` and fails closed if a candidate violates that contract (see issue #103 for the open policy decision). Do not treat any raw similarity as a calibrated error rate.
+- **Embedding similarity** returns the raw signed cosine over model embeddings in `[-1, 1]` under `msmcp.search.similarity.embedding.signed.v1` (owner decision, issue #103). A negative score means anti-correlation/divergence, not a mismatch identifier verdict; it is not a probability, confidence or calibrated error rate. Classical similarity keeps its separate `[0, 1]` contract.
 - **No p-values / q-values / FDR** are reported in production search. Significance machinery (`msmcp.models.null_model`) remains available for offline research only.
 
 ## Quality control (QC)
