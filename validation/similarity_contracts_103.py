@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Final
 
 CONTRACT_CURRENT: Final = "msmcp.search.similarity.v1"
-CONTRACT_SIGNED: Final = "msmcp.search.similarity.embedding.signed.v1alpha"
+CONTRACT_SIGNED: Final = "msmcp.search.similarity.embedding.signed.v1"
 CONTRACT_AFFINE: Final = "msmcp.search.similarity.embedding.affine.v1alpha"
 CONTRACT_CLAMPED: Final = "msmcp.search.similarity.embedding.clamped.v1alpha"
 

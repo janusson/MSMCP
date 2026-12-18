@@ -79,9 +79,12 @@ from msmcp.library_validation import ValidationReceipt
 from msmcp.models import get_embedder
 from msmcp.models.backends import LSM_MS2_CKPT_ENV
 from msmcp.models.scoring import (
+    EMBEDDING_SCORER_METHODS,
+    SIGNED_EMBEDDING_CONTRACT,
     ClassicalScorer,
     SpectrumScorer,
     get_scorer,
+    similarity_contract_for,
 )
 from msmcp.models.scoring import (
     _validate_peak_list as _validate_score_peak_list,
@@ -1015,10 +1018,13 @@ def _assess_eligibility(
 
 
 def _validate_similarity_score(score: float, scoring_method: str) -> None:
-    if not 0.0 <= score <= 1.0:
+    low, high = (
+        (-1.0, 1.0) if scoring_method in EMBEDDING_SCORER_METHODS else (0.0, 1.0)
+    )
+    if not math.isfinite(score) or not low <= score <= high:
         raise MsmcpError(
             f"{scoring_method} scorer returned invalid similarity score "
-            f"{score!r}; expected a finite value in [0, 1]. "
+            f"{score!r}; expected a finite value in [{low:g}, {high:g}]. "
             "Check the scoring backend and input spectra before retrying."
         )
 
@@ -1263,6 +1269,12 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
         lines.append(
             f"Scoring method: {_scoring_label(scoring_method, ms2_tolerance_da)}"
         )
+        if similarity_contract_for(scoring_method) == SIGNED_EMBEDDING_CONTRACT:
+            lines.append(
+                "Similarity contract: raw signed cosine in [-1, 1] "
+                "(negative means anti-correlation/divergence, not a mismatch "
+                "verdict; not a probability, confidence or calibrated FDR)."
+            )
         lines.append(
             f"Instrument class: {profile.instrument_class} "
             f"(configured MS2 window ±{ms2_tolerance_da:g} Da)"
@@ -1554,7 +1566,7 @@ def _search_provenance(
         "instrument_defaults_provenance": profile.provenance,
         "null_decoy_scores": 0,
         "null_model": "none (uncalibrated; similarity ranking only)",
-        "search_result_contract": "msmcp.search.similarity.v1",
+        "search_result_contract": similarity_contract_for(request.scoring_method),
         "library_validation_mode": request.library_validation_mode,
         "library_validation_status": request.library_validation_status,
         "significance_status": "uncalibrated",
@@ -1944,6 +1956,10 @@ def register_tools(mcp: Any) -> None:
         (default 'generic'). The class and matching window are stated in the
         report and recorded in provenance. No significance threshold is applied,
         and ranked scores are not identification probabilities or error rates.
+        Classical similarity scores remain finite in `[0, 1]`; embedding
+        methods (`dreams`, `lsm-ms2`) report the raw signed cosine in `[-1, 1]`
+        under their own versioned contract, where a negative score means
+        anti-correlation/divergence and is not a mismatch identifier verdict.
         Scoring requires finite positive m/z coordinates and finite
         non-negative intensities; non-positive coordinates and signed
         baseline-corrected peaks are rejected, not clipped or scored as cosine
