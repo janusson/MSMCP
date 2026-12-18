@@ -18,7 +18,7 @@ Use an official `mcp-publisher` binary on `PATH` and a checkout of tag `1.1.0`
 (never an unrelated branch):
 
 ```bash
-git -C /Users/ericjanusson/Programming/msmcp worktree add --detach /tmp/msmcp-release-1.1.0 1.1.0
+git -C <REPO_ROOT> worktree add --detach /tmp/msmcp-release-1.1.0 1.1.0
 cd /tmp/msmcp-release-1.1.0
 git rev-parse HEAD   # must print 4f5a89eb5cbcf9400c8c194c76158c62c77f40fa
 mcp-publisher validate server.json
