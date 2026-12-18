@@ -1,22 +1,22 @@
 # Distribution readiness and MCP Registry handoff — issue #19
 
-Assessed on 2026-12-17 from the **released `1.0.4` source tree** (annotated tag
-`1.0.4` → commit `106e5ca19fdd5b8113d0cf520ba449e78888e803`) for published
-facts, and from the unreleased `1.1.0` hardening candidate for next-release
-readiness. This is a software/packaging record, not a scientific claim.
+First assessed on 2026-12-17 from the released `1.0.4` source tree, then
+updated after the `1.1.0` release from tag `1.1.0` → commit
+`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`. This is a software/packaging
+record, not a scientific claim.
 
-> **Status update (1.1.0 hardening candidate).** `msmcp 1.0.4` remains the
-> latest published release on PyPI; no public MCP Registry entry is published
-> yet. The **unreleased `1.1.0` candidate** (draft PR #143 plus stacked
-> hardening #148 and subsequent qualification changes) advertises 16 tools and
-> carries version `1.1.0` in `pyproject.toml`, `uv.lock`, `CITATION.cff` and
-> `server.json`; MIT license metadata; `additionalProperties: false` and the
-> structured error contract in tool schemas; a hardened non-root `Dockerfile`
-> qualified in hosted CI (`validation/container_qualification.py`); and the
-> README ownership token preserved in wheel metadata/sdist `README.md`. Registry
-> validation on the candidate `server.json` also passed. Exact integrated
-> candidate SHA, artifacts and CI results are in `RELEASE_READINESS.md`. It is
-> not merged, tagged or published pending owner approval.
+> **Status update (2026-12-17, MSMCP 1.1.0 published).** `msmcp 1.1.0` is now
+> the latest published release on PyPI and GitHub Release (tag `1.1.0`,
+> workflow run `50185263222`), with 16 tools, version `1.1.0` consistently in
+> `pyproject.toml`, `uv.lock`, `CITATION.cff` and `server.json`, MIT licence
+> metadata, structured error contract/`additionalProperties: false`,
+> hardened non-root `Dockerfile` qualified in hosted CI, and the README
+> ownership token preserved in wheel metadata/sdist `README.md`. Registry
+> validation on the released `server.json` passed; **no public MCP Registry
+> entry is published yet**. The approved OCI publication deferral remains.
+> Final artifact hashes, CI results, evidence and limitations are in
+> `RELEASE_READINESS.md`; interactive owner registry publication steps are in
+> `docs/registry-publication-1.1.0.md`.
 
 ## Verified published state (1.0.4, released tree)
 
@@ -34,13 +34,12 @@ readiness. This is a software/packaging record, not a scientific claim.
 
 ### Release-tree provenance warning
 
-The published `1.0.4` artifacts and `server.json` come from tag `1.0.4` at
-commit `106e5ca`. Current `origin/main` after `1.0.4` has acquisition-context
-changes while still declaring `1.0.4`; the unreleased `1.1.0` candidate also
-declares `1.1.0` only on its release branch. Do **not** use an unreleased tree
-to validate, rebuild, or re-publish `1.0.4`; use tag `1.0.4` (or the released
-sdist/wheel) for published-release facts. Any future release must use a bumped
-version; no new release is created by this handoff.
+The published `1.1.0` artifacts and `server.json` come from tag `1.1.0` at
+commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`; published `1.0.4` artifacts
+come from tag `1.0.4` at commit `106e5ca`. Validate or rebuild released
+artifacts from the matching tag (or downloaded sdist/wheel), not from an
+unrelated branch. Any future release must use a bumped version; no new release
+is created by this handoff.
 
 ## Official MCP Registry requirements checked
 
@@ -54,12 +53,11 @@ version; no new release is created by this handoff.
   <https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json>
   (SHA-256 `3fba09590c99f61735d234822279f4223fab9e300c0a81e81c91ab62a4114de0`)
 - `validation/registry_manifest.py --official-validate` and
-  `mcp-publisher validate server.json` both passed on the released tree and on
-  the 1.1.0 candidate manifest.
+  `mcp-publisher validate server.json` both passed on the released tag `1.0.4` and tag `1.1.0` manifests.
 - `server.json` declares `io.github.janusson/msmcp`, PyPI package `msmcp` on
   `https://pypi.org`, `runtimeHint: "uvx"`, stdio transport, optional
   `MSMCP_ALLOWED_ROOT`, website `https://msmcp.dev`, repository ID `1327095941`,
-  and version `1.0.4` on tag `1.0.4` (`1.1.0` on the unreleased candidate).
+  and version `1.0.4` on tag `1.0.4` (`1.1.0` on tag `1.1.0`).
 
 ## Installation and offline use
 
