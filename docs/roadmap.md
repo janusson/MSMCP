@@ -15,22 +15,22 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 
 ## Where the repository is
 
-- **`1.0.4` is the current release** — published on PyPI on 2026-12-17 (tag `1.0.4`,
-  commit `106e5ca`), with GitHub Release `1.0.4` and a schema-validated
-  `server.json`; the public MCP Registry entry awaits owner interactive
-  publication. `1.0.3` (commit `98b79b2`), `1.0.2` (commit `4aa0520`) and
-  `1.0.0` (commit `a58e50a`) are earlier tagged releases. Current `main` is
-  ahead of tag `1.0.4` with unreleased acquisition-context changes while still
-  declaring 1.0.4; release validation uses tag `1.0.4`. See
+- **`1.1.0` is the current release** — published on PyPI and GitHub Release on
+  2026-12-17 (tag `1.1.0`, commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`),
+  with schema-validated `server.json`; the public MCP Registry entry awaits
+  owner interactive publication. It adds acquisition-context validation (#16),
+  bounded acquisition-aware QC evidence (#17), the comparability slice (#18),
+  local library fixes (#2), optional durable SQLite jobs (#6), and the
+  MassFlow/imzML qualification (#10/#3); its evidence is tracked in
+  [`RELEASE_READINESS.md`](../RELEASE_READINESS.md). `1.0.4` (tag `106e5ca`),
+  `1.0.3` (commit `98b79b2`), `1.0.2` (commit `4aa0520`) and `1.0.0` (commit
+  `a58e50a`) are earlier tagged releases. See
   [`distribution.md`](distribution.md) and
-  [`deployment-handoff-issue19.md`](deployment-handoff-issue19.md).
+  [`registry-publication-1.1.0.md`](registry-publication-1.1.0.md).
   `main` is protected by a required `gate` status check (`ruff format --check`,
   `ruff check`, `mypy`, `basedpyright`, `pytest`, `make eval`) and forbids deletion
-  and force-push. The `1.1.0` candidate on the integration branch adds acquisition-context
-  validation (#16), bounded acquisition-aware QC evidence (#17), the comparability slice
-  (#18) and the MassFlow/imzML qualification (#10/#3); its evidence is tracked in
-  [`RELEASE_READINESS.md`](../RELEASE_READINESS.md).
-- **The spectral-library reader shipped in `1.0.2`, `1.0.3` and `1.0.4`.** It reads real MSP/NIST text,
+  and force-push. MSMCP is now in maintenance/feature-freeze mode.
+- **The spectral-library reader shipped in `1.0.2`, `1.0.3`, `1.0.4` and `1.1.0`.** It reads real MSP/NIST text,
   MGF, and local SQLite peak stores from disk through the same security boundary
   as an acquisition.
 - **Search significance is uncalibrated.** Following investigation into the decoy
@@ -70,7 +70,7 @@ What v1.1 defines:
 1. Complete library format coverage (MSP, MGF, and documented SQLite peak stores — implemented).
 2. Acquisition context gating (MS level, precursor m/z, polarity, charge, isolation window —
    implemented in search) and preservation of declared mzML acquisition context in provenance
-   (real-fixture validated in the 1.1.0 candidate; vendor/undelivered properties remain absent).
+   (real-fixture validated in 1.1.0; vendor/undelivered properties remain absent).
 3. Honest reporting of similarity scores as ranking scores, with explicit uncalibrated disclosure.
 
 Calibrated statistical significance, identification confidence and false-discovery-rate
@@ -88,10 +88,10 @@ and this repository has already been bitten by exactly that.
 
 | Item | Current state |
 |---|---|
-| `#17` acquisition-aware confidence | Bounded acquisition-evidence layer integrated in the 1.1.0 candidate: representation-aware noise-floor applicability, centroided fragment-region observations, observed prior-MS1 window composition, diagnostic coincidence and isolation-interference primitives. Numeric noise floor/isolation purity still require validated background/transmission data. |
-| `#18` calibration, alignment, comparability tools | First vertical slice integrated in the 1.1.0 candidate (`assess_acquisition_comparability`); file-level extraction, automatic anchor correspondence and real calibrant validation remain future work. |
+| `#17` acquisition-aware confidence | Bounded acquisition-evidence layer integrated in 1.1.0: representation-aware noise-floor applicability, centroided fragment-region observations, observed prior-MS1 window composition, diagnostic coincidence and isolation-interference primitives. Numeric noise floor/isolation purity still require validated background/transmission data. |
+| `#18` calibration, alignment, comparability tools | First vertical slice integrated in 1.1.0 (`assess_acquisition_comparability`); file-level extraction, automatic anchor correspondence and real calibrant validation remain future work. |
 | `#12`, `#51` calibrated significance, identification confidence, FDR estimation | Deferred beyond v1.1 by explicit scope decision. Restoration needs independently confirmed identities and held-out validation; see `ARCHITECTURE.md`. Research questions, not release work. |
-| `#3` whole-slide imzML benchmark | Measured and bounded in the 1.1.0 candidate (`MSMCP_MAX_IMZML_PIXELS` ceiling and benchmark receipt). |
+| `#3` whole-slide imzML benchmark | Measured and bounded in 1.1.0 (`MSMCP_MAX_IMZML_PIXELS` ceiling and benchmark receipt). |
 | `#6` durable job execution | Optional local SQLite durable records implemented (`MSMCP_JOB_DB`, `SqliteJobExecutor`); default remains zero-infrastructure `LocalAsyncExecutor`; interrupted work is reported failed, never falsely resumed. |
 | `#19` distribution: `server.json`, container, release signing | PyPI `1.0.4`, GitHub Release/tag, validated `server.json`, ownership token and verified offline install are complete; public MCP Registry publication awaits owner interactive GitHub authorization. Container publication remains deferred/not justified (see [`distribution.md`](distribution.md)); release signing remains separate. |
 
@@ -153,19 +153,17 @@ and what would have to change first.
 
 ## Version policy
 
-The latest published release is `1.0.4` (tag `106e5ca`, published to PyPI and
-GitHub Release on 2026-12-17), containing the MSP, MGF and SQLite library
-readers, registry manifest, ownership token and 1.0.3/1.0.4 maintenance
-corrections. The public MCP Registry publication is the only remaining
-issue-#19 owner action. Current `main` has post-tag acquisition-context changes
-and still declares version 1.0.4; build/validate release 1.0.4 from tag `1.0.4`,
-and bump the version before any future release. The 1.1.0 candidate on the
-integration branch declares version `1.1.0` in `pyproject.toml`, `uv.lock`,
-`CITATION.cff` and `server.json`; it is not tagged or published pending owner
-approval. Format coverage and acquisition-context criteria are implemented in
-this candidate. Calibrated significance (`#12`/`#51`) is explicitly deferred
-beyond v1.1 and remains a research question, not a v1.1 criterion. Nothing here
-tags or publishes a release.
+The latest published release is `1.1.0` (tag `1.1.0` at commit
+`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, published to PyPI and GitHub
+Release on 2026-12-17), containing the MSP, MGF and SQLite library readers,
+bounded acquisition-aware QC/comparability capabilities, optional durable
+SQLite jobs, protocol/security hardening and validated registry manifest. The
+public MCP Registry publication is the only remaining issue-#19 owner action.
+The repository is now in maintenance/feature-freeze mode: no new feature
+development or research is authorized; changes are limited to correctness,
+security, compatibility and concrete downstream integration needs. Calibrated
+significance (`#12`/`#51`) remains disabled/offline research only, and #59/#103
+remain owner scientific-policy questions, not changes to production scoring.
 
 ## Source material
 

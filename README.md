@@ -4,7 +4,7 @@
 
 **A Model Context Protocol server that turns mass spectrometry into a first-class tool for agentic AI workflows — without ever stuffing spectral data into a context window.**
 
-> **Status.** `1.0.4` is the current release on PyPI (tag `1.0.4`, commit `106e5ca`). The validated MCP Registry manifest (`server.json`) is prepared in that release tree; the public MCP Registry entry awaits owner interactive publication. `make lint`, `make test` and
+> **Status.** `1.1.0` is the current release on PyPI and GitHub Release (tag `1.1.0`, commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`). Its validated MCP Registry manifest (`server.json`) is ready; the public MCP Registry entry awaits owner interactive publication. The repository is in maintenance/feature-freeze mode. See `RELEASE_READINESS.md` for final evidence and limitations. `make lint`, `make test` and
 > `make eval` run the same gate as CI.
 >
 > **Read this before trusting a number.** Search returns ranked similarity candidates
@@ -227,13 +227,13 @@ make all
 
 ### Install from PyPI or an offline wheelhouse
 
-The published package is `msmcp==1.0.4` (Python 3.13+). Run the console script on
+The published package is `msmcp==1.1.0` (Python 3.13+). Run the console script on
 stdio without cloning:
 
 ```bash
-uvx --from msmcp==1.0.4 msmcp       # run without installing
+uvx --from msmcp==1.1.0 msmcp       # run without installing
 # or install it as a tool:
-uv tool install msmcp==1.0.4
+uv tool install msmcp==1.1.0
 msmcp
 ```
 
@@ -347,7 +347,7 @@ MSMCP keeps its *scientific* claims, its software tests and its identification c
 
 `make validate-similarity` runs that experiment **opt-in**: it needs the external dataset (`MSMCP_VALIDATION_DATA`) and supplies `matchms` for the one command, so neither the runtime nor the fast test suite depends on it. With no dataset it skips cleanly and downloads nothing.
 
-For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the current release is `1.0.4` (`uv tool install msmcp==1.0.4`).
+For a core-only runtime install from the source checkout, use `uv sync` (or `pip install .`). To enable imzML, use `uv sync --extra imaging` (or `pip install '.[imaging]'` from the checkout). To run the optional imaging integration tests, install both extras with `uv sync --extra dev --extra imaging` and run `uv run --extra imaging pytest tests/test_ingest.py`; otherwise those tests skip. The `msmcp` distribution is published on PyPI; the current release is `1.0.4` (`uv tool install msmcp==1.1.0`).
 
 ## Connecting an LLM client
 

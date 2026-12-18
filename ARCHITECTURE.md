@@ -4,17 +4,19 @@ This document describes what MSMCP is, what it is not, and how the pieces fit
 together. It is the reference for deciding whether a change belongs in the
 released version, in an optional capability, or outside the project for now.
 
-`1.0.4` is the current published release (PyPI and GitHub Release, 2026-12-17;
-tag `1.0.4` at commit `106e5ca`). The `1.0.0` acceptance criteria are met
-below. The validated MCP Registry manifest is in that released tree; the public
-registry entry awaits owner interactive publication. The unreleased `1.1.0`
-release candidate integrates the qualified v1.1 scope plus the
-protocol/security/distribution hardening pass; see
-[`docs/distribution.md`](docs/distribution.md),
-[`docs/deployment-handoff-issue19.md`](docs/deployment-handoff-issue19.md) and
+`1.1.0` is the current published release (PyPI and GitHub Release, 2026-12-17;
+tag `1.1.0` at commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`). It integrates
+the qualified v1.1 scope plus the protocol/security/distribution hardening
+pass. The `1.0.0` acceptance criteria are met below. The validated MCP Registry
+manifest is in the released tree; the public registry entry awaits owner
+interactive publication. See [`docs/distribution.md`](docs/distribution.md),
+[`docs/registry-publication-1.1.0.md`](docs/registry-publication-1.1.0.md) and
 `RELEASE_READINESS.md`. `v1.1` criteria are at the end of this document, and
 its narrative — why the milestone exists and what is deliberately excluded — is
-in [`docs/roadmap.md`](docs/roadmap.md).
+in [`docs/roadmap.md`](docs/roadmap.md). The project is now maintained
+infrastructure under feature freeze: correctness, security, compatibility and
+concrete downstream integration needs only; no new feature development or
+research is in scope.
 
 ## The product in one sentence
 
@@ -565,7 +567,7 @@ future work; they are not v1.1 release criteria:
 
 ### Acquisition context (#16)
 
-*Implemented in the 1.1.0 candidate.* Search carries MS level, precursor m/z,
+*Implemented in 1.1.0.* Search carries MS level, precursor m/z,
 polarity, charge and isolation window from mzML/MGF and gates library
 candidates using the existing eligibility policy. The [acquisition context
 record](docs/acquisition-context.md) preserves scoped PSI-MS declarations for
@@ -601,8 +603,10 @@ about making comparability **visible**, never about asserting it.
 - [x] A release containing the library reader is tagged (`1.0.2`, commit
       `4aa052001b4449f575ea13c0a7907394479a3dae`; `1.0.3`, commit
       `98b79b2cb5ec74da9596e77c6c8b3745a2642f0c`; `1.0.4`, commit
-      `106e5ca19fdd5b8113d0cf520ba449e78888e803`, all published on PyPI). The
-      1.1.0 candidate is prepared but not tagged or published pending owner approval.
+      `106e5ca19fdd5b8113d0cf520ba449e78888e803`; `1.1.0`, commit
+      `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, all published on PyPI and
+      GitHub Release). The 1.1.0 release is the final planned feature release;
+      maintenance is feature-frozen.
       The `CHANGELOG`'s `[1.0.0]` section stays byte-identical to tag `1.0.0`;
       new work sits under a new version heading.
 - [x] *Known limitations* above reflects what is real: library readers cover

@@ -1,15 +1,17 @@
-# MSMCP 1.1.0 integrated release qualification
+# MSMCP 1.1.0 release qualification and final release receipt
 
-**Status: CONDITIONAL GO.** The consolidated 1.1.0 candidate passes local lint,
-unit/regression tests, evaluation, reproducible offline builds, fresh-venv
-installed-package/stdio qualification and registry-manifest validation. No
-critical production defect is known. Owner approval is still required to merge,
-tag and publish `1.1.0` and to complete official MCP Registry registration. No
-merge to `main`, tag, release or registry publication was performed.
+**Status: RELEASED (2026-12-17) — maintenance / feature freeze.** The owner
+accepted the integrated qualification assessment and authorized controlled
+integration and publication. MSMCP 1.1.0 was merged to `main` at
+`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, tagged `1.1.0`, published to PyPI
+through the existing Trusted Publishing workflow, and released on GitHub. No
+critical production defect is known. The single remaining release action is
+owner-interactive official MCP Registry publication; the repository now moves
+to maintenance/feature-freeze mode with no new feature development or research
+authorized.
 
-This record supersedes the pre-integration 1.1.0 readiness snapshot and covers
-the consolidated candidate containing the hardening pass (#143/#148) plus the
-verified unmerged mission work (#144–#151). The historical 1.0.2 record is at
+This record covers both the pre-publication integrated qualification and the
+final release evidence. The historical 1.0.2 record is at
 [`docs/release-qualification/RELEASE_READINESS_1.0.2.md`](docs/release-qualification/RELEASE_READINESS_1.0.2.md).
 Software verification is separate from analytical validation; see **Scientific
 limitations**.
@@ -23,7 +25,7 @@ limitations**.
 | Integration stack | Draft PR [#143](https://github.com/janusson/MSMCP/pull/143) (`feat/release-candidate-1.1.0` @ `888b68e`) plus stacked draft PR [#148](https://github.com/janusson/MSMCP/pull/148) (`feat/release-hardening-1.1.0`) carrying the consolidated 1.1.0 candidate |
 | Consolidated candidate branch | `feat/release-hardening-1.1.0` (draft PR #148; integration commits from mission branches #145, #150, #144, #146, #149, #147 and #151 merged non-destructively on top of hardening head `20bbeaf`) |
 | Qualified code SHA | `e75d31ac7173c2e5e06c055d58e3cc63108b4172` (last commit changing package-affecting content; later documentation-only readiness commit is excluded from wheel/sdist) |
-| Release state | Not merged to `main`, not tagged, not published, no public registry entry |
+| Release state | **Released 2026-12-17:** `main` `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, annotated tag `1.1.0`, PyPI and GitHub Release published; public MCP Registry entry still absent (owner interactive action) |
 | Latest published release | `1.0.4` (tag `1.0.4` → `106e5ca19fdd5b8113d0cf520ba449e78888e803`, PyPI and GitHub Release, 2026-12-17); release 1.0.4 only from tag/released artifacts |
 | Package version | `1.1.0` (`pyproject.toml`, `uv.lock`, `CITATION.cff`, `server.json`) |
 | Python requirement | `>=3.13` |
@@ -34,6 +36,25 @@ limitations**.
 
 The readiness document and qualification records are excluded from wheel/sdist
 contents, so they do not alter the qualified artifacts.
+
+## Final release evidence (2026-12-17)
+
+| Item | Verified result |
+|---|---|
+| Integrated `main` SHA | `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa` (merge of PR #143; tree identical to qualified candidate `32e1b16` and code SHA `e75d31a`) |
+| Integration provenance | PR #148 merged into `feat/release-candidate-1.1.0` at merge commit `29ed3dc3e97e39ae4d70e9268de499aff5e07300`; PR #143 merged to `main` at `4f5a89e`. PR #148 tree is identical to `32e1b16`; updated PR #143 tree is identical to #148. |
+| Hosted CI on updated PR #143 | [Run 50184581722](https://github.com/janusson/MSMCP/actions/runs/50184581722) on exact `29ed3dc`: `gate` and `container` **SUCCESS** |
+| Hosted CI on exact `main` SHA | [Run 50184918288](https://github.com/janusson/MSMCP/actions/runs/50184918288) on exact `4f5a89e`: `gate` (1m45s) and hardened `container` (22s) **SUCCESS** |
+| Tag | Annotated tag `1.1.0` → commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa` (tag object `a30e5345bb0d5b3a1ce49b63dde9b730d4067689`) |
+| GitHub Release | `MSMCP 1.1.0` published `2026-12-17T23:58:23Z` at <https://github.com/janusson/MSMCP/releases/tag/1.1.0> (non-draft, non-prerelease; no attached assets, PyPI hosts artifacts) |
+| PyPI publication | `msmcp 1.1.0` published `2026-12-17T23:57:39Z`/`23:57:40Z` (wheel/sdist) via [Publish run 50185263222](https://github.com/janusson/MSMCP/actions/runs/50185263222) on tag `1.1.0`: `gate and build` and `upload to PyPI` both **SUCCESS** |
+| Published wheel | `msmcp-1.1.0-py3-none-any.whl`, size 237,474 bytes, SHA-256 `57805fcb5b6e44dacb6916ead5f5a1bd6cb1aa2300b1fc441c820fb7463c6e4d` — matches rebuilt artifact and recorded qualification hash |
+| Published sdist | `msmcp-1.1.0.tar.gz`, size 1,359,060 bytes, SHA-256 `086f46475db53cd058b6ab58d01a8f0ba9e00ec94e116f2a1f89b8b7c98e3d7e` — matches rebuilt artifact and recorded qualification hash |
+| Attestations | PyPI PEP 740 publish attestations available for both files at `https://pypi.org/integrity/msmcp/1.1.0/<filename>/provenance`; in-toto `https://docs.pypi.org/attestations/publish/v1` subjects match the published SHA-256 digests |
+| Published-package qualification | Fresh Python 3.13.18 venv installed from the actual downloaded PyPI wheel; `validation/installed_mcp_qualification.py` and `validation/release_qualification_client.py` returned rc=0: server `1.1.0`, 16 tools, representative chemistry/adduct/comparability/QC/chromatogram/search outputs, structured error codes and error recovery, `session_survived_errors: true` |
+| Registry manifest | Released `server.json` validated against 2025-12-11 schema and official `/v0/validate`; ownership token present in PyPI description; public registry entry **absent** (`count: 0`) |
+| Registry owner handoff | [`docs/registry-publication-1.1.0.md`](docs/registry-publication-1.1.0.md) — interactive `mcp-publisher login github`, publish, independent verification, then close #19 |
+| Site synchronization handoff | [`docs/msmcp-site-1.1.0-handoff.md`](docs/msmcp-site-1.1.0-handoff.md) — precise 1.1.0 update list for `msmcp-site`, preserving unmerged site branches |
 
 ## Audit finding reconciliation (published 1.0.3 audit → 1.1.0 candidate)
 
@@ -151,15 +172,19 @@ excluded from artifacts):
   qualification is covered by the hosted CI `container` job on the candidate
   branch.
 
-### Hosted CI on exact candidate SHA
+### Hosted CI on exact candidate and final main SHAs
 
-The consolidated candidate was pushed to draft PR #148 branch
-`feat/release-hardening-1.1.0`; exact head SHA and GitHub Actions run results
-are reported in the final qualification handoff. Required checks are `gate`
-(lint, tests, eval) and `container` (hardened non-root read-only build plus raw
-stdio JSON-RPC qualification). The prior hardening head `2c2c8a3` passed both
-checks in run `50176652162`; that evidence is preserved but is not a substitute
-for the final integrated branch-head run.
+- Updated PR #143 head `29ed3dc` (identical tree): run
+  [50184581722](https://github.com/janusson/MSMCP/actions/runs/50184581722)
+  `gate` + `container` **SUCCESS**.
+- Exact `main` SHA `4f5a89e`: run
+  [50184918288](https://github.com/janusson/MSMCP/actions/runs/50184918288)
+  `gate` + `container` **SUCCESS**.
+- Tag `1.1.0` publication: run
+  [50185263222](https://github.com/janusson/MSMCP/actions/runs/50185263222)
+  `gate and build` + `upload to PyPI` **SUCCESS**.
+- Earlier hardening head `2c2c8a3` passed both checks in run `50176652162`;
+  preserved as historical evidence.
 
 ### Reproducible artifacts and installed qualification
 
@@ -244,25 +269,56 @@ both builds were byte-identical:
 
 ## Backlog disposition
 
-No issue was closed, edited or artificially resolved. Scientific scope
-decisions above reflect the owner's accepted position.
+No research or deferred issue was artificially closed. Closed issues have all
+acceptance criteria demonstrated by released code/tests/docs; remaining open
+issues are research, owner policy or upstream/registry actions.
 
 | Issue | Disposition | Next owner action |
 |---|---|---|
-| #2 LibraryProvider MSP/MGF/SQLite | **Complete after integrated #145 fixes; bounded first-record pre-dispatch probe documented** | Review/close after merge; no FDR/p/q reported |
-| #3 Benchmark whole-slide imzML | **Complete in candidate** | Review/close after merge; hardening rerun recorded |
-| #6 Durable job execution | **Implemented as optional local SQLite records (`MSMCP_JOB_DB`); default in-process unchanged** | Review/close after merge; interruption reports failed, never resumed |
-| #7 MCP Tasks dispatch | **Upstream-blocked** on `mcp` SDK dispatch | Track upstream |
-| #9 LSM-MS2 real inference | **Upstream-blocked** (no public weights) | Revisit if weights published |
-| #10 Replace MSMCP mzML/MGF readers with MassFlow | **Deferred / upstream-blocked**; decision recorded | Revisit if MassFlow gains MS1/acquisition context and boundary policy |
-| #12 Fitted upper-tail null | **Negative held-out validation integrated; research deferred beyond 1.1** | Preserve significance disabled; no null model adopted |
-| #16 InstrumentContext acquisition parameters | **Complete in candidate** | Review/close after merge |
-| #17 Acquisition-aware confidence | **Bounded evidence slice complete; quantitative noise-floor/isolation-purity research deferred** | Preserve bounded evidence wording |
-| #18 Calibration/alignment/comparability | **Bounded vertical slice complete; broader real-calibrant research deferred** | Preserve synthetic-ground-truth limitation |
-| #19 Distribution/server.json/container | **PyPI 1.0.4 published; handoff reconciled; 1.1.0 registry-ready candidate; owner registry auth pending** | Interactive `mcp-publisher login github` + publish after 1.1.0 PyPI release; do not publish OCI image or re-release 1.0.4 |
-| #51 Search-null floor design spike | **Negative held-out validation integrated; research deferred** | Preserve production significance withdrawal; issue remains open |
-| #59 Greedy-matching discrepancy | **Investigation record integrated; production scorer unchanged** | Owner scoring-policy decision if matchms compatibility is desired |
-| #103 Signed embedding score policy | **Real DreaMS measurement integrated; owner policy decision open, not release-blocking** | Decide policy separately; no silent transformation |
+| #2 LibraryProvider MSP/MGF/SQLite | **Shipped in 1.1.0 with #145 fixes; kept open for the literal whole-library pre-dispatch criterion.** Provider pre-dispatch validation is deliberately bounded to the first record; later-record corruption can still surface as a failed background job. | Decide whether whole-library pre-dispatch validation is worth an explicit design change; no FDR/p/q claim. |
+| #3 Benchmark whole-slide imzML | **Closed 2026-12-17 — acceptance criteria demonstrated in 1.1.0** | None; benchmark/ceiling/failure evidence retained. |
+| #6 Durable job execution | **Closed 2026-12-17 — acceptance criteria demonstrated in 1.1.0** | None; optional SQLite executor, default remains in-process, interrupted jobs fail honestly. |
+| #7 MCP Tasks dispatch | **Open — upstream-blocked** on `mcp` SDK dispatch/extension receiver | Track upstream; do not invent a competing protocol. |
+| #9 LSM-MS2 real inference | **Open — upstream-blocked** (no public weights/licence/inference interface) | Revisit only if upstream publishes weights. |
+| #10 Replace MSMCP mzML/MGF readers with MassFlow | **Open — deferred/upstream-blocked**; decision recorded | Revisit if MassFlow gains equivalent readers and boundary policy. |
+| #12 Fitted upper-tail null | **Open — research; negative held-out validation integrated** | Preserve significance/FDR disabled; no null model adopted. |
+| #16 InstrumentContext acquisition parameters | **Closed 2026-12-17 — acceptance criteria demonstrated in 1.1.0** | None; parser/provenance/fixture evidence retained. |
+| #17 Acquisition-aware confidence | **Open — bounded evidence slice shipped; quantitative noise-floor/isolation-purity research deferred** | Preserve bounded evidence wording; no numeric SNR/purity claim. |
+| #18 Calibration/alignment/comparability | **Closed 2026-12-17 — bounded acceptance criteria demonstrated in 1.1.0** | Broader real-calibrant research remains out of scope under feature freeze; synthetic-ground-truth limitation retained. |
+| #19 Distribution/server.json/container | **Open — PyPI/GitHub 1.1.0 publication complete; public MCP Registry entry absent** | Owner interactive `mcp-publisher login github` + publish per [`registry-publication-1.1.0.md`](registry-publication-1.1.0.md), verify entry, then close #19. Do not publish OCI. |
+| #51 Search-null floor design spike | **Open — research; negative validation integrated** | Preserve production significance withdrawal. |
+| #59 Greedy-matching discrepancy | **Open — investigation record integrated; production scorer unchanged** | Owner scientific-policy decision if matchms compatibility is desired. |
+| #103 Signed embedding score policy | **Open — real DreaMS measurement integrated; production contract unchanged** | Owner scientific-policy decision; no silent transformation. |
+
+## Feature freeze and maintenance transition (2026-12-17)
+
+- **Development goal ended.** MSMCP is maintained infrastructure under feature
+  freeze. Authorized future work is limited to correctness, security,
+  compatibility, release maintenance and concrete downstream integration
+  needs; no new feature development or scientific research is authorized.
+- **Superseded merged PRs:** #143 and #148 are merged. Component PRs #138–#142
+  and #144–#147, #149–#151 were integrated through the #143/#148 stack and are
+  superseded; do not merge them redundantly. Their branches and commits remain
+  in git history and are not deleted.
+- **Unique unmerged work preserved (not deleted, not part of 1.1.0):**
+  - PR #152 (`claude/analytical-evidence-contract-v1`) — draft contract-only
+    proposal with no emitter/consumer;
+  - PR #66 (`codex/prepublication-scientific-demo`) — older conflicting demo
+    branch awaiting owner human capture;
+  - local/remote `perf/library-declaration-resolution` (`a85d926`) — separate
+    unmerged library metadata-cache optimization branch.
+- **Release branches/tags:** `feat/release-hardening-1.1.0` and
+  `feat/release-candidate-1.1.0` are merged into `main`; tag `1.1.0` pins the
+  released tree. Keep branches available for provenance/audit; no branch
+  deletion was performed.
+- **Owner handoffs:** MCP Registry steps in
+  [`registry-publication-1.1.0.md`](registry-publication-1.1.0.md); site sync
+  steps in [`msmcp-site-1.1.0-handoff.md`](msmcp-site-1.1.0-handoff.md).
+- **Feature-freeze policy:** no new milestone is opened. Optional ML weights,
+  real calibrant validation, matchms-compatible scoring (#59), signed-score
+  contract (#103), null-model research (#12/#51), MassFlow reader migration
+  (#10), LSM-MS2 weights (#9) and MCP Tasks (#7) remain deferred/upstream
+  research as recorded above. OCI image publication remains deferred.
 
 ## Remaining critical production defects
 
@@ -328,6 +384,8 @@ below and in `SCIENTIFIC_VALIDATION.md`.
 
 ## Exact publication procedure and owner actions
 
+**Execution record:** steps 1–3 and 6 are complete as of 2026-12-17 (PR #148→#143→`main`, exact-main CI, tag `1.1.0`, Trusted Publishing to PyPI, GitHub Release, feature freeze). Steps 4–5 remain owner actions: public MCP Registry publication (follow [`registry-publication-1.1.0.md`](registry-publication-1.1.0.md)) and site synchronization/deployment (follow [`msmcp-site-1.1.0-handoff.md`](msmcp-site-1.1.0-handoff.md)). Do not repeat steps 1–3 or re-release 1.1.0.
+
 1. **Review and integrate.** Review draft PR #148 (consolidated on top of
    draft PR #143). Recommended: merge #148 into `feat/release-candidate-1.1.0`,
    then review/merge PR #143 to `main` as the single consolidated release path.
@@ -354,19 +412,19 @@ below and in `SCIENTIFIC_VALIDATION.md`.
    Independently verify the registry entry and package ownership acceptance. Do
    not publish an OCI image (deliberately deferred; manifest advertises PyPI
    only).
-5. **Website (owner action).** A local site branch in the `msmcp-site` worktree
-   (`chore/sync-published-1.0.4`, commit `f168b9d`, not pushed/deployed) syncs the
-   site to published 1.0.4, removes stale SNR/automatic-fallback claims, discloses
-   optional DreaMS weight downloads and notes the unreleased 1.1.0 candidate;
-   its `make all` gate and upstream drift check pass. Publish/deploy it through
-   the site's normal review flow while 1.0.4 is the published release; update it
-   to 1.1.0 only after 1.1.0 publication is verified.
+5. **Website (owner action).** Follow [`msmcp-site-1.1.0-handoff.md`](msmcp-site-1.1.0-handoff.md):
+   existing site branches `chore/sync-published-1.0.4` (`f168b9d`) and
+   `chore/site-1.0.4-readiness` (`057661c`) contain unmerged 1.0.4 sync work;
+   preserve that work and update the owner-reviewed base to published 1.1.0
+   (16 tools, install pin, bounded QC/error/durability wording, tag links,
+   contract tests). Deploy only through the site's normal review workflow.
 6. **Post-release.** Enter feature freeze/maintenance mode as accepted; future
    changes should be justified by correctness, security, compatibility,
    demonstrated user requirements or concrete downstream integration needs.
 
-**Recommendation: CONDITIONAL GO** for `msmcp 1.1.0` — all executable software,
-protocol, security, packaging and installed-artifact checks passed on the
-candidate, and remaining work is owner approval/publication, upstream/research
-scope, or explicitly unavailable optional weights/datasets rather than an
-unrepaired critical production defect.
+**Outcome: GO accepted and executed.** `msmcp 1.1.0` is published with all
+executable software, protocol, security, packaging, hosted-CI and
+installed-published-artifact checks passing. Remaining items are owner
+interactive MCP Registry publication, site synchronization, and explicitly
+deferred research/upstream/optional-weight scope rather than unrepaired
+critical production defects. The repository is feature-frozen for maintenance.
