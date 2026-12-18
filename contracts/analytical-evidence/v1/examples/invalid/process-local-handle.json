@@ -1,0 +1,115 @@
+{
+  "contract": "analytical-evidence",
+  "contract_version": "1.0.0",
+  "producer": {
+    "name": "msmcp",
+    "version": "1.0.3",
+    "source_revision": null,
+    "distribution": null
+  },
+  "acquisitions": [
+    {
+      "acquisition_id": "ptr:spectrum:7f3a",
+      "source": {
+        "digest": {
+          "algorithm": "sha256",
+          "scope": "content",
+          "hex": "6fad2dd9163079fda70c1ca1618347d9b5796df22e97c0dba5c00ac76535e8a9"
+        },
+        "size_bytes": 7341,
+        "format": "mzML",
+        "path": null,
+        "reader": {
+          "name": "msmcp.mzml",
+          "version": "1.0.3"
+        }
+      },
+      "native_spectrum": {
+        "native_id": "controllerType=0 controllerNumber=1 scan=413",
+        "index": 412,
+        "ms_level": 1,
+        "polarity": "positive",
+        "retention_time": {
+          "value": 12.236833333333333,
+          "unit": "min",
+          "source": {
+            "value": 734.21,
+            "unit": "UO:0000010",
+            "unit_label": "second",
+            "conversion_factor": 0.016666666666666666
+          }
+        }
+      },
+      "injection": {
+        "order": 3,
+        "role": "sample",
+        "replicate_group": null
+      }
+    }
+  ],
+  "calculations": [
+    {
+      "calculation_id": "xic-1",
+      "producer": {
+        "name": "msmcp",
+        "version": "1.0.3",
+        "source_revision": null,
+        "distribution": null
+      },
+      "operation": "msmcp.extract_chromatograms",
+      "method": {
+        "id": "spectrum_derived_xic",
+        "version": "1",
+        "formula_source": null
+      },
+      "parameters": {
+        "target_mz": 195.0877,
+        "tolerance": {
+          "value": 5,
+          "unit": "ppm"
+        },
+        "max_spectra": 10000
+      },
+      "inputs": [
+        {
+          "acquisition_id": "ptr:spectrum:7f3a"
+        }
+      ],
+      "environment": {
+        "python": "3.13.1",
+        "numpy": "2.3.0"
+      },
+      "deterministic": true,
+      "outputs": {
+        "points_returned": {
+          "value": 1204,
+          "unit": "count"
+        },
+        "apex_retention_time": {
+          "value": 12.2368,
+          "unit": "min"
+        }
+      },
+      "output_artifacts": [
+        {
+          "role": "xic_trace",
+          "digest": {
+            "algorithm": "sha256",
+            "scope": "content",
+            "hex": "39bb4e65ccaa664844bc27e660d9d2a97c8bdcb1b0c98711f9b4b6c0393f860c"
+          },
+          "media_type": "application/json"
+        }
+      ]
+    }
+  ],
+  "findings": [],
+  "volatile": {
+    "created_at": "2026-12-17T23:30:00+00:00"
+  },
+  "content_digest": {
+    "algorithm": "sha256",
+    "scope": "content",
+    "hex": "064a6207852ac9420fefaeee222ca91dacd69c6ba2df96a28672e14d8d6b677f"
+  }
+}

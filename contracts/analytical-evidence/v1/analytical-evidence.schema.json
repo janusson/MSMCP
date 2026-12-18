@@ -1,0 +1,1012 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:janusson:analytical-evidence:1",
+  "title": "Analytical evidence exchange bundle, contract version 1",
+  "description": "A file-level exchange record between MSMCP, ChromaMCP, MassFlow and downstream consumers. It records what was measured, how it was calculated and which domain-scoped finding a producer reported. It does not establish chemical identity, calibration, method validity or compliance. Structural validity under this schema is necessary, not sufficient: conformance.py adds the semantic checks a JSON Schema cannot express, including the finite binary64 numeric profile: integers must be in [-9007199254740991, 9007199254740991], floats must be finite (no NaN/Infinity), and numeric strings permitted in source.value must be finite JSON-number syntax.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "contract_version",
+    "producer",
+    "acquisitions",
+    "calculations",
+    "findings"
+  ],
+  "properties": {
+    "contract": {
+      "const": "analytical-evidence"
+    },
+    "contract_version": {
+      "description": "Semantic version of this contract. Readers accept only the implemented major and minor (or an older minor within that major) and refuse unsupported versions; patch versions are documentation-only. A minor version may add optional fields/vocabulary but never required fields or changed meaning; unknown fields in closed objects are rejected.",
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+    },
+    "producer": {
+      "$ref": "#/$defs/software"
+    },
+    "acquisitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/acquisition"
+      }
+    },
+    "calculations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/calculation"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "content_digest": {
+      "description": "Optional SHA-256 over the canonical serialisation of this bundle with content_digest and volatile removed (see README, Determinism).",
+      "$ref": "#/$defs/content_digest"
+    },
+    "volatile": {
+      "description": "Run-time facts that legitimately differ between identical runs (wall-clock timestamps, host names). Excluded from content_digest and from every identity.",
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "description": "A producer-scoped identifier, unique within its kind in one bundle. Process-local handles (for example MSMCP or ChromaMCP ptr: references) are not portable and are refused.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^(?!ptr:)[^\\s].*$"
+    },
+    "hex64": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "content_digest": {
+      "description": "A SHA-256 over the exact bytes named by the field that holds it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "scope",
+        "hex"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256"
+        },
+        "scope": {
+          "const": "content"
+        },
+        "hex": {
+          "$ref": "#/$defs/hex64"
+        }
+      }
+    },
+    "digest": {
+      "description": "A labelled digest. scope=content hashes bytes. scope=path_size_manifest hashes relative names and sizes only (MassFlow directory digests) and does not detect same-size content changes, so it can never serve as acquisition identity.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "scope",
+        "hex"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256"
+        },
+        "scope": {
+          "enum": [
+            "content",
+            "path_size_manifest"
+          ]
+        },
+        "hex": {
+          "$ref": "#/$defs/hex64"
+        }
+      }
+    },
+    "unit": {
+      "description": "A unit symbol from the contract vocabulary, a PSI-MS or UO accession, the literal unknown, or a product of those joined by a middle dot (for example MS:1000131·min or unknown·min). Units are never inferred from field names.",
+      "type": "string",
+      "pattern": "^(?:m/z|Da|mDa|ppm|s|min|eV|NCE|%|dimensionless|count|unknown|(?:UO|MS):[0-9]{7})(?:·(?:m/z|Da|mDa|ppm|s|min|eV|NCE|%|dimensionless|count|unknown|(?:UO|MS):[0-9]{7}))*$"
+    },
+    "missing_reason": {
+      "description": "Why a value is absent. These states are distinct and must not be merged: not_reported (the source did not record it), not_applicable (the quantity does not exist for this subject), unsupported (the producer cannot read or compute it), failed (computation was attempted and failed), conflicting (sources disagree and none was chosen), withheld (deliberately omitted, for example private).",
+      "enum": [
+        "not_reported",
+        "not_applicable",
+        "unsupported",
+        "failed",
+        "conflicting",
+        "withheld"
+      ]
+    },
+    "source_value": {
+      "description": "The value exactly as the source recorded it, before the single explicit conversion to value/unit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "unit",
+        "conversion_factor"
+      ],
+      "properties": {
+        "value": {
+          "description": "A finite JSON number or a source-preserved numeric string in JSON-number syntax (no NaN/Infinity, leading plus, whitespace or units). Every permitted representation receives the same arithmetic validation.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$"
+            }
+          ]
+        },
+        "unit": {
+          "$ref": "#/$defs/unit"
+        },
+        "unit_label": {
+          "type": "string",
+          "description": "Verbatim unit text when the source gave a name rather than a symbol or accession."
+        },
+        "conversion_factor": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "value = source.value * conversion_factor."
+        }
+      }
+    },
+    "uncertainty": {
+      "description": "Measurement uncertainty, only where the producer derived one. An acceptance window or search tolerance is a policy, not an uncertainty, and belongs in criteria or calculation parameters.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "unit",
+        "basis"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "standard_uncertainty",
+            "expanded_uncertainty",
+            "confidence_interval"
+          ]
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        },
+        "lower": {
+          "type": "number",
+          "description": "Finite lower confidence-interval bound; must be <= upper (semantic check)."
+        },
+        "upper": {
+          "type": "number",
+          "description": "Finite upper confidence-interval bound; must be >= lower (semantic check)."
+        },
+        "coverage_factor": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "level": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1,
+          "description": "Finite confidence level strictly between 0 and 1."
+        },
+        "unit": {
+          "$ref": "#/$defs/unit"
+        },
+        "basis": {
+          "enum": [
+            "replicate_measurement",
+            "propagated_calculation",
+            "declared_by_source"
+          ]
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "confidence_interval"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "lower",
+              "upper",
+              "level"
+            ]
+          },
+          "else": {
+            "required": [
+              "value"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "expanded_uncertainty"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "coverage_factor"
+            ]
+          }
+        }
+      ]
+    },
+    "quantity": {
+      "description": "A value with its unit. A missing value is JSON null with a reason, never zero and never omitted silently.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "unit"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "$ref": "#/$defs/unit"
+        },
+        "missing_reason": {
+          "$ref": "#/$defs/missing_reason"
+        },
+        "source": {
+          "$ref": "#/$defs/source_value"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/uncertainty"
+        }
+      },
+      "if": {
+        "properties": {
+          "value": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "missing_reason"
+        ],
+        "not": {
+          "required": [
+            "uncertainty"
+          ]
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "missing_reason"
+          ]
+        }
+      }
+    },
+    "quantity_map": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/quantity"
+      }
+    },
+    "software": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_revision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "VCS revision of the producing source, or null when not known."
+        },
+        "distribution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Installed distribution name when it differs from name (MSMCP's optional imaging dependency and analytical MassFlow share a distribution name)."
+        }
+      }
+    },
+    "source_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "digest",
+        "size_bytes",
+        "format",
+        "reader"
+      ],
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/content_digest"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "format": {
+          "enum": [
+            "mzML",
+            "mzML.gz",
+            "MGF",
+            "MSP",
+            "imzML",
+            "other"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Informational only. May be private; never part of identity."
+        },
+        "reader": {
+          "$ref": "#/$defs/software"
+        }
+      }
+    },
+    "portable_reference": {
+      "description": "A portable producer-, observation- or external-facing reference. Process-local handles beginning ptr: (case-insensitive, checked semantically) are refused; vendor-specific identifier syntax is otherwise not restricted.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!ptr:).*$"
+    },
+    "acquisition": {
+      "description": "Identity of one acquired record. Identity is source content digest plus native spectrum identity; never a path, a process-local handle or a chemical identity.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acquisition_id",
+        "source"
+      ],
+      "properties": {
+        "acquisition_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "source": {
+          "$ref": "#/$defs/source_file"
+        },
+        "native_spectrum": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "native_id",
+            "index"
+          ],
+          "properties": {
+            "native_id": {
+              "description": "Acquisition-scoped native spectrum identifier as declared by the source (may contain spaces/vendor syntax). Process-local handles beginning ptr: are not portable and are refused.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(?!ptr:).*$"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Zero-based position in the source spectrum list."
+            },
+            "ms_level": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "polarity": {
+              "enum": [
+                "positive",
+                "negative",
+                "unknown"
+              ]
+            },
+            "retention_time": {
+              "$ref": "#/$defs/quantity"
+            }
+          }
+        },
+        "injection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "order"
+          ],
+          "properties": {
+            "order": {
+              "type": "integer",
+              "description": "Explicit acquisition order. Never inferred from file names or timestamps."
+            },
+            "role": {
+              "enum": [
+                "sample",
+                "blank",
+                "qc",
+                "standard",
+                "system_suitability",
+                "unknown"
+              ]
+            },
+            "replicate_group": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "acquisition_group_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "declared_conditions": {
+          "description": "Settings as declared by the source or caller (instrument model, column, method label). Declared, not measured.",
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "input_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 2,
+      "properties": {
+        "acquisition_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "calculation_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "external": {
+          "description": "An input outside this bundle (a reference library, a criteria file).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "role",
+            "digest"
+          ],
+          "properties": {
+            "role": {
+              "type": "string",
+              "minLength": 1
+            },
+            "digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "size_bytes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "record_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "acquisition_id"
+          ]
+        },
+        {
+          "required": [
+            "calculation_id"
+          ]
+        },
+        {
+          "required": [
+            "external"
+          ]
+        }
+      ]
+    },
+    "calculation": {
+      "description": "One reproducible calculation: producer, operation, method, parameters, inputs and deterministic outputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "calculation_id",
+        "producer",
+        "operation",
+        "method",
+        "parameters",
+        "inputs",
+        "deterministic"
+      ],
+      "properties": {
+        "calculation_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "producer": {
+          "$ref": "#/$defs/software"
+        },
+        "operation": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "description": "Namespaced operation, for example msmcp.extract_chromatograms."
+        },
+        "method": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "formula_source": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Identifier of the cited formula (for example a ChromaMCP SOURCES.md row id). Null when the method has no published formula."
+            }
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "description": "Effective parameters, after defaults. Tolerances and acceptance windows go here or in finding criteria, never in uncertainty."
+        },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/input_ref"
+          }
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Package versions relevant to reproducibility."
+        },
+        "deterministic": {
+          "type": "boolean",
+          "description": "True when the same inputs, parameters and versions yield byte-identical outputs."
+        },
+        "outputs": {
+          "$ref": "#/$defs/quantity_map"
+        },
+        "output_artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "digest"
+            ],
+            "properties": {
+              "role": {
+                "type": "string",
+                "minLength": 1
+              },
+              "digest": {
+                "$ref": "#/$defs/content_digest"
+              },
+              "media_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "score": {
+      "description": "A similarity or ranking score. A score is not a probability of identity.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value",
+        "scorer",
+        "calibration_status"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "missing_reason": {
+          "$ref": "#/$defs/missing_reason"
+        },
+        "scorer": {
+          "$ref": "#/$defs/software"
+        },
+        "calibration_status": {
+          "description": "uncalibrated: no error-rate interpretation. estimated_uncalibrated: an estimate (for example decoy-competed q-value) whose calibration has not been established. not_applicable: a raw similarity with no error-rate semantics.",
+          "enum": [
+            "not_applicable",
+            "uncalibrated",
+            "estimated_uncalibrated"
+          ]
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "value": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "missing_reason"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "missing_reason"
+          ]
+        }
+      }
+    },
+    "finding": {
+      "description": "A domain-scoped result. Each finding belongs to exactly one domain and uses only that domain's status vocabulary. There is no combined or overall verdict across domains.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "finding_id",
+        "domain",
+        "status",
+        "subject",
+        "calculation_ids"
+      ],
+      "properties": {
+        "finding_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "domain": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9_]*|x-[a-z0-9-]+\\.[a-z][a-z0-9_]*)$"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status_vocabulary": {
+          "description": "Required for extension (x-) domains: names the vocabulary and version the status is drawn from.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "statuses"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "statuses": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]*$"
+          }
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "acquisition_id": {
+              "$ref": "#/$defs/identifier"
+            },
+            "acquisition_ids": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/identifier"
+              }
+            },
+            "feature_id": {
+              "$ref": "#/$defs/portable_reference"
+            },
+            "candidate_id": {
+              "$ref": "#/$defs/portable_reference"
+            },
+            "reference_id": {
+              "$ref": "#/$defs/portable_reference"
+            },
+            "series_id": {
+              "$ref": "#/$defs/portable_reference"
+            },
+            "observation_id": {
+              "description": "Portable observation reference; semantic check binds it to a subject acquisition_id or that acquisition's native_spectrum.native_id.",
+              "$ref": "#/$defs/portable_reference"
+            }
+          }
+        },
+        "observed": {
+          "$ref": "#/$defs/quantity_map"
+        },
+        "calculated": {
+          "$ref": "#/$defs/quantity_map"
+        },
+        "scores": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/score"
+          }
+        },
+        "criteria": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "digest": {
+              "$ref": "#/$defs/content_digest"
+            },
+            "limits": {
+              "$ref": "#/$defs/quantity_map"
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "version"
+              ]
+            },
+            {
+              "required": [
+                "digest"
+              ]
+            }
+          ],
+          "description": "The acceptance criteria applied: an id plus a version, a content digest of the criteria file, or both. Limits are policy, not uncertainty."
+        },
+        "calculation_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "domain": {
+                "const": "historical_statistical_control"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "in-control",
+                  "outside-control",
+                  "not-evaluated"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "domain": {
+                "const": "method_acceptance"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "pass",
+                  "flag",
+                  "not-evaluated"
+                ]
+              }
+            },
+            "required": [
+              "criteria"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "domain": {
+                "const": "spectral_similarity"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "scored",
+                  "not_scored",
+                  "input_rejected"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "domain": {
+                "const": "spectral_similarity"
+              },
+              "status": {
+                "const": "scored"
+              }
+            },
+            "required": [
+              "domain",
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "scores"
+            ],
+            "properties": {
+              "scores": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "domain": {
+                "pattern": "^x-"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "status_vocabulary"
+            ]
+          },
+          "else": {
+            "properties": {
+              "domain": {
+                "enum": [
+                  "historical_statistical_control",
+                  "method_acceptance",
+                  "spectral_similarity"
+                ]
+              }
+            },
+            "not": {
+              "required": [
+                "status_vocabulary"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

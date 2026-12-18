@@ -1,0 +1,206 @@
+{
+  "contract": "analytical-evidence",
+  "contract_version": "1.0.0",
+  "producer": {
+    "name": "chromamcp",
+    "version": "0.0.1",
+    "source_revision": "9d97fdb3850e40d751a537aca895de89a1d324bf",
+    "distribution": null
+  },
+  "acquisitions": [
+    {
+      "acquisition_id": "inj-1",
+      "source": {
+        "digest": {
+          "algorithm": "sha256",
+          "scope": "content",
+          "hex": "3a93c334db3a082725cf828a39932a0ba5175f4f2140bfa4da7cf82db97595a6"
+        },
+        "size_bytes": 1001,
+        "format": "mzML",
+        "path": null,
+        "reader": {
+          "name": "chromamcp.io.mzml",
+          "version": "0.0.1"
+        }
+      },
+      "injection": {
+        "order": 1,
+        "role": "system_suitability",
+        "replicate_group": "sst"
+      },
+      "declared_conditions": {
+        "column": "C18 lot A",
+        "instrument_model": "declared-by-caller"
+      }
+    },
+    {
+      "acquisition_id": "inj-2",
+      "source": {
+        "digest": {
+          "algorithm": "sha256",
+          "scope": "content",
+          "hex": "d300eeaebab01daca04bd2e163445f28638e0fd456cd10ce1229782a9d0575db"
+        },
+        "size_bytes": 1002,
+        "format": "mzML",
+        "path": null,
+        "reader": {
+          "name": "chromamcp.io.mzml",
+          "version": "0.0.1"
+        }
+      },
+      "injection": {
+        "order": 2,
+        "role": "system_suitability",
+        "replicate_group": "sst"
+      },
+      "declared_conditions": {
+        "column": "C18 lot A",
+        "instrument_model": "declared-by-caller"
+      }
+    },
+    {
+      "acquisition_id": "inj-3",
+      "source": {
+        "digest": {
+          "algorithm": "sha256",
+          "scope": "content",
+          "hex": "530d1e68ec1a95b5f48800184aa91905c459c2d699e5a431db2a578091854a8a"
+        },
+        "size_bytes": 1003,
+        "format": "mzML",
+        "path": null,
+        "reader": {
+          "name": "chromamcp.io.mzml",
+          "version": "0.0.1"
+        }
+      },
+      "injection": {
+        "order": 3,
+        "role": "system_suitability",
+        "replicate_group": "sst"
+      },
+      "declared_conditions": {
+        "column": "C18 lot A",
+        "instrument_model": "declared-by-caller"
+      }
+    }
+  ],
+  "calculations": [
+    {
+      "calculation_id": "trend-1",
+      "producer": {
+        "name": "chromamcp",
+        "version": "0.0.1",
+        "source_revision": "9d97fdb3850e40d751a537aca895de89a1d324bf",
+        "distribution": null
+      },
+      "operation": "chromamcp.trend_qc",
+      "method": {
+        "id": "individuals_moving_range_3sigma",
+        "version": "1.0",
+        "formula_source": "SOURCES.md:individuals_moving_range_3sigma"
+      },
+      "parameters": {
+        "reference_period": {
+          "first_order": 1,
+          "last_order": 2
+        },
+        "metric": "symmetry_factor"
+      },
+      "inputs": [
+        {
+          "acquisition_id": "inj-1"
+        },
+        {
+          "acquisition_id": "inj-2"
+        },
+        {
+          "acquisition_id": "inj-3"
+        },
+        {
+          "external": {
+            "role": "trend_definition",
+            "digest": {
+              "algorithm": "sha256",
+              "scope": "content",
+              "hex": "4f8a9b2585a3869a39a9f34e01f126c3a8b6ccb4511f14665e197b4ac48c5bcc"
+            },
+            "size_bytes": 812,
+            "record_count": null,
+            "version": "1.0"
+          }
+        }
+      ],
+      "deterministic": true
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "inj-3-control",
+      "domain": "historical_statistical_control",
+      "status": "outside-control",
+      "reasons": [
+        "individuals_moving_range_3sigma"
+      ],
+      "subject": {
+        "acquisition_id": "inj-3",
+        "series_id": "symmetry_factor",
+        "observation_id": "inj-3"
+      },
+      "observed": {
+        "symmetry_factor": {
+          "value": 1.62,
+          "unit": "dimensionless"
+        }
+      },
+      "calculated": {
+        "upper_control_limit": {
+          "value": 1.41,
+          "unit": "dimensionless"
+        },
+        "center_line": {
+          "value": 1.18,
+          "unit": "dimensionless"
+        }
+      },
+      "calculation_ids": [
+        "trend-1"
+      ],
+      "limitations": [
+        "Two-point reference period; control limits are poorly estimated."
+      ]
+    },
+    {
+      "finding_id": "inj-3-acceptance",
+      "domain": "method_acceptance",
+      "status": "pass",
+      "reasons": [
+        "within_laboratory_limit"
+      ],
+      "subject": {
+        "acquisition_id": "inj-3",
+        "series_id": "symmetry_factor",
+        "observation_id": "inj-3"
+      },
+      "observed": {
+        "symmetry_factor": {
+          "value": 1.62,
+          "unit": "dimensionless"
+        }
+      },
+      "calculation_ids": [
+        "trend-1"
+      ]
+    }
+  ],
+  "volatile": {
+    "created_at": "2026-12-17T23:30:00+00:00"
+  },
+  "content_digest": {
+    "algorithm": "sha256",
+    "scope": "content",
+    "hex": "ef9f4f12dc2ea3000ecd55af372925cf733dd6c34424b904576834953787c27b"
+  }
+}

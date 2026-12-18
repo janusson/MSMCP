@@ -300,9 +300,12 @@ issues are research, owner policy or upstream/registry actions.
   and #144–#147, #149–#151 were integrated through the #143/#148 stack and are
   superseded; do not merge them redundantly. Their branches and commits remain
   in git history and are not deleted.
+- **Contract added after 1.1.0:** PR #152
+  (`claude/analytical-evidence-contract-v1`) adds the contract-only
+  `contracts/analytical-evidence/v1/` (schema, checker, examples) for
+  downstream integration, merged on owner instruction on 2026-12-18. No
+  emitter or consumer exists; it is not part of the 1.1.0 release.
 - **Unique unmerged work preserved (not deleted, not part of 1.1.0):**
-  - PR #152 (`claude/analytical-evidence-contract-v1`) — draft contract-only
-    proposal with no emitter/consumer;
   - PR #66 (`codex/prepublication-scientific-demo`) — older conflicting demo
     branch awaiting owner human capture;
   - local/remote `perf/library-declaration-resolution` (`a85d926`) — separate

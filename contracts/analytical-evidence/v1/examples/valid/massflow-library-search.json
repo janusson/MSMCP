@@ -1,0 +1,162 @@
+{
+  "contract": "analytical-evidence",
+  "contract_version": "1.0.0",
+  "producer": {
+    "name": "massflow",
+    "version": "0.1.0",
+    "source_revision": "052ec45",
+    "distribution": "massflow"
+  },
+  "acquisitions": [
+    {
+      "acquisition_id": "query-q17",
+      "source": {
+        "digest": {
+          "algorithm": "sha256",
+          "scope": "content",
+          "hex": "5dc0d57346efd9af32c960526a44d02b6a17e3c47c70b5830d27c71aef32dcdf"
+        },
+        "size_bytes": 52011,
+        "format": "MGF",
+        "path": null,
+        "reader": {
+          "name": "MassFlow.io",
+          "version": "0.1.0"
+        }
+      },
+      "native_spectrum": {
+        "native_id": "q17",
+        "index": 16,
+        "ms_level": 2,
+        "polarity": "positive",
+        "retention_time": {
+          "value": 312.4,
+          "unit": "s",
+          "source": {
+            "value": 312.4,
+            "unit": "s",
+            "unit_label": "RTINSECONDS",
+            "conversion_factor": 1
+          }
+        }
+      }
+    }
+  ],
+  "calculations": [
+    {
+      "calculation_id": "search-1",
+      "producer": {
+        "name": "massflow",
+        "version": "0.1.0",
+        "source_revision": "052ec45",
+        "distribution": "massflow"
+      },
+      "operation": "massflow.library_search",
+      "method": {
+        "id": "modified_cosine",
+        "version": "matchms-0.33",
+        "formula_source": null
+      },
+      "parameters": {
+        "fragment_tolerance": {
+          "value": 0.01,
+          "unit": "Da"
+        },
+        "precursor_consistency_policy": {
+          "value": 5,
+          "unit": "ppm"
+        },
+        "search_semantics": "identity"
+      },
+      "inputs": [
+        {
+          "acquisition_id": "query-q17"
+        },
+        {
+          "external": {
+            "role": "reference_library",
+            "digest": {
+              "algorithm": "sha256",
+              "scope": "content",
+              "hex": "30d1a93b7b9e46635115db9e1266344a4bc2ed38af1c99f4e4bef37a51ea8b09"
+            },
+            "size_bytes": 1204331,
+            "record_count": 1983,
+            "version": null
+          }
+        }
+      ],
+      "environment": {
+        "matchms": "0.33.1"
+      },
+      "deterministic": true
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "q17-rank1",
+      "domain": "spectral_similarity",
+      "status": "scored",
+      "subject": {
+        "acquisition_id": "query-q17",
+        "feature_id": "q17",
+        "candidate_id": "rank-1",
+        "reference_id": "MSBNK-EXAMPLE-000001"
+      },
+      "observed": {
+        "precursor_mz": {
+          "value": 195.0877,
+          "unit": "m/z"
+        }
+      },
+      "calculated": {
+        "precursor_error": {
+          "value": 0.4,
+          "unit": "ppm"
+        },
+        "matched_peaks": {
+          "value": 9,
+          "unit": "count"
+        }
+      },
+      "scores": [
+        {
+          "name": "modified_cosine",
+          "value": 0.87,
+          "scorer": {
+            "name": "MassFlow.similarity",
+            "version": "0.1.0"
+          },
+          "calibration_status": "not_applicable",
+          "rank": 1
+        },
+        {
+          "name": "confidence_q_value",
+          "value": null,
+          "missing_reason": "not_reported",
+          "scorer": {
+            "name": "MassFlow.confidence",
+            "version": "0.1.0"
+          },
+          "calibration_status": "estimated_uncalibrated",
+          "rank": null
+        }
+      ],
+      "calculation_ids": [
+        "search-1"
+      ],
+      "limitations": [
+        "Similarity is not identity.",
+        "No calibrated error rate is available for this search."
+      ]
+    }
+  ],
+  "volatile": {
+    "created_at": "2026-12-17T23:30:00+00:00"
+  },
+  "content_digest": {
+    "algorithm": "sha256",
+    "scope": "content",
+    "hex": "9da45939d8fbe172449f6c58ff411ce12379e019d7b1f9952b2656baa6c61bca"
+  }
+}
