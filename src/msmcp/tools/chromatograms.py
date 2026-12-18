@@ -135,7 +135,12 @@ class ChromatogramToolResult(BaseModel):
 def register_tools(mcp: Any) -> None:
     @mcp.tool(
         title="Extract scan-level chromatograms",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
     )
     def extract_chromatograms(
         file_path: Annotated[

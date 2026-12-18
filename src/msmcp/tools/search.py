@@ -33,8 +33,8 @@ import logging
 import math
 import os
 import random
+import re
 import sqlite3
-import uuid
 import zlib
 from collections import OrderedDict
 from collections.abc import Iterator
@@ -43,7 +43,6 @@ from pathlib import Path
 from typing import Annotated, Any, Final, Literal
 
 import numpy as np
-from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, model_validator
 
@@ -57,6 +56,7 @@ from msmcp.errors import (
     UnsupportedSearchMSLevelError,
 )
 from msmcp.execution import (
+    JobExecutor,
     JobStatusSnapshot,
     LocalAsyncExecutor,
     UnknownJobError,
@@ -86,6 +86,7 @@ from msmcp.models.scoring import (
     _validate_peak_list as _validate_score_peak_list,
 )
 from msmcp.mzml import Spectrum
+from msmcp.protocol import ErrorCode, ProtocolError
 from msmcp.provenance import ModelInfo, Provenance, SourceRef, provenance_for
 from msmcp.reporting import UNTRUSTED_DATA_NOTE, escape_inline, escape_table_cell
 from msmcp.state import store as reference_store
@@ -94,6 +95,8 @@ from msmcp.state.pointers import ReferenceKindError
 logger = logging.getLogger("msmcp.tools.search")
 
 ScoringMethod = Literal["classical", "dreams", "lsm-ms2"]
+JOB_ID_PATTERN = r"^[0-9a-f]{32}$"
+REFERENCE_PATTERN = r"^ptr:[a-z-]+:[A-Za-z0-9_-]+$"
 
 
 # ======================================================================
@@ -113,7 +116,7 @@ class SearchInput(BaseModel):
     """
 
     experimental_file: str | None = None
-    spectrum_reference: str | None = None
+    spectrum_reference: str | None = Field(default=None, pattern=REFERENCE_PATTERN)
     database_file: str = Field(..., min_length=1)
     scoring_method: ScoringMethod = "classical"
     chunk_size: int = Field(default=2000, ge=100, le=10000)
@@ -207,7 +210,7 @@ class QueryContext:
 class StatusInput(BaseModel):
     """Validated input for check_search_status and cancel_search."""
 
-    job_id: str = Field(..., min_length=1)
+    job_id: str = Field(..., pattern=JOB_ID_PATTERN)
 
 
 class PollInput(BaseModel):
@@ -217,7 +220,7 @@ class PollInput(BaseModel):
     the report is delivered once, and ``full_report`` re-requests it.
     """
 
-    job_id: str = Field(..., min_length=1)
+    job_id: str = Field(..., pattern=JOB_ID_PATTERN)
     full_report: bool = False
 
 
@@ -1580,13 +1583,43 @@ def _search_provenance(
 # ======================================================================
 # Execution
 # ======================================================================
-_EXECUTOR = LocalAsyncExecutor()
+def _default_executor() -> JobExecutor:
+    """Build the process-wide executor selected by the environment.
+
+    The zero-infrastructure in-process executor remains the default.  Setting
+    ``MSMCP_JOB_DB`` to a local path opts into the optional SQLite record store
+    so settled jobs survive a server restart; interrupted work is reported as
+    failed and is never silently resumed.
+    """
+    db_path = os.environ.get("MSMCP_JOB_DB")
+    if db_path:
+        from msmcp.execution.sqlite_executor import SqliteJobExecutor
+
+        return SqliteJobExecutor(db_path)
+    return LocalAsyncExecutor()
+
+
+_EXECUTOR: JobExecutor = _default_executor()
 """The process-wide executor that runs library searches.
 
 Only the :class:`~msmcp.execution.executor.JobExecutor` interface is used, so
 this can be swapped for a process-based or orchestrated implementation without
 touching the tools below.
 """
+
+
+def get_executor() -> JobExecutor:
+    """Return the executor currently configured for library searches."""
+    return _EXECUTOR
+
+
+def set_executor(executor: JobExecutor) -> None:
+    """Replace the executor used for library searches (tests/embedding)."""
+    if not isinstance(executor, JobExecutor):
+        raise TypeError("executor must be a JobExecutor")
+    global _EXECUTOR
+    _EXECUTOR = executor
+
 
 _TERMINAL = frozenset({"completed", "failed", "cancelled"})
 
@@ -1751,11 +1784,7 @@ def _status_lines(snapshot: JobStatusSnapshot, job_id: str) -> str:
 
 def _valid_job_id(job_id: str) -> bool:
     """Whether *job_id* is syntactically a job identifier this server issues."""
-    try:
-        uuid.UUID(job_id)
-    except ValueError:
-        return False
-    return True
+    return re.fullmatch(JOB_ID_PATTERN, job_id) is not None
 
 
 # ======================================================================
@@ -1769,7 +1798,12 @@ def register_tools(mcp: Any) -> None:
     # ------------------------------------------------------------------
     @mcp.tool(
         title="Search a spectral library (async)",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=True,
+        ),
     )
     async def search_library(
         database_file: Annotated[
@@ -1807,17 +1841,21 @@ def register_tools(mcp: Any) -> None:
         spectrum_reference: Annotated[
             str | None,
             Field(
-                description="A spectrum reference from load_spectrum, used as "
-                "the query instead of a file path.  Provide this or "
-                "experimental_file, not both.",
+                pattern=REFERENCE_PATTERN,
+                description="A spectrum reference from load_spectrum of the "
+                "form 'ptr:<kind>:<id>', used as the query instead of a file "
+                "path.  Provide this or experimental_file, not both.",
             ),
         ] = None,
         scoring_method: Annotated[
             ScoringMethod,
             Field(
-                description="'classical' is greedy peak matching; 'dreams' and "
-                "'lsm-ms2' are real foundation-model embeddings, which need the "
-                "optional ML backend installed or the job fails.",
+                description="'classical' is greedy peak matching and never "
+                "uses the network; 'dreams' and 'lsm-ms2' are real "
+                "foundation-model embeddings that need the optional ML backend "
+                "installed or the job fails. The optional model backends may "
+                "download weights on first use unless pre-provisioned locally "
+                "(MSMCP_DREAMS_CKPT / MSMCP_LSM_MS2_CKPT).",
             ),
         ] = "classical",
         chunk_size: Annotated[
@@ -1890,6 +1928,12 @@ def register_tools(mcp: Any) -> None:
         baseline-corrected peaks are rejected, not clipped or scored as cosine
         similarity.
 
+        Classical scoring is fully offline. The optional `dreams` and `lsm-ms2`
+        embedding backends may access the network on first use to download
+        model weights; set MSMCP_DREAMS_CKPT / MSMCP_LSM_MS2_CKPT to local
+        checkpoints for offline inference, otherwise the job fails with an
+        actionable error.
+
         Returns immediately with a job ID, because the scan takes far longer
         than a request timeout.  Poll `check_search_status` with that ID to
         collect the report.  This tool does not return results directly.
@@ -1919,12 +1963,21 @@ def register_tools(mcp: Any) -> None:
                     if configured not in ("", LIBRARY_FALLBACK_REFUSE)
                     else ""
                 )
-                raise ToolError(
+                raise ProtocolError(
+                    ErrorCode.UNSUPPORTED_FORMAT,
                     "The input is not a spectral library MSMCP can read, "
                     "so the search was not run. "
                     "Use MSP (.msp, .msp.gz), MGF (.mgf, .mgf.gz), or SQLite "
                     "(.sqlite, .db). For the labelled demonstration library, set "
-                    f"{ENV_LIBRARY_FALLBACK}={LIBRARY_FALLBACK_SYNTHETIC}.{opt_in_hint}"
+                    f"{ENV_LIBRARY_FALLBACK}={LIBRARY_FALLBACK_SYNTHETIC}."
+                    f"{opt_in_hint}",
+                    recovery=(
+                        "Provide a supported library file, or set "
+                        f"{ENV_LIBRARY_FALLBACK}={LIBRARY_FALLBACK_SYNTHETIC} "
+                        "to use the labelled synthetic demonstration library."
+                    ),
+                    category="unsupported_operation",
+                    field_paths=("database_file",),
                 ) from exc
 
         # Resolve real query data *before* dispatch, so a bad reference or an
@@ -1973,7 +2026,25 @@ def register_tools(mcp: Any) -> None:
 
         # Cosine scoring requires finite m/z/intensities and non-negative
         # intensities. Refuse an invalid real query before scheduling a job.
-        _validate_score_peak_list(exp_peaks, "query")
+        try:
+            _validate_score_peak_list(exp_peaks, "query")
+        except ValueError as exc:
+            raise ProtocolError(
+                ErrorCode.INVALID_PEAK,
+                "The query spectrum contains peak coordinates outside the "
+                "scoring domain.",
+                recovery=(
+                    "Use a query spectrum with finite positive m/z values and "
+                    "finite non-negative intensities, or check the source file."
+                ),
+                field_paths=(
+                    (
+                        "spectrum_reference"
+                        if validated.spectrum_reference is not None
+                        else "experimental_file"
+                    ),
+                ),
+            ) from exc
 
         # Validate the library before dispatch — not just its path.  Resolving
         # it (allowed root, size, readability) makes an out-of-root or missing
@@ -2054,14 +2125,21 @@ def register_tools(mcp: Any) -> None:
     # ------------------------------------------------------------------
     @mcp.tool(
         title="Check search status",
-        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+        annotations=ToolAnnotations(
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=False,
+            open_world_hint=False,
+        ),
     )
     async def check_search_status(
         job_id: Annotated[
             str,
             Field(
                 min_length=1,
-                description="The job ID returned by search_library.",
+                pattern=JOB_ID_PATTERN,
+                description="The 32-character lowercase hexadecimal job ID "
+                "returned by search_library.",
             ),
         ],
         full_report: Annotated[
@@ -2094,16 +2172,29 @@ def register_tools(mcp: Any) -> None:
         _ = PollInput(job_id=job_id, full_report=full_report)
 
         if not _valid_job_id(job_id):
-            return (
-                "❓ **Unknown Job**\n\n"
-                "The supplied ID is not a valid job ID (expected a 32-character "
-                "hex UUID).  Double-check the job ID returned by "
-                "`search_library`."
+            raise ProtocolError(
+                ErrorCode.INVALID_ARGUMENT,
+                "The supplied job_id is not a valid job identifier.",
+                recovery=(
+                    "Use the 32-character lowercase hexadecimal job ID returned "
+                    "by search_library."
+                ),
+                field_paths=("job_id",),
             )
 
         try:
             snapshot = _EXECUTOR.status(job_id)
         except UnknownJobError:
+            if getattr(_EXECUTOR, "durable", False):
+                return (
+                    f"❌ **Failed (not found)** — no search job `{job_id}` exists "
+                    f"in the durable job store.\n\n"
+                    f"It may never have been submitted, may have been forgotten, "
+                    f"or its retention period expired.  A job interrupted by a "
+                    f"server restart is reported as `failed` with an explicit "
+                    f"not-resumed message; if this ID is absent, re-dispatch it "
+                    f"with `search_library`."
+                )
             return (
                 f"❌ **Failed (not found)** — no search job `{job_id}` exists "
                 f"in this server process.\n\n"
@@ -2121,7 +2212,15 @@ def register_tools(mcp: Any) -> None:
         if outcome.status == "completed":
             payload = outcome.value
             if payload is None or payload.report is None:
-                return "ERROR: job completed without a report."
+                raise ProtocolError(
+                    ErrorCode.EXECUTION_FAILED,
+                    "The search job completed without returning a report.",
+                    recovery=(
+                        "Retry the search with search_library; check the server "
+                        "log if the failure persists."
+                    ),
+                    category="execution_failure",
+                )
             first_delivery = _claim_report(job_id)
             if full_report or first_delivery:
                 logger.info(
@@ -2163,7 +2262,10 @@ def register_tools(mcp: Any) -> None:
     @mcp.tool(
         title="Cancel a search",
         annotations=ToolAnnotations(
-            read_only_hint=False, idempotent_hint=True, open_world_hint=False
+            read_only_hint=False,
+            destructive_hint=True,
+            idempotent_hint=True,
+            open_world_hint=False,
         ),
     )
     async def cancel_search(
@@ -2171,7 +2273,9 @@ def register_tools(mcp: Any) -> None:
             str,
             Field(
                 min_length=1,
-                description="The job ID returned by search_library.",
+                pattern=JOB_ID_PATTERN,
+                description="The 32-character lowercase hexadecimal job ID "
+                "returned by search_library.",
             ),
         ],
     ) -> str:
@@ -2188,10 +2292,14 @@ def register_tools(mcp: Any) -> None:
         _ = StatusInput(job_id=job_id)
 
         if not _valid_job_id(job_id):
-            return (
-                "❓ **Unknown Job**\n\n"
-                "The supplied ID is not a valid job ID (expected a 32-character "
-                "hex UUID)."
+            raise ProtocolError(
+                ErrorCode.INVALID_ARGUMENT,
+                "The supplied job_id is not a valid job identifier.",
+                recovery=(
+                    "Use the 32-character lowercase hexadecimal job ID returned "
+                    "by search_library."
+                ),
+                field_paths=("job_id",),
             )
 
         try:

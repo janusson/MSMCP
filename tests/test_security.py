@@ -12,6 +12,7 @@ import pytest
 from msmcp.errors import InaccessiblePathError
 from msmcp.security import (
     DEFAULT_MAX_FILE_SIZE_BYTES,
+    DEFAULT_MAX_IMZML_PIXELS,
     DEFAULT_MAX_SPECTRA,
     FileSizeExceededError,
     PathEscapeError,
@@ -345,16 +346,19 @@ class TestPolicy:
         policy = SecurityPolicy(allowed_root=tmp_path)
         assert policy.max_file_size_bytes == DEFAULT_MAX_FILE_SIZE_BYTES
         assert policy.max_spectra == DEFAULT_MAX_SPECTRA
+        assert policy.max_imzml_pixels == DEFAULT_MAX_IMZML_PIXELS
 
     def test_from_env(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("MSMCP_ALLOWED_ROOT", str(tmp_path))
         monkeypatch.setenv("MSMCP_MAX_FILE_SIZE_BYTES", "1024")
         monkeypatch.setenv("MSMCP_MAX_SPECTRA", "42")
+        monkeypatch.setenv("MSMCP_MAX_IMZML_PIXELS", "128")
 
         policy = SecurityPolicy.from_env()
         assert policy.allowed_root == tmp_path.resolve()
         assert policy.max_file_size_bytes == 1024
         assert policy.max_spectra == 42
+        assert policy.max_imzml_pixels == 128
 
     def test_from_env_overrides_take_precedence(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -368,5 +372,13 @@ class TestPolicy:
         self, monkeypatch: pytest.MonkeyPatch, raw: str
     ) -> None:
         monkeypatch.setenv("MSMCP_MAX_FILE_SIZE_BYTES", raw)
+        with pytest.raises(ValueError):
+            SecurityPolicy.from_env()
+
+    @pytest.mark.parametrize("raw", ["abc", "-1", "0"])
+    def test_from_env_rejects_invalid_imzml_pixel_ceiling(
+        self, monkeypatch: pytest.MonkeyPatch, raw: str
+    ) -> None:
+        monkeypatch.setenv("MSMCP_MAX_IMZML_PIXELS", raw)
         with pytest.raises(ValueError):
             SecurityPolicy.from_env()

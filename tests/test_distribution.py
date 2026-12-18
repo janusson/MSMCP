@@ -106,3 +106,33 @@ def test_console_script_points_at_real_server_main() -> None:
     assert len(entry_points) == 1
     assert entry_points[0].value == "msmcp.server:main"
     assert callable(entry_points[0].load())
+
+
+def test_package_metadata_declares_mit_licence() -> None:
+    bundle = _pyproject()
+    assert bundle["project"]["license"] == "MIT"
+    assert "LICENSE" in bundle["project"]["license-files"]
+    assert (ROOT / "LICENSE").is_file()
+    assert "MIT License" in (ROOT / "LICENSE").read_text(encoding="utf-8")
+
+
+def test_dockerfile_declares_hardened_non_root_runtime() -> None:
+    text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert re.search(r"^FROM \S+@sha256:[0-9a-f]{64}$", text, re.MULTILINE)
+    assert "RUN uv sync --frozen --no-dev" in text
+    assert "chmod -R a-w /app" in text
+    assert "USER 10001:10001" in text
+    assert not re.search(r"^USER\s+(?:root|0)(?::|$)", text, re.MULTILINE)
+    assert 'ENTRYPOINT ["/app/.venv/bin/msmcp"]' in text
+    assert '"uv", "run"' not in text
+    assert "UV_NO_SYNC=1" in text
+    assert "MSMCP_ALLOWED_ROOT=/data" in text
+
+
+def test_container_qualification_script_covers_hardened_runtime() -> None:
+    text = (ROOT / "validation" / "container_qualification.py").read_text(
+        encoding="utf-8"
+    )
+    for flag in ("--read-only", "--network", "none", "--cap-drop", "ALL"):
+        assert flag in text
+    assert "no-new-privileges" in text

@@ -1099,6 +1099,331 @@ def test_obsolete_psi_ms_dissociation_term_is_not_classified_as_method(
     assert activation_summary(record) == "unknown"
 
 
+def test_real_qc_calculator_preserves_groups_overrides_unlinked_settings_and_refs() -> (
+    None
+):
+    path = DATA / "qc-calculator.mzML"
+    assert (
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        == "711ac14b666f14817c208bd4d39b738e96ac827574c4639d8f8f6eebbfde9c83"
+    )
+    spectra = list(mzml.iter_spectra(path))
+    assert [spectrum.index for spectrum in spectra] == [0, 1, 2, 3]
+    first = spectra[0].acquisition
+    assert isinstance(first, InstrumentContext)
+    assert first.run_id == "Experiment_x0020_1"
+    assert [t.accession for t in first.spectrum_terms] == ["MS:1000130", "MS:1000511"]
+    assert first.spectrum_terms[0].group_ref == "CommonMS1SpectrumParams"
+    assert [t.accession for t in first.scan_list_terms] == ["MS:1000795"]
+    scan = first.scans[0]
+    assert scan.configuration_ref == "LCQ_x0020_Deca"
+    assert scan.reference_source == "scan"
+    assert [t.accession for t in scan.terms] == ["MS:1000016"]
+    assert [t.accession for t in scan.other_terms] == ["MS:1000512", "MS:1000616"]
+    assert [t.accession for t in scan.scan_windows[0]] == ["MS:1000501", "MS:1000500"]
+    config = scan.configuration
+    assert config is not None
+    # Header scanSettingsList exists in this real file but is not referenced by
+    # the configuration; it must not be silently attached.
+    assert config.scan_settings_ref is None
+    assert config.scan_settings is None
+    assert [c.kind for c in config.components] == ["source", "analyzer", "detector"]
+    assert [c.order for c in config.components] == ["1", "2", "3"]
+
+    ms2 = spectra[1]
+    assert ms2.index == 1
+    acq = ms2.acquisition
+    assert isinstance(acq, InstrumentContext)
+    assert acq.spectrum_terms[0].group_ref == "CommonMS2SpectrumParams"
+    precursor = acq.precursors[0]
+    assert precursor.spectrum_ref == "scan=19"
+    assert precursor.collision_energy_ev.value == 35
+    assert precursor.derived_isolation_bounds_mz == pytest.approx((444.8, 445.8))
+    assert [
+        (index, [t.accession for t in terms])
+        for index, terms in precursor.selected_ion_other_terms
+    ] == [(0, ["MS:1000042"])]
+    assert activation_summary(acq) == "CID, collision energy 35 eV"
+
+    # Spectrum index 2 has no explicit scan configuration ref and no scan CV
+    # terms; it still inherits the run default and offsets the empty scan.
+    third = spectra[2].acquisition
+    assert isinstance(third, InstrumentContext)
+    assert third.scans[0].reference_source == "run"
+    assert third.scans[0].terms == ()
+    assert third.scans[0].configuration is not None
+
+    fourth = spectra[3].acquisition
+    assert isinstance(fourth, InstrumentContext)
+    assert fourth.source_file_ref == "tiny.wiff"
+    assert fourth.data_processing_ref is None
+    assert fourth.scans[0].other_terms[0].accession == "MS:1000512"
+
+
+def test_real_ms2_spectra_preserve_spectrum_provenance_refs_and_windows() -> None:
+    path = DATA / "ms2-spectra.mzML"
+    assert (
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        == "2e77719f0f9f4ef039016579ba47b56d54dd949f0e9b1e3f8af539f0ea97175c"
+    )
+    spectra = list(mzml.iter_spectra(path))
+    assert len(spectra) == 20
+    for index, spectrum in enumerate(spectra):
+        acq = spectrum.acquisition
+        assert isinstance(acq, InstrumentContext)
+        assert acq.native_id == f"spectrum={index}"
+        # Each spectrum came from a different source file in the merged fixture.
+        assert acq.source_file_ref == f"sf_sp_{index}"
+        assert acq.data_processing_ref == "dp_sp_0"
+        scan = acq.scans[0]
+        assert scan.reference_source == "run"
+        assert len(scan.scan_windows) == 1
+        window = {t.accession: t for t in scan.scan_windows[0]}
+        assert window["MS:1000501"].unit_accession == "MS:1000040"
+        precursor = acq.precursors[0]
+        activation = {t.accession: t for t in precursor.activation}
+        assert activation["MS:1000422"].value is None
+        assert activation["MS:1000509"].value == "28"
+        assert activation["MS:1000509"].unit_accession == "UO:0000266"
+        assert precursor.collision_energy_ev.status == "unknown"
+        assert precursor.collision_energy_ev.value is None
+        assert acq.to_dict()["source_file_ref"] == f"sf_sp_{index}"
+        assert acq.to_dict()["data_processing_ref"] == "dp_sp_0"
+
+    first = spectra[0].acquisition
+    assert isinstance(first, InstrumentContext)
+    assert activation_summary(first) == "beam-type CID, collision energy unknown"
+    isolation = {t.accession: t for t in first.precursors[0].isolation_window}
+    assert isolation["MS:1000827"].value == "678.284423828125"
+    assert isolation["MS:1000828"].value == "677.485156238079"
+    assert isolation["MS:1000829"].value == "679.085156261921"
+    # Preserve source offsets verbatim; do not reinterpret them.
+    assert first.precursors[0].derived_isolation_bounds_mz == pytest.approx(
+        (
+            678.284423828125 - 677.485156238079,
+            678.284423828125 + 679.085156261921,
+        )
+    )
+
+
+def test_real_precursor_purity_components_and_activation_fixture() -> None:
+    path = DATA / "precursor-purity.mzML"
+    assert (
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        == "2f5a1a3590bb5e261d3055041a55cf3888270028d76a1fbf898c9beb78181b44"
+    )
+    spectra = list(mzml.iter_spectra(path))
+    assert len(spectra) == 7
+    first = spectra[0].acquisition
+    assert isinstance(first, InstrumentContext)
+    assert first.data_processing_ref == "dp_sp_0"
+    config = first.scans[0].configuration
+    assert config is not None
+    assert config.id == "ic_0"
+    assert [t.accession for t in config.terms] == ["MS:1001911", "MS:1000529"]
+    assert [c.kind for c in config.components] == [
+        "source",
+        "analyzer",
+        "analyzer",
+        "detector",
+    ]
+    assert [c.order for c in config.components] == ["1", "2", "3", "4"]
+    assert {t.accession for t in config.components[1].terms} >= {
+        "MS:1000014",
+        "MS:1000081",
+    }
+    assert {t.accession for t in config.components[2].terms} >= {
+        "MS:1000014",
+        "MS:1000484",
+    }
+    assert {t.accession for t in config.components[3].terms} >= {
+        "MS:1000028",
+        "MS:1000624",
+    }
+
+    second = spectra[1].acquisition
+    assert isinstance(second, InstrumentContext)
+    precursor = second.precursors[0]
+    assert precursor.collision_energy_ev.value == 50
+    assert precursor.normalized_collision_energy_percent.status == "unknown"
+    assert precursor.derived_isolation_bounds_mz == pytest.approx(
+        (769.393789466471 - 0.25, 769.393789466471 + 0.25)
+    )
+    assert activation_summary(second) == "beam-type CID, collision energy 50 eV"
+    assert [
+        (index, [t.accession for t in terms])
+        for index, terms in precursor.selected_ion_other_terms
+    ] == [(0, ["MS:1000042"])]
+
+
+def test_real_sage_adapter_resolves_group_and_preserves_external_precursor_ref() -> (
+    None
+):
+    path = DATA / "sage-adapter.mzML"
+    assert (
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        == "895039fe6b1842f29819828fae9984cf3f7545ba4b1181cada805fcb145ff9e3"
+    )
+    spectrum = next(mzml.iter_spectra(path))
+    acq = spectrum.acquisition
+    assert isinstance(acq, InstrumentContext)
+    assert acq.native_id == "controllerType=0 controllerNumber=1 scan=30069"
+    assert acq.run_id == "b1906_293T_proteinID_01A_QE3_122212"
+    assert acq.unresolved_groups == ()
+    assert acq.unresolved_references == ()
+    scan = acq.scans[0]
+    config = scan.configuration
+    assert config is not None and config.id == "IC1"
+    assert [(t.accession, t.group_ref) for t in config.terms] == [
+        ("MS:1001911", "CommonInstrumentParams"),
+        ("MS:1000529", "CommonInstrumentParams"),
+    ]
+    assert [t.value for t in config.terms] == ["", "Exactive Series slot #1"]
+    assert [c.kind for c in config.components] == [
+        "source",
+        "analyzer",
+        "analyzer",
+        "detector",
+    ]
+    assert [t.accession for t in scan.other_terms] == [
+        "MS:1000512",
+        "MS:1000616",
+        "MS:1000927",
+    ]
+    assert [t.accession for t in scan.scan_windows[0]] == ["MS:1000501", "MS:1000500"]
+    precursor = acq.precursors[0]
+    # The referenced survey scan is not present in this one-spectrum fixture; the
+    # identifier is preserved as an identifier, not dereferenced or defaulted.
+    assert precursor.spectrum_ref == "controllerType=0 controllerNumber=1 scan=30068"
+    assert [t.value for t in precursor.selected_ions[0]] == [
+        "643.034396630915",
+        "3",
+    ]
+    assert precursor.collision_energy_ev.value == 25
+    assert precursor.derived_isolation_bounds_mz == pytest.approx(
+        (643.368408203125 - 1.0, 643.368408203125 + 1.0)
+    )
+
+
+def test_real_multiple_precursors_and_external_scan_refs_preserve_order() -> None:
+    path = DATA / "multiple-precursors.mzML"
+    assert (
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        == "ca105478cb7941c14680ccb3e9d9fe97480b96104c7b946268f622d2bcc54a91"
+    )
+    spectra = list(mzml.iter_spectra(path))
+    assert len(spectra) == 6
+    first = spectra[0].acquisition
+    assert isinstance(first, InstrumentContext)
+    assert first.data_processing_ref == "dp_sp_0"
+    assert first.scans[0].external_spectrum_id is None
+    assert first.precursors == ()
+
+    multi = spectra[1].acquisition
+    assert isinstance(multi, InstrumentContext)
+    assert multi.source_file_ref is None
+    assert [scan.external_spectrum_id for scan in multi.scans] == ["501", "502"]
+    assert [len(p.selected_ions) for p in multi.precursors] == [1, 1]
+    assert [p.selected_ions[0][0].value for p in multi.precursors] == ["1.2", "2.2"]
+    assert [p.selected_ions[0][1].value for p in multi.precursors] == ["2", "3"]
+    assert [p.derived_isolation_bounds_mz for p in multi.precursors] == [
+        pytest.approx((1.2, 1.2)),
+        pytest.approx((2.2, 2.2)),
+    ]
+    # Both precursors carry generic activation energy 3.4/4.4 eV, which must not
+    # become a typed collision energy; method declarations remain source terms.
+    assert [
+        [(t.accession, t.value) for t in p.activation] for p in multi.precursors
+    ] == [
+        [("MS:1000509", "3.4"), ("MS:1000133", None)],
+        [("MS:1000509", "4.4"), ("MS:1000044", None)],
+    ]
+    assert all(p.collision_energy_ev.status == "unknown" for p in multi.precursors)
+    assert all(
+        p.normalized_collision_energy_percent.status == "unknown"
+        for p in multi.precursors
+    )
+
+    etd = spectra[3].acquisition
+    assert isinstance(etd, InstrumentContext)
+    assert [scan.external_spectrum_id for scan in etd.scans] == ["501", "502"]
+    assert [t.accession for t in etd.precursors[0].activation] == [
+        "MS:1000509",
+        "MS:1000598",
+    ]
+    assert [t.accession for t in etd.precursors[1].activation] == [
+        "MS:1000509",
+        "MS:1000133",
+    ]
+    fifth = spectra[5].acquisition
+    assert isinstance(fifth, InstrumentContext)
+    assert [t.accession for t in fifth.precursors[1].activation][-1] == "MS:1000136"
+
+
+def test_source_file_and_data_processing_refs_reach_provenance(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    io_tools: dict[str, Callable[..., Any]],
+) -> None:
+    for module in (io, ingest, security):
+        monkeypatch.setattr(
+            module, "DEFAULT_POLICY", security.SecurityPolicy(allowed_root=tmp_path)
+        )
+    path = tmp_path / "ms2.mzML"
+    path.write_bytes((DATA / "ms2-spectra.mzML").read_bytes())
+    loaded = io_tools["load_spectrum"](str(path))
+    record = json.loads(loaded.model_dump_json())["provenance"]["source_acquisition"]
+    assert record["source_file_ref"] == "sf_sp_0"
+    assert record["data_processing_ref"] == "dp_sp_0"
+    assert record["precursors"][0]["activation"][0]["accession"] == "MS:1000509"
+
+
+def test_acquisition_fidelity_receipt_matches_fixture_digests() -> None:
+    receipt = json.loads(
+        (
+            DATA.parents[2] / "validation" / "issue16-acquisition-fidelity.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert receipt["schema"] == "msmcp.issue16_acquisition_fidelity.v1"
+    assert receipt["checks_passed"] is True
+    fixtures = {entry["local_name"]: entry for entry in receipt["fixtures"]}
+    assert len(fixtures) == 8
+    for name, entry in fixtures.items():
+        path = DATA / name
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == entry["sha256"]
+        assert entry["checks_passed"] is True
+        assert entry["mismatches"] == []
+        assert entry["license"].startswith("BSD-3-Clause")
+    assert (
+        fixtures["multiple-precursors.mzML"]["oracle_raw_declaration_counts"][
+            "precursor_spectrum_refs"
+        ]
+        == 0
+    )
+    assert (
+        fixtures["sage-adapter.mzML"]["oracle_raw_declaration_counts"][
+            "precursor_spectrum_refs"
+        ]
+        == 1
+    )
+    assert (
+        fixtures["qc-calculator.mzML"]["oracle_raw_declaration_counts"][
+            "referenceableParamGroup"
+        ]
+        == 2
+    )
+    assert (
+        fixtures["qc-calculator.mzML"]["oracle_raw_declaration_counts"]["scanSettings"]
+        == 1
+    )
+    assert (
+        fixtures["qc-calculator.mzML"]["oracle_raw_declaration_counts"][
+            "config_scan_settings_refs"
+        ]
+        == 0
+    )
+
+
 def test_instrument_model_does_not_supply_activation_or_energy(tmp_path: Path) -> None:
     tree = ET.parse(LET7)
     activation = tree.find(".//{*}activation")

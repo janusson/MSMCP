@@ -4,12 +4,19 @@ This document describes what MSMCP is, what it is not, and how the pieces fit
 together. It is the reference for deciding whether a change belongs in the
 released version, in an optional capability, or outside the project for now.
 
-`1.0.3` is the current release (published on PyPI on 2026-12-17). The `1.0.0`
-acceptance criteria are met below. The tree also prepares the next `1.0.4`
-registry-ready package candidate; see [`docs/distribution.md`](docs/distribution.md).
-`v1.1` is the next milestone: its criteria are at the end of this document, and
+`1.1.0` is the current published release (PyPI and GitHub Release, 2026-12-17;
+tag `1.1.0` at commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`). It integrates
+the qualified v1.1 scope plus the protocol/security/distribution hardening
+pass. The `1.0.0` acceptance criteria are met below. The validated MCP Registry
+manifest is in the released tree; the public registry entry awaits owner
+interactive publication. See [`docs/distribution.md`](docs/distribution.md),
+[`docs/registry-publication-1.1.0.md`](docs/registry-publication-1.1.0.md) and
+`RELEASE_READINESS.md`. `v1.1` criteria are at the end of this document, and
 its narrative — why the milestone exists and what is deliberately excluded — is
-in [`docs/roadmap.md`](docs/roadmap.md).
+in [`docs/roadmap.md`](docs/roadmap.md). The project is now maintained
+infrastructure under feature freeze: correctness, security, compatibility and
+concrete downstream integration needs only; no new feature development or
+research is in scope.
 
 ## The product in one sentence
 
@@ -126,7 +133,7 @@ format coverage (see [`docs/roadmap.md`](docs/roadmap.md)).
 | Instrument-class defaults | `instruments.py` | every experimental threshold, its default per instrument class, and the provenance of each default (in `1.0.2`) |
 | Server-side data references | `state/pointers.py`, `state/store.py` | payloads never cross MCP/JSON |
 | Provenance / reproducibility | `provenance.py` | structured, immutable, JSON-safe |
-| Asynchronous execution | `execution/executor.py`, `tools/search.py` | pluggable; local asyncio implementation |
+| Asynchronous execution | `execution/executor.py`, `execution/sqlite_executor.py`, `tools/search.py` | pluggable; default local asyncio, optional local SQLite durable records |
 | Resource and security limits | `security.py`, `state/store.py`, `execution/executor.py` | filesystem root, file size, spectrum count, reference count/bytes, job concurrency |
 | Clean static analysis | `pyproject.toml` | ruff + mypy + basedpyright, no suppressions except the notebook `E402` |
 
@@ -156,8 +163,10 @@ Neither is required for the core server to start, serve, or be tested.
 
 ### Future extension (not v1.0)
 
-* **Durable / distributed execution.** `JobExecutor` is the seam. Prefect,
-  a process pool or a job queue can be added as another implementation.
+* **Durable / distributed execution.** `JobExecutor` is the seam.
+  `SqliteJobExecutor` provides optional local durable records (`MSMCP_JOB_DB`);
+  a process pool or distributor can implement the same interface without tool
+  changes.
   Nothing in v1.0 may depend on one.
 
 ## Data references
@@ -248,7 +257,14 @@ consequences occur only when the optional imaging backend is imported:
 MassFlow reading must never fabricate data. A payload that cannot be read is
 reported as a `MalformedFileError`; in particular, an acquisition in which
 *every* spectrum comes back empty is treated as a read failure, because real
-imaging data can contain empty pixels but not an entirely empty run.
+imaging data can contain empty pixels but not an entirely empty run. Because
+the backend materialises one placeholder per pixel during head loading, the
+reader also enforces `SecurityPolicy.max_imzml_pixels`
+(`MSMCP_MAX_IMZML_PIXELS`, default 262,144) immediately after the head load and
+closes the manager on refusal. The synthetic benchmark and safe operating
+envelope are recorded in [docs/massflow-interop.md](docs/massflow-interop.md).
+Analytical MassFlow `main` is not used as an mzML/MGF reader; the dated
+compatibility probe and upstream handoff are in the same document.
 
 ## Provenance
 
@@ -281,10 +297,23 @@ tools/call -> JobExecutor.submit -> (job_id) -> poll -> result | failure | cance
 ```
 
 `JobExecutor` is the interface: `submit`, `status`, `result`, `cancel`,
-`forget`, `list_jobs`, `shutdown`. `LocalAsyncExecutor` is the v1.0
-implementation — CPU-bound work on worker threads of the server's own event
-loop, bounded by a semaphore, with a TTL on finished records. Prefect is
-deliberately not a dependency; the interface is what makes it an option later.
+`forget`, `list_jobs`, `shutdown`. `LocalAsyncExecutor` remains the default —
+CPU-bound work on worker threads of the server's own event loop, bounded by a
+semaphore, with a TTL on finished records and in-process state. Prefect and
+external infrastructure are deliberately not dependencies.
+
+`SqliteJobExecutor` is the optional local durable backend selected by
+`MSMCP_JOB_DB=/path/to/jobs.sqlite`. It uses stdlib `sqlite3` (WAL,
+synchronous=FULL) and keeps settled records/results (including search reports
+and provenance) across restart until TTL. Startup recovery marks any previous
+in-flight record failed with an explicit "not resumed" explanation; Python
+callables are never serialized or replayed. Transitions use atomic
+`BEGIN IMMEDIATE` conditional updates so completion cannot overwrite a
+concurrent cancellation. Results are tagged JSON with an MSMCP dataclass
+allowlist and SHA-256 integrity checks (no pickle; unsupported or oversized
+results fail the job honestly). A non-blocking advisory lock permits one live
+executor per database file; TTL timers, `purge_expired` and startup cleanup
+bound retained records.
 
 Cancellation semantics are explicit: a worker thread cannot be interrupted, so
 cancelling marks the job terminal and **discards** its output. A caller that
@@ -313,14 +342,23 @@ Statuses use the MCP vocabulary (`mcp.types.TaskStatus`), and
 `Task` (`task_id`, `status`, `status_message`, `created_at`,
 `last_updated_at`, `ttl`, `poll_interval`).
 
-The committed lock resolves `mcp` 2.3.0, which is also the SDK version used by
-the recorded installed-client qualification; package metadata declares the
-lower bound `mcp[cli]>=2.2.0`. SDK 2.x supports generic extension request
-registration and capability advertisement, but MSMCP has not registered the
-Tasks extension methods. It exposes job semantics through its own polling tool
-(`check_search_status`) and keeps the wire representation aligned with the MCP
-`Task` shape. The contract test verifies extension hooks, not a Tasks adapter.
-Implementing the Tasks extension remains roadmap issue #7.
+The committed lock resolves `mcp` 2.3.0 (`mcp-types` 2.3.0), which supports
+protocol revisions through `2026-07-28`. The official 2025-11-25 core Tasks
+experiment (`tasks/get`, `tasks/result`, `tasks/cancel`, `tasks/list`) remains
+experimental; the current 2026-07-28 specification moved Tasks to the
+official extension `io.modelcontextprotocol/tasks` (SEP-2663) with server-
+directed task creation through `tools/call` and methods `tasks/get`,
+`tasks/update`, `tasks/cancel` (its reference package `@modelcontextprotocol/
+ext-tasks` is TypeScript-only). In installed Python SDK 2.3.0,
+`mcp_types.methods.CLIENT_REQUESTS`/`SERVER_RESULTS`/`SPEC_CLIENT_METHODS`
+deliberately contain no `tasks/*` methods, `_v2026_07_28` has no task models,
+and no official Python Tasks receiver/package is bundled; only generic SEP-2133
+extension hooks exist. MSMCP therefore has not registered Tasks methods or
+invented a competing protocol: it retains `check_search_status` /
+`cancel_search`, and `validation/mcp_tasks_readiness.py` (plus its guard test)
+detects when SDK dispatch or an official Python extension becomes available.
+The migration decision is to keep polling tools for compatibility and revisit
+when that readiness check changes.
 
 ## Security and limits
 
@@ -331,11 +369,13 @@ Every limit is enforced at one place, and fails loudly rather than degrading sil
 | Filesystem root (symlinks resolved) | `security.resolve_path` | `MSMCP_ALLOWED_ROOT` |
 | Per-file size | `security.validate_file_size` | `MSMCP_MAX_FILE_SIZE_BYTES` |
 | Spectra per request | `security.validate_spectrum_count` (refuse) / `tools.qc.generate_qc_summary` (cap + disclose) | `MSMCP_MAX_SPECTRA` |
+| imzML pixels loaded | `massflow_io._load` (refuse after head load, no spectrum yielded) | `MSMCP_MAX_IMZML_PIXELS` |
 | Chromatogram scans per request | `chromatograms.extract_chromatograms` (refuse, no partial result) | per-call `max_spectra`, hard ceiling 10,000 |
 | Live references | `state.pointers.PointerStore` | `MSMCP_MAX_REFERENCES` |
 | Reference bytes | `state.pointers.PointerStore` | `MSMCP_MAX_TOTAL_BYTES` |
 | Reference lifetime | `state.pointers.PointerStore` | `MSMCP_REFERENCE_TTL_SECONDS` |
-| Concurrent jobs | `execution.executor.LocalAsyncExecutor` | constructor |
+| Concurrent jobs | `execution.executor.LocalAsyncExecutor` / `SqliteJobExecutor` | constructor |
+| Durable job records | `execution.sqlite_executor.SqliteJobExecutor` | `MSMCP_JOB_DB`; single-writer lock, TTL, 16 MiB result cap |
 
 MSMCP is a local, single-user server on the stdio transport. It must not be
 exposed as a network service: anyone who can drive the host LLM can drive the
@@ -373,9 +413,11 @@ during the v1.0 work:
    (`MSMCP_LIBRARY_FALLBACK=synthetic`, default `refuse`), the same rule as
    `MSMCP_EMBEDDING_BACKEND=mock` for the mock embedders, and when it is used
    both the report banner and the provenance record it.
-2. **Job state is in-process.** It does not survive a restart; the poller
-   reports a lost job as failed rather than pending, so a client can never spin
-   forever.
+2. **Job state is in-process by default.** Without `MSMCP_JOB_DB` it does not
+   survive a restart; the poller reports a lost job as failed rather than
+   pending, so a client can never spin forever. Setting `MSMCP_JOB_DB` opts into
+   warm local SQLite records: settled jobs survive restart, while interrupted
+   in-flight work is reported failed and never resumed.
 3. **MSMCP owns its mzML and MGF readers.** They are core readers independent of
    both the optional imaging distribution and the analytical MassFlow engine.
 4. **MS-Numpress-compressed mzML arrays** use the optional `pynumpress`
@@ -385,23 +427,31 @@ during the v1.0 work:
    is reported explicitly, and declared-length mismatches retain the reader's
    warning behavior.
 5. **MassFlow materialises one placeholder per pixel** when loading an imzML
-   acquisition, so whole-slide images are bounded by MassFlow's own behaviour.
+   acquisition; MSMCP enforces `MSMCP_MAX_IMZML_PIXELS` (default 262,144) before
+   yielding any spectrum, and records the measured safe operating envelope and
+   failure-mode benchmark in `docs/massflow-interop.md`.
 6. **The eval notebook is the slowest artefact** to run (`make eval`, ~15 s).
 7. **Report delivery is remembered in-process and bounded.** The poller hands a
    finished report out once and digests every later poll, remembering the 1024
    most recent deliveries. A job polled again after 1024 later searches re-sends
-   its report once before digesting; a durable executor would keep this record
-   beside the job instead.
-8. **PyPI distribution is published; registry manifest is prepared; container
-   publication is not.** `msmcp` 1.0.3 is on PyPI. The `1.0.4` candidate adds
-   `server.json` (validated against the 2025-12-11 MCP Registry schema) and the
-   PyPI README ownership token; publication requires releasing 1.0.4 and owner
-   authorization. The repository's `Dockerfile` remains an optional local,
-   stdio-only packaging starting point and is not published or registered: the
-   core wheel is small and supports tested offline wheelhouse installation, so
-   a separately maintained OCI image is not justified now. Published image,
-   signed artifact, hosted runtime and registry registration remain separate
-   owner decisions; see [`docs/distribution.md`](docs/distribution.md).
+   its report once before digesting. Durable job records preserve the report
+   itself, but delivery-once memory is not persisted, so a report may be sent
+   once again after restart before digesting.
+8. **PyPI distribution is published; public MCP Registry entry is pending;
+   container publication is not.** `msmcp` 1.0.4 is on PyPI and GitHub Release
+   from tag `1.0.4` (`106e5ca`), with validated `server.json` (2025-12-11 MCP
+   Registry schema) and the PyPI README ownership token; the public registry
+   entry requires owner interactive GitHub authorization and publication. Current
+   `main` is ahead of tag `1.0.4` with unreleased acquisition-context changes
+   while still declaring version 1.0.4, so release validation/rebuilds must use
+   tag `1.0.4` until a future version bump. The repository's `Dockerfile`
+   remains an optional local, stdio-only packaging starting point and is not
+   published or registered: the core wheel is small and supports tested offline
+   wheelhouse installation, so a separately maintained OCI image is not
+   justified now. Published image, signed artifact, hosted runtime and registry
+   registration remain separate owner decisions; see
+   [`docs/distribution.md`](docs/distribution.md) and
+   [`docs/deployment-handoff-issue19.md`](docs/deployment-handoff-issue19.md).
 
 ## Scientific validation
 
@@ -493,9 +543,14 @@ future work; they are not v1.1 release criteria:
 - [x] `get_library_provider` resolves `.mgf`/`.mgf.gz` and a documented local
       SQLite peak store, in addition to the MSP/NIST text reader.
 - [x] Every provider crosses the same `SecurityPolicy` as an acquisition —
-      allowed root with symlinks resolved, file-size limit, read-only — and is
-      probed before dispatch, so a malformed library of any format is a typed
-      tool error rather than a failed background job.
+      allowed root with symlinks resolved, file-size limit (including inflated
+      gzip bytes), read-only — and is probed before dispatch with a bounded
+      first-record parse, so a malformed first record of any format is a typed
+      tool error rather than a failed background job. Corruption beginning
+      later in a text library surfaces as a failed job with the parser's
+      record-naming error; full-file validation before dispatch is deliberately
+      not paid on every search. MGF headers are preserved as metadata and the
+      library digest covers the complete file within the policy size ceiling.
 - [x] The SQLite store is opened read-only by URI (`file:...?mode=ro`), with
       extension loading disabled and `ATTACH` refused. It is a binary format
       parsed by a library rather than by this project's own line reader, which
@@ -512,12 +567,16 @@ future work; they are not v1.1 release criteria:
 
 ### Acquisition context (#16)
 
-*Partially implemented (#79).* Search now carries MS level, precursor m/z,
+*Implemented in 1.1.0.* Search carries MS level, precursor m/z,
 polarity, charge and isolation window from mzML/MGF and gates library
 candidates using the existing eligibility policy. The [acquisition context
-record](docs/acquisition-context.md) also preserves scoped PSI-MS declarations
-for activation, isolation, scan and instrument configuration. The linked table
-maps the criteria below to their current evidence and remaining gaps.
+record](docs/acquisition-context.md) preserves scoped PSI-MS declarations for
+activation, isolation, scan and instrument configuration, validated against
+eight pinned OpenMS fixtures with an independent XML oracle
+(`validation/issue16_acquisition_fidelity.py`). The linked table maps the
+criteria below to their evidence and explicitly notes what remains outside the
+typed slice (raw `userParam`/software/data-processing lists, external scan
+dereferencing and delivered instrument performance).
 
 Preserving *how* a spectrum was acquired matters as much as the spectrum itself:
 source settings can be manipulated to produce wildly different results against a
@@ -525,22 +584,29 @@ library entry, and a match is only meaningful when the settings are comparable �
 which is often not the case, and often not knowable. These criteria are therefore
 about making comparability **visible**, never about asserting it.
 
-- [ ] A spectrum or search result reports the acquisition parameters that bear on
+- [x] A spectrum or search result reports the acquisition parameters that bear on
       comparability, parsed from the file and nothing invented: ionisation mode,
       polarity, MS level, collision energy, isolation window and target, analyser
       type and resolution, and source conditions where the file carries them.
-- [ ] Absence is visible and never implied away: a spectrum or library entry whose
+      Preserved as typed source declarations in `InstrumentContext`; vendor
+      parameters and delivered performance are not inferred.
+- [x] Absence is visible and never implied away: a spectrum or library entry whose
       file does not carry a parameter reports it as absent, and no result implies
       that a query and a library entry were acquired under comparable settings
-      when that is not known.
-- [ ] The parameters are recorded in provenance for the result that used them,
+      when that is not known. Library entries without unified activation metadata
+      are labelled unknown.
+- [x] The parameters are recorded in provenance for the result that used them,
       following the pattern the instrument-class constants already use.
 
 ### Release
 
 - [x] A release containing the library reader is tagged (`1.0.2`, commit
       `4aa052001b4449f575ea13c0a7907394479a3dae`; `1.0.3`, commit
-      `98b79b2cb5ec74da9596e77c6c8b3745a2642f0c` published on PyPI).
+      `98b79b2cb5ec74da9596e77c6c8b3745a2642f0c`; `1.0.4`, commit
+      `106e5ca19fdd5b8113d0cf520ba449e78888e803`; `1.1.0`, commit
+      `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, all published on PyPI and
+      GitHub Release). The 1.1.0 release is the final planned feature release;
+      maintenance is feature-frozen.
       The `CHANGELOG`'s `[1.0.0]` section stays byte-identical to tag `1.0.0`;
       new work sits under a new version heading.
 - [x] *Known limitations* above reflects what is real: library readers cover

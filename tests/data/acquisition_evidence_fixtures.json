@@ -1,0 +1,27 @@
+{
+  "description": "SYNTHETIC independently calculated fixtures for acquisition-aware QC evidence (issue #17).",
+  "fragment_region": {
+    "ms_level": 2,
+    "representation": "centroid",
+    "precursor_mz": 300.0,
+    "peaks": [[100.0, 10.0], [200.0, 30.0], [300.0, 50.0], [350.0, 10.0]],
+    "expected_fragment_peak_count": 2,
+    "expected_at_or_above_precursor_peak_count": 2,
+    "expected_fragment_region_intensity": 40.0,
+    "expected_total_positive_intensity": 100.0,
+    "expected_fragment_region_intensity_fraction": 0.4
+  },
+  "isolation_window": {
+    "ms1_rt_min": 1.0,
+    "ms2_rt_min": 1.05,
+    "expected_timing_gap_min": 0.05,
+    "ms1_peaks": [[450.0, 9999.0], [499.5, 20.0], [500.0, 60.0], [500.5, 18.0], [501.0, 2.0], [550.0, 1000.0]],
+    "bounds_mz": [499.0, 501.0],
+    "precursor_mz": 500.0,
+    "expected_window_peak_count": 4,
+    "expected_window_total_intensity": 100.0,
+    "expected_precursor_peak_mz": 500.0,
+    "expected_precursor_peak_residual_da": 0.0,
+    "expected_precursor_intensity_fraction": 0.6
+  }
+}

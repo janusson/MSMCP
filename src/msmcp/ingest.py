@@ -29,7 +29,7 @@ from msmcp.mgf import declared_spectrum_count as _mgf_spectrum_count
 from msmcp.mgf import iter_spectra as _iter_mgf_spectra
 from msmcp.mgf import resolve_mgf_path
 from msmcp.mzml import Spectrum
-from msmcp.security import DEFAULT_POLICY, SecurityPolicy
+from msmcp.security import DEFAULT_POLICY, SecurityPolicy, resolve_path
 
 __all__ = [
     "DEFAULT_POLICY",
@@ -70,7 +70,7 @@ class Source:
     def iter_spectra(self) -> Iterator[Spectrum]:
         """Stream this source's spectra, one at a time."""
         if self.backend == massflow_io.BACKEND:
-            return massflow_io.iter_spectra(self.path)
+            return massflow_io.iter_spectra(self.path, policy=self.policy)
         if self.backend == "msmcp.mgf":
             return _iter_mgf_spectra(self.path)
         return mzml.iter_spectra(self.path, policy=self.policy)
@@ -78,7 +78,7 @@ class Source:
     def declared_spectrum_count(self) -> int:
         """Return the source's total spectrum count, as cheaply as possible."""
         if self.backend == massflow_io.BACKEND:
-            return massflow_io.declared_spectrum_count(self.path)
+            return massflow_io.declared_spectrum_count(self.path, policy=self.policy)
         if self.backend == "msmcp.mgf":
             return _mgf_spectrum_count(self.path)
         return mzml.declared_spectrum_count(self.path)
@@ -122,8 +122,11 @@ def resolve_source(
     looked up at call time so tests and embedders can substitute it.
     """
     effective = policy if policy is not None else DEFAULT_POLICY
-    name = str(path)
-    fmt, backend = _detect_format(name)
+    # Enforce the filesystem boundary before classifying the format so an
+    # out-of-root path is always reported as a boundary violation, never as an
+    # unsupported-format or missing-file error.
+    resolved_input = resolve_path(path, effective)
+    fmt, backend = _detect_format(resolved_input.name)
 
     if backend == massflow_io.BACKEND:
         resolved = massflow_io.resolve_imzml_path(path, effective)

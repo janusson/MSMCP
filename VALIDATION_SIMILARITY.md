@@ -155,8 +155,9 @@ performance across instruments.
   queries and top-1 compound on 6/250; top-k true-compound hit discordance was
   0/250 naive at k=5, 2/250 naive at k=10, and 1/250 strict at k=5. These are
   observed retrieval differences, not grounds to replace MSMCP's scorer or to
-  claim either scorer is more accurate. Ranking impact outside this slice remains
-  unmeasured. **No production algorithm change is made.**
+  claim either scorer is more accurate. The issue #59 follow-up below extends
+  this measurement across ranking displacement, thresholds and strata on the
+  same pinned slice. **No production algorithm change is made.**
 * **Identification accuracy: ~74 % top-1 on this protocol.** A property of the
   *method and data*, not proof that 74 % of reported hits are true
   identifications.
@@ -204,6 +205,34 @@ uv run --with "matchms==0.33.1" python validation/similarity_validation.py \\
     --data /tmp/MassBank_NISTformat.msp --out validation/massbank-2026.03-ranking-qualification.json
 #    or: make validate-similarity MSMCP_VALIDATION_DATA=/tmp/MassBank_NISTformat.msp
 ```
+
+## Issue #59 follow-up — ranking impact and canonical-backend assessment
+
+The bounded follow-up is recorded in
+[VALIDATION_MATCHING_59.md](VALIDATION_MATCHING_59.md), with harness
+`validation/matching_discrepancy_59.py`, result JSON
+`validation/massbank-2026.03-matching-discrepancy-59.json` and synthetic
+regression fixtures `tests/data/matching_discrepancy_59.json` /
+`tests/test_matching_discrepancy_59.py`.
+
+It reproduces contested, greedy-suboptimal, reversal-asymmetric and
+threshold-crossing examples from independent arithmetic/exhaustive assignment,
+compares MSMCP, matchms 0.33.1, analytical MassFlow main `cd1bbc8` (via matchms)
+and exact maximum-weight one-to-one assignment under equivalent
+preprocessing/tolerances/weighting/normalization, and quantifies full-matrix
+ranking impact, rank displacement, threshold crossings, peak-density / contest
+/ tolerance strata, query/reference reversal, peak-order sensitivity,
+computational scaling and inspectable peak assignments. Headline at ±0.02 Da:
+7.22 % of 874,750 pairs differ between MSMCP and greedy/optimal; top-1
+reference records differ for 11/250 queries and top-1 compounds for 6/250;
+61/250 queries have some top-10 rank displacement and 70 pairs cross the 0.6
+candidate threshold. Greedy vs optimal agrees on 99.90 % of pairs and all
+top-1/5/10 ranking and tested threshold decisions on this slice, while
+adversarial examples demonstrate greedy suboptimality. MassFlow's cosine engine
+delegates to matchms greedy and is not a drop-in runtime backend. Recommendation:
+retain current MSMCP production semantics; product-greedy is the recommended
+canonical policy for a future owner-approved revision, with optimal assignment
+documented as the reference objective and oracle.
 
 ## Status
 

@@ -2,10 +2,10 @@
 
 ## Supported versions
 
-`1.0.2` is the current release and the only version on PyPI. Security fixes ship
-in a new release; earlier tags, including `1.0.0`, are not patched. If you are
-running from a source checkout, report against the commit you built from and say
-which one it is.
+`1.0.4` is the current release on PyPI. `1.1.0` is the hardening release
+candidate in review; security fixes ship in a new release and earlier tags are
+not patched. If you are running from a source checkout, report against the commit
+you built from and say which one it is.
 
 ## Reporting a vulnerability
 
@@ -51,6 +51,19 @@ boundary that confines them — not a network listener, because there is none.
   structure or instructions into it. The dedicated escaping layer for this text,
   `msmcp.reporting`, is on `main` and not yet in a release; `1.0.2` does not
   contain it.
+- **Protocol error contract** — a failed tool call must not echo raw caller
+  values, filesystem paths, tracebacks or implementation exception text;
+  invalid arguments must not return `isError: false`; unknown arguments must be
+  rejected. The contract is documented in
+  [`docs/protocol-error-contract.md`](docs/protocol-error-contract.md).
+- **Container/deployment hardening** — the image must run non-root with
+  non-writable application code and without runtime dependency resolution; see
+  [`docs/deployment-hardening.md`](docs/deployment-hardening.md). Optional ML
+  backends must disclose network weight downloads and support pre-provisioned
+  local checkpoints (`MSMCP_DREAMS_CKPT` / `MSMCP_LSM_MS2_CKPT`).
+- **ImzML pairing and unreadable content** — paired `.ibd` payloads must stay
+  inside the allowed root and within the pixel/file-size ceiling; a missing
+  optional backend must fail closed with actionable guidance.
 - **Packaging and supply chain** — a reachable vulnerability in a pinned
   dependency, or a defect in the published metadata or lockfile that makes an
   install resolve to something other than what the lock names.

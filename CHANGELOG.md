@@ -17,6 +17,141 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   contract yet; this answers the "versioned exchange schema" prerequisite in
   `docs/interop-contract.md`.
 
+## [1.1.0]
+
+### Fixed
+
+- **Local library provider lifecycle, metadata, digest and policy boundaries
+  (#2).** SQLite library providers now close connections deterministically on
+  `describe()`, full iteration and early generator close. MGF library providers
+  preserve all declared metadata headers (including `INCHIKEY`-style fields and
+  formula) instead of dropping them, and `describe().n_spectra` counts spectra
+  the parser will yield. Gzip inflation for library files now enforces the
+  explicit `SecurityPolicy` size ceiling rather than a process default. Library
+  digests cover the complete file within the validated policy ceiling instead
+  of being suppressed above the general 64 MiB provenance cap. Search scoring
+  and eligibility semantics are unchanged; the existing bounded first-record
+  pre-dispatch probe and residual corruption-after-first-record limitation
+  remain documented.
+
+### Added
+
+- **Optional durable local job execution and MCP Tasks readiness (#6, #7).**
+  Setting `MSMCP_JOB_DB=/path/to/jobs.sqlite` opts into `SqliteJobExecutor`,
+  which persists completed, failed and cancelled job records across process
+  restarts until TTL under a single-writer database lock. The default remains
+  the zero-infrastructure in-process `LocalAsyncExecutor`. Interrupted
+  in-flight work is recorded as failed with an explicit not-resumed message
+  and is never silently resumed. MCP Tasks remain deferred because installed
+  `mcp` 2.3.0 excludes `tasks/*` from core dispatch and bundles no official
+  Python Tasks receiver; `validation/mcp_tasks_readiness.py` records the
+  repeatable SDK check, and MSMCP keeps `check_search_status`/`cancel_search`
+  without inventing a competing protocol.
+- **Scientific investigation and acceptance records integrated without policy
+  changes.** Added the MassBank greedy-matching discrepancy measurement
+  (`VALIDATION_MATCHING_59.md`, #59), the real DreaMS signed-score benchmark
+  and owner-decision report (`VALIDATION_SIGNED_EMBEDDING_103.md`, #103), the
+  held-out null-model negative validation (`VALIDATION_NULL_MODEL_12_51.md`,
+  #12/#51), and the #2/#103/#9 acceptance assessment. These records preserve
+  the production fail-closed score contract, uncalibrated ranking and disabled
+  significance/FDR behaviour; they are evidence for separate owner decisions,
+  not changes to scoring or statistical inference.
+- **Release handoff reconciliation (#19).** Recorded verified 1.0.4 tag, PyPI,
+  GitHub Release, artifact digest, offline install and registry manifest facts,
+  preserved the OCI publication deferral, and documented the remaining owner
+  interactive MCP Registry publication action in
+  `docs/deployment-handoff-issue19.md`.
+
+### Security
+
+- **Structured MCP error contract and input hardening.** Every failed tool call
+  now returns `isError: true` with a stable `structuredContent.error` payload
+  (`code`, `category`, sanitized `field_paths`, input-free `message`,
+  `recovery`). Invalid adducts/formulas/peaks, unsupported formats, malformed
+  files, reference/job errors and missing dependencies no longer masquerade as
+  successful text results or leak raw caller values, filesystem paths or
+  exception text. Unknown arguments are rejected against
+  `additionalProperties: false`; schemas advertise peak tuple cardinality and
+  physical bounds (finite positive m/z, finite non-negative intensity, 100k
+  inline peaks per side), adduct syntax, job IDs and reference identifiers.
+  Scientific negatives and insufficient-evidence statuses remain successful
+  results. Tool annotations now reflect reference allocation, background job
+  creation, report consumption, destructive release/cancel and optional-network
+  model tools. See `docs/protocol-error-contract.md`.
+- **Path-boundary classification and hardened container runtime.** Ingestion
+  enforces the allowed-root check before format classification so out-of-root
+  inputs are always reported as boundary violations. The `Dockerfile` now runs
+  as non-root UID/GID `10001:10001`, makes `/app` non-writable, executes the
+  installed entry point directly with `UV_NO_SYNC=1`/`UV_NO_CACHE=1`, and is
+  qualified under read-only root, `--network none`, `--cap-drop ALL` and
+  `no-new-privileges` by `validation/container_qualification.py` (hosted CI
+  `container` job).
+- **Optional ML network disclosure and offline checkpoints.** `compute_cosine`
+  and `search_library` now declare `openWorldHint: true` and describe DreaMS
+  weight downloads; `MSMCP_DREAMS_CKPT` supports pre-provisioned local DreaMS
+  checkpoints for offline inference, and missing/unreadable checkpoints for both
+  DreaMS and LSM-MS2 produce actionable errors. The core analytical path remains
+  offline.
+- **Package licence metadata.** `pyproject.toml` now declares `license = "MIT"`
+  and `license-files = ["LICENSE"]`; the README ownership token and registry
+  manifest remain valid and packaged.
+
+### Added
+
+- **Bounded acquisition-aware QC evidence (#17).** `generate_qc_summary`
+  reports representation-aware noise-floor applicability (no numeric noise
+  floor or `k·MAD` cutoff is estimated), centroided fragment-region
+  observations for an unambiguous precursor, observed prior-MS1 isolation-window
+  composition with explicit association/timing/transmission limits, and
+  source-declared isolation purity/transmission terms. Missing, ambiguous and
+  conflicting inputs remain explicit statuses; existing sections and tool
+  inputs are unchanged.
+- **Deterministic background, diagnostic-coincidence and isolation-interference
+  primitives (#17).** Added transport-independent estimator primitives that
+  require explicitly declared background samples, refuse thresholds for
+  centroid/undeclared-profile origins or insufficient/censored/saturated/zero
+  scale evidence, report per-coincidence mass error/intensity/applicability/
+  acquisition context with optional background model, and report observed
+  other-peak isolation-window occupancy without implying transmitted-ion
+  purity. Added a deterministic synthetic and real-fixture validation receipt
+  with dataset SHA-256 digests. QC now includes bounded diagnostic match detail
+  and observed other-window metrics; no scoring, confidence, SNR or FDR
+  semantics changed.
+- **Independent real-fixture validation for acquisition context (#16).** Added
+  five pinned OpenMS mzML fixtures covering referenceable parameter groups,
+  configuration/scan overrides, unlinked scan settings, multiple scans and
+  precursors, external spectrum identifiers, per-spectrum source/processing
+  references and unitless/generic activation declarations. Added an independent
+  ElementTree oracle script and receipt (`validation/issue16-acquisition-fidelity.json`)
+  plus real-fixture tests. Preserved spectrum-level `sourceFileRef` and
+  `dataProcessingRef` identifiers on `InstrumentContext` as additive fields.
+  Documented the issue #16 acceptance reconciliation and optional extensions.
+- **Calibration, retention-time alignment and analytical comparability
+  primitives and bounded MCP interface (#18).** Added pure deterministic
+  `msmcp.comparability` functions for signed mass residuals, explicit anchor
+  matching, OLS/Huber offset/affine calibration with sufficient independent
+  anchors and conditioning checks, constant/affine/monotone piecewise-linear RT
+  alignment with coverage/extrapolation refusal, separate held-out validation
+  with an overfitting/degradation diagnostic, and separate mass/RT/context
+  comparability reports using observed residual intervals and explicit
+  assumptions. Added read-only `assess_acquisition_comparability` returning
+  schema-versioned structured evidence with no composite score, silent
+  recalibration or source mutation. Added deterministic synthetic and
+  real-fixture validation receipt
+  (`validation/issue18-comparability-validation.json`) and interoperability
+  assessment for MassFlow/MassPilot.
+- **MassFlow data-access qualification for issues #10 and #3.** Re-ran the
+  separate-environment interoperability probe against analytical MassFlow main
+  `cd1bbc8` (published imaging library `massflow 0.1.4` remains distinct) and
+  documented that mzML/MGF readers are not equivalent yet (MS1, acquisition
+  context, RT normalisation and error boundaries differ), so MSMCP keeps its
+  own readers with provenance naming the actual backend. Added a reproducible
+  synthetic imzML ingestion benchmark with memory, timing, provenance and
+  boundary failure results, plus an enforced configurable
+  `MSMCP_MAX_IMZML_PIXELS` / `SecurityPolicy.max_imzml_pixels` ceiling
+  (default 262,144) checked before any spectrum is yielded. Added a precise
+  upstream engineering handoff and safe operating envelope.
+
 ## [1.0.4]
 
 ### Added

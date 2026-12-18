@@ -185,7 +185,7 @@ async def test_the_tool_refuses_with_a_readable_reason(
     the reference below does not exist, and the executor would fail the test if
     it were asked to run a job.
     """
-    from mcp.server.mcpserver.exceptions import ToolError
+    from msmcp.protocol import ErrorCode, ProtocolError
 
     if value is None:
         monkeypatch.delenv(ENV_LIBRARY_FALLBACK, raising=False)
@@ -193,16 +193,19 @@ async def test_the_tool_refuses_with_a_readable_reason(
         monkeypatch.setenv(ENV_LIBRARY_FALLBACK, value)
     monkeypatch.setattr(search, "_EXECUTOR", _NoDispatch())
 
-    with pytest.raises(ToolError) as refusal:
+    with pytest.raises(ProtocolError) as refusal:
         await search_tools["search_library"](
             spectrum_reference="ptr:spectrum:000000000000000000000000",
             database_file="libraries/metabolomics.txt",
         )
 
-    message = str(refusal.value)
-    assert "not a spectral library MSMCP can read" in message
-    assert f"{ENV_LIBRARY_FALLBACK}={LIBRARY_FALLBACK_SYNTHETIC}" in message
-    assert "Job ID" not in message
+    info = refusal.value.info
+    assert info.code is ErrorCode.UNSUPPORTED_FORMAT
+    assert info.category == "unsupported_operation"
+    assert "not a spectral library MSMCP can read" in info.message
+    assert f"{ENV_LIBRARY_FALLBACK}={LIBRARY_FALLBACK_SYNTHETIC}" in info.message
+    assert "Job ID" not in info.message
+    assert info.field_paths == ("database_file",)
 
 
 def test_a_supported_library_is_unaffected(

@@ -53,3 +53,13 @@ jobs:
 
       - name: Evaluation notebook (make eval)
         run: uv run pytest tests/test_eval_notebook.py -m eval -s -q
+
+  container:
+    name: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and qualify hardened container runtime
+        run: python3 validation/container_qualification.py --image msmcp:ci

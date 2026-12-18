@@ -226,6 +226,8 @@ class InstrumentContext:
     other_spectrum_terms: Terms = ()
     unresolved_references: tuple[str, ...] = ()
     scan_list_terms: Terms = ()
+    source_file_ref: str | None = None
+    data_processing_ref: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {"format": "mzML", **asdict(self, dict_factory=_present_fields)}
@@ -490,4 +492,6 @@ class AcquisitionReader:
             tuple(spectrum_other),
             tuple(unresolved),
             scan_list_terms,
+            elem.get("sourceFileRef"),
+            elem.get("dataProcessingRef"),
         )

@@ -32,7 +32,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -52,6 +51,7 @@ EXPECTED_TOOLS = {
     "list_spectra",
     "load_spectrum",
     "extract_chromatograms",
+    "assess_acquisition_comparability",
     "summarise_reference",
     "release_reference",
     "predict_adduct_offset",
@@ -268,10 +268,16 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 {"identifier": "C6H12O6!", "is_smiles": False},
             )
             malformed_formula_text = _text(malformed_formula)
-            assert not malformed_formula.is_error, malformed_formula_text
-            assert malformed_formula_text.startswith("ERROR:")
+            assert malformed_formula.is_error, malformed_formula_text
+            malformed_payload = malformed_formula.structured_content or {}
+            malformed_error = malformed_payload.get("error", {})
+            assert malformed_error.get("code") == "INVALID_FORMULA", (
+                malformed_formula_text
+            )
+            assert malformed_error.get("field_paths") == ["identifier"], malformed_error
+            assert "C6H12O6!" not in malformed_formula_text
             assert "Isotope Pattern" not in malformed_formula_text
-            evidence["malformed_formula"] = malformed_formula_text
+            evidence["malformed_formula_error"] = malformed_error
 
             smiles = await _call(
                 session,
@@ -279,15 +285,49 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 {"identifier": "CO", "is_smiles": True},
             )
             smiles_text = _text(smiles)
-            assert not smiles.is_error, smiles_text
-            if importlib.util.find_spec("rdkit") is None:
-                assert smiles_text.startswith("ERROR:")
+            if smiles.is_error:
+                error = (smiles.structured_content or {}).get("error", {})
+                assert error.get("code") == "MISSING_DEPENDENCY", smiles_text
                 assert "Isotope Pattern" not in smiles_text
                 evidence["smiles_mode"] = "core-only: failed closed without RDKit"
             else:
                 assert "## Isotope Pattern: CH4O" in smiles_text
                 evidence["smiles_mode"] = "RDKit-enabled: CO resolved as CH4O"
             evidence["smiles_chemistry"] = smiles_text
+
+            invalid_adduct = await _call(
+                session, "predict_adduct_offset", {"adduct_string": "[M+Z]+"}
+            )
+            assert invalid_adduct.is_error, _text(invalid_adduct)
+            adduct_error = (invalid_adduct.structured_content or {}).get("error", {})
+            assert adduct_error.get("code") == "INVALID_ADDUCT"
+            assert "[M+Z]+" not in _text(invalid_adduct)
+
+            unknown_argument = await _call(session, "ping", {"unexpected_argument": 1})
+            assert unknown_argument.is_error, _text(unknown_argument)
+            unknown_error = (unknown_argument.structured_content or {}).get("error", {})
+            assert unknown_error.get("code") == "UNKNOWN_ARGUMENT"
+            assert unknown_error.get("field_paths") == ["unexpected_argument"]
+
+            invalid_peak = await _call(
+                session,
+                "compute_cosine",
+                {
+                    "query_peaks": [[-1.0, 10.0]],
+                    "reference_peaks": [[100.0, 10.0]],
+                },
+            )
+            assert invalid_peak.is_error, _text(invalid_peak)
+            peak_error = (invalid_peak.structured_content or {}).get("error", {})
+            assert peak_error.get("code") == "INVALID_PEAK"
+            assert "-1.0" not in _text(invalid_peak)
+            evidence["error_contract"] = {
+                "malformed_formula": malformed_error.get("code"),
+                "invalid_adduct": adduct_error.get("code"),
+                "unknown_argument": unknown_error.get("code"),
+                "invalid_peak": peak_error.get("code"),
+                "field_paths_sanitized": True,
+            }
 
             adduct_expectations = {
                 "[M+2H]2+": "+2.014553 Da",
@@ -314,6 +354,44 @@ async def qualify(server_command: str) -> dict[str, Any]:
                     assert charge_denominators[adduct] in result_text
                 adduct_evidence[adduct] = result_text
             evidence["adduct_chemistry"] = adduct_evidence
+
+            comparability = await _call(
+                session,
+                "assess_acquisition_comparability",
+                {
+                    "mass_residuals_ppm": [1.0, -2.0, 0.5],
+                    "mass_tolerance_ppm": 5.0,
+                    "rt_residuals_min": [0.01, -0.02, 0.0],
+                    "rt_tolerance_min": 0.1,
+                    "acquisition_profile_a": {
+                        "polarity": "positive",
+                        "ms_level": 2,
+                    },
+                    "acquisition_profile_b": {
+                        "polarity": "positive",
+                        "ms_level": 2,
+                    },
+                },
+            )
+            comparability_text = _text(comparability)
+            assert not comparability.is_error, comparability_text
+            comparability_payload = comparability.structured_content or {}
+            assert comparability_payload.get("schema_version") == "1.0"
+            assert (
+                comparability_payload["comparability"]["status"]
+                == "comparable_within_declared_criteria"
+            )
+            assert comparability_payload["residual_evidence_sources"]["mass"] == (
+                "explicit_residuals_ppm"
+            )
+            assert "confidence interval" in " ".join(
+                comparability_payload["interpretation_limits"]
+            )
+            evidence["comparability"] = {
+                "schema_version": comparability_payload["schema_version"],
+                "status": comparability_payload["comparability"]["status"],
+                "sources": comparability_payload["residual_evidence_sources"],
+            }
 
             qc = await _call(session, "generate_qc_summary", {"file_path": str(query)})
             assert not qc.is_error, _text(qc)
@@ -376,7 +454,13 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 session, "load_spectrum", {"file_path": str(outside)}
             )
             assert outside_result.is_error, _text(outside_result)
-            evidence["outside_root_error"] = _text(outside_result)
+            outside_error = (outside_result.structured_content or {}).get("error", {})
+            assert outside_error.get("code") == "PATH_OUT_OF_ROOT", _text(
+                outside_result
+            )
+            assert str(outside) not in _text(outside_result)
+            assert outside.name not in _text(outside_result)
+            evidence["outside_root_error"] = outside_error
 
             malformed_result = await _call(
                 session,
@@ -384,7 +468,13 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 {"experimental_file": str(query), "database_file": str(malformed)},
             )
             assert malformed_result.is_error, _text(malformed_result)
-            evidence["malformed_library_error"] = _text(malformed_result)
+            malformed_error = (malformed_result.structured_content or {}).get(
+                "error", {}
+            )
+            assert malformed_error.get("code") == "MALFORMED_FILE", _text(
+                malformed_result
+            )
+            evidence["malformed_library_error"] = malformed_error
 
             ms1_result = await _call(
                 session,
@@ -392,8 +482,9 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 {"experimental_file": str(ms1), "database_file": str(library)},
             )
             assert ms1_result.is_error, _text(ms1_result)
-            # The transport reports is_error; the SDK's message is generic.
-            evidence["ms1_error"] = _text(ms1_result)
+            ms1_error = (ms1_result.structured_content or {}).get("error", {})
+            assert ms1_error.get("code") == "UNSUPPORTED_MS_LEVEL", _text(ms1_result)
+            evidence["ms1_error"] = ms1_error
 
             # MSMCP_MAX_SPECTRA=2: index 5 requires reading six spectra.
             bounded = await _call(
@@ -402,7 +493,10 @@ async def qualify(server_command: str) -> dict[str, Any]:
                 {"file_path": str(query), "spectrum_index": 5},
             )
             assert bounded.is_error, _text(bounded)
-            evidence["spectrum_bound_error"] = _text(bounded)
+            bounded_error = (bounded.structured_content or {}).get("error", {})
+            assert bounded_error.get("code") == "INVALID_ARGUMENT", _text(bounded)
+            assert bounded_error.get("field_paths") == ["spectrum_index"], bounded_error
+            evidence["spectrum_bound_error"] = bounded_error
 
             # A second call proves the session is still healthy after the
             # structured errors; nothing has corrupted the stdio stream.

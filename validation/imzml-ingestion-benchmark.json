@@ -1,0 +1,753 @@
+{
+  "cases": {
+    "large": {
+      "boundaries": {
+        "all_empty": {
+          "elapsed_ms": 3196.513667004183,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow read 65536 spectra from '<BENCH_WORKDIR>/large-boundaries/all_empty.imzML' but every one is empty.  An acquisition with no peaks anywhere means the paired .ibd payload could not be read (truncated or mismatched), not that the data is empty.",
+          "ok": false
+        },
+        "default_declared_count": {
+          "elapsed_ms": 2611.1992920050398,
+          "ok": true,
+          "value": 65536
+        },
+        "malformed_header": {
+          "elapsed_ms": 1.0941250075120479,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow could not read '<BENCH_WORKDIR>/large-boundaries/malformed.imzML' as imzML: ParseError: no element found: line 1, column 18",
+          "ok": false
+        },
+        "massflow_version": "0.1.4",
+        "missing_ibd": {
+          "elapsed_ms": 0.10325000039301813,
+          "error_type": "InaccessiblePathError",
+          "message": "InaccessiblePathError: imzML file '<BENCH_WORKDIR>/large-boundaries/missing_ibd.imzML' is missing its paired binary payload '<BENCH_WORKDIR>/large-boundaries/missing_ibd.ibd'.  Both files are required; copy them together.",
+          "ok": false
+        },
+        "mixed_empty": {
+          "elapsed_ms": 3386.789708005381,
+          "ok": true,
+          "value": 65536
+        },
+        "mixed_empty_detail": {
+          "count": 65536,
+          "empty_spectra": 1,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_tic": 5345.0,
+          "last_coordinate": [
+            256,
+            256,
+            1
+          ],
+          "last_tic": 5345.0
+        },
+        "oversize_header": {
+          "elapsed_ms": 0.14512499910779297,
+          "error_type": "FileSizeExceededError",
+          "message": "FileSizeExceededError: File '<BENCH_WORKDIR>/large.imzML' is 156146068 bytes, which exceeds the configured maximum of 156146067 bytes.",
+          "ok": false
+        },
+        "oversize_ibd": {
+          "elapsed_ms": 0.08608298958279192,
+          "error_type": "FileSizeExceededError",
+          "message": "FileSizeExceededError: File '<BENCH_WORKDIR>/large-boundaries/oversize_ibd.ibd' is 156146069 bytes, which exceeds the configured maximum of 156146068 bytes.",
+          "ok": false
+        },
+        "peak_rss_bytes": 413827072,
+        "pixel_ceiling": {
+          "elapsed_ms": 2362.5512500002515,
+          "error_type": "SpectrumCountExceededError",
+          "message": "SpectrumCountExceededError: imzML acquisition '<BENCH_WORKDIR>/large.imzML' materialises 65536 pixels, exceeding the configured max_imzml_pixels ceiling (65535). Raise MSMCP_MAX_IMZML_PIXELS only after benchmarking the target hardware.",
+          "ok": false
+        },
+        "pixel_ceiling_within_limit": {
+          "elapsed_ms": 2431.1353340017376,
+          "ok": true,
+          "value": 65536
+        },
+        "request_spectrum_count_cap": {
+          "elapsed_ms": 2446.4892499963753,
+          "ok": true,
+          "value": 65536
+        },
+        "resolve_backend": {
+          "backend": "massflow.imzML",
+          "format": "imzML"
+        },
+        "stderr_other_lines": 0,
+        "truncated_ibd": {
+          "elapsed_ms": 2358.640791004291,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow returned 52 m/z values but 0 intensities for imzML spectrum 655; the arrays must be parallel.",
+          "ok": false
+        },
+        "validate_request_cap_refusal": {
+          "elapsed_ms": 0.09233399759978056,
+          "error_type": "SpectrumCountExceededError",
+          "message": "SpectrumCountExceededError: Requested spectrum count 65536 exceeds the configured maximum of 1.",
+          "ok": false
+        },
+        "wall_clock_ms": 22401.27295801358
+      },
+      "checks": {
+        "all_empty_refused": true,
+        "backend_is_massflow_imzml": true,
+        "declared_count_matches_pixels": true,
+        "iterate_all_arrays_read_only": true,
+        "iterate_all_count_matches": true,
+        "iterate_all_last_coordinate": true,
+        "iterate_all_no_empty_pixels": true,
+        "iterate_all_peak_arithmetic": true,
+        "iterate_all_tic_positive": true,
+        "iterate_limit_arrays_read_only": true,
+        "iterate_limit_first_coordinate": true,
+        "iterate_limit_last_coordinate": true,
+        "iterate_limit_peak_arithmetic": true,
+        "iterate_limit_reported_count": true,
+        "malformed_header_refused": true,
+        "missing_ibd_refused": true,
+        "mixed_empty_pixel_preserved": true,
+        "oversize_header_refused": true,
+        "oversize_ibd_refused": true,
+        "pixel_ceiling_refused": true,
+        "pixel_ceiling_within_limit_allows": true,
+        "truncated_ibd_refused": true,
+        "validate_request_cap_refused": true
+      },
+      "checks_passed": true,
+      "fixture": {
+        "expected_pixels": 65536,
+        "generation_seconds": 0.6372907079930883,
+        "header_bytes": 156146068,
+        "header_path": "<BENCH_WORKDIR>/large.imzML",
+        "header_sha256": "bcc3178f56ea4fe66be3c73a09715e9a5826b28e474707b132ac4e581765d321",
+        "height": 256,
+        "ibd_bytes": 78643216,
+        "ibd_path": "<BENCH_WORKDIR>/large.ibd",
+        "ibd_sha256": "a6d9888a07f92512b2d5c224eff9de3a64a701c43685e098f749f73000e874c1",
+        "name": "large",
+        "peaks_per_pixel": 100,
+        "synthetic": true,
+        "width": 256
+      },
+      "measurements": {
+        "count": {
+          "backend": "massflow.imzML",
+          "count": 65536,
+          "elapsed_ms": 2542.9651250015013,
+          "format": "imzML",
+          "operation": "count",
+          "peak_rss_bytes": 150978560,
+          "resolve_ms": 0.09529200906399637,
+          "rss_before_bytes": 36569088,
+          "stderr_other_lines": 0,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 2635.2706659963587
+        },
+        "iterate_all": {
+          "arrays_read_only": true,
+          "backend": "massflow.imzML",
+          "count": 65536,
+          "elapsed_ms": 3545.998708010302,
+          "empty_spectra": 0,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_spectrum_ms": 2539.0017080062535,
+          "format": "imzML",
+          "last_coordinate": [
+            256,
+            256,
+            1
+          ],
+          "limit": null,
+          "ms_per_spectrum": 0.054107646301426726,
+          "ms_per_spectrum_after_first": 0.015365789272969383,
+          "operation": "iterate_all",
+          "peak_rss_bytes": 255705088,
+          "peaks_max": 100,
+          "peaks_min": 100,
+          "peaks_sum": 6553600,
+          "resolve_ms": 0.09274999320041388,
+          "rss_before_bytes": 36601856,
+          "stderr_other_lines": 0,
+          "tic_sum": 350289920.0,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 3636.3977500004694
+        },
+        "iterate_limit": {
+          "arrays_read_only": true,
+          "backend": "massflow.imzML",
+          "count": 1000,
+          "elapsed_ms": 2597.6880000089295,
+          "empty_spectra": 0,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_spectrum_ms": 2575.3412910125917,
+          "format": "imzML",
+          "last_coordinate": [
+            232,
+            4,
+            1
+          ],
+          "limit": 1000,
+          "ms_per_spectrum": 2.5976880000089295,
+          "ms_per_spectrum_after_first": 0.02236907807441225,
+          "operation": "iterate_limit",
+          "peak_rss_bytes": 152715264,
+          "peaks_max": 100,
+          "peaks_min": 100,
+          "peaks_sum": 100000,
+          "resolve_ms": 0.09079200390260667,
+          "rss_before_bytes": 36683776,
+          "stderr_other_lines": 0,
+          "tic_sum": 5345000.0,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 2689.666375008528
+        }
+      }
+    },
+    "medium": {
+      "boundaries": {
+        "all_empty": {
+          "elapsed_ms": 798.0969170021126,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow read 16384 spectra from '<BENCH_WORKDIR>/medium-boundaries/all_empty.imzML' but every one is empty.  An acquisition with no peaks anywhere means the paired .ibd payload could not be read (truncated or mismatched), not that the data is empty.",
+          "ok": false
+        },
+        "default_declared_count": {
+          "elapsed_ms": 791.5062079991912,
+          "ok": true,
+          "value": 16384
+        },
+        "malformed_header": {
+          "elapsed_ms": 0.3285410057287663,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow could not read '<BENCH_WORKDIR>/medium-boundaries/malformed.imzML' as imzML: ParseError: no element found: line 1, column 18",
+          "ok": false
+        },
+        "massflow_version": "0.1.4",
+        "missing_ibd": {
+          "elapsed_ms": 0.0871660013217479,
+          "error_type": "InaccessiblePathError",
+          "message": "InaccessiblePathError: imzML file '<BENCH_WORKDIR>/medium-boundaries/missing_ibd.imzML' is missing its paired binary payload '<BENCH_WORKDIR>/medium-boundaries/missing_ibd.ibd'.  Both files are required; copy them together.",
+          "ok": false
+        },
+        "mixed_empty": {
+          "elapsed_ms": 844.4042089977302,
+          "ok": true,
+          "value": 16384
+        },
+        "mixed_empty_detail": {
+          "count": 16384,
+          "empty_spectra": 1,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_tic": 5345.0,
+          "last_coordinate": [
+            128,
+            128,
+            1
+          ],
+          "last_tic": 5345.0
+        },
+        "oversize_header": {
+          "elapsed_ms": 0.11500000255182385,
+          "error_type": "FileSizeExceededError",
+          "message": "FileSizeExceededError: File '<BENCH_WORKDIR>/medium.imzML' is 38995349 bytes, which exceeds the configured maximum of 38995348 bytes.",
+          "ok": false
+        },
+        "oversize_ibd": {
+          "elapsed_ms": 0.08862499089445919,
+          "error_type": "FileSizeExceededError",
+          "message": "FileSizeExceededError: File '<BENCH_WORKDIR>/medium-boundaries/oversize_ibd.ibd' is 38995350 bytes, which exceeds the configured maximum of 38995349 bytes.",
+          "ok": false
+        },
+        "peak_rss_bytes": 185090048,
+        "pixel_ceiling": {
+          "elapsed_ms": 586.6342920053285,
+          "error_type": "SpectrumCountExceededError",
+          "message": "SpectrumCountExceededError: imzML acquisition '<BENCH_WORKDIR>/medium.imzML' materialises 16384 pixels, exceeding the configured max_imzml_pixels ceiling (16383). Raise MSMCP_MAX_IMZML_PIXELS only after benchmarking the target hardware.",
+          "ok": false
+        },
+        "pixel_ceiling_within_limit": {
+          "elapsed_ms": 595.285833987873,
+          "ok": true,
+          "value": 16384
+        },
+        "request_spectrum_count_cap": {
+          "elapsed_ms": 583.5857909987681,
+          "ok": true,
+          "value": 16384
+        },
+        "resolve_backend": {
+          "backend": "massflow.imzML",
+          "format": "imzML"
+        },
+        "stderr_other_lines": 0,
+        "truncated_ibd": {
+          "elapsed_ms": 590.3601669997443,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow returned 100 m/z values but 48 intensities for imzML spectrum 163; the arrays must be parallel.",
+          "ok": false
+        },
+        "validate_request_cap_refusal": {
+          "elapsed_ms": 0.040458005969412625,
+          "error_type": "SpectrumCountExceededError",
+          "message": "SpectrumCountExceededError: Requested spectrum count 16384 exceeds the configured maximum of 1.",
+          "ok": false
+        },
+        "wall_clock_ms": 5736.273999995319
+      },
+      "checks": {
+        "all_empty_refused": true,
+        "backend_is_massflow_imzml": true,
+        "declared_count_matches_pixels": true,
+        "iterate_all_arrays_read_only": true,
+        "iterate_all_count_matches": true,
+        "iterate_all_last_coordinate": true,
+        "iterate_all_no_empty_pixels": true,
+        "iterate_all_peak_arithmetic": true,
+        "iterate_all_tic_positive": true,
+        "iterate_limit_arrays_read_only": true,
+        "iterate_limit_first_coordinate": true,
+        "iterate_limit_last_coordinate": true,
+        "iterate_limit_peak_arithmetic": true,
+        "iterate_limit_reported_count": true,
+        "malformed_header_refused": true,
+        "missing_ibd_refused": true,
+        "mixed_empty_pixel_preserved": true,
+        "oversize_header_refused": true,
+        "oversize_ibd_refused": true,
+        "pixel_ceiling_refused": true,
+        "pixel_ceiling_within_limit_allows": true,
+        "truncated_ibd_refused": true,
+        "validate_request_cap_refused": true
+      },
+      "checks_passed": true,
+      "fixture": {
+        "expected_pixels": 16384,
+        "generation_seconds": 0.19490758300526068,
+        "header_bytes": 38995349,
+        "header_path": "<BENCH_WORKDIR>/medium.imzML",
+        "header_sha256": "3718e6a91bde760a6e5dd3af2bfc320571a4df67ad0bef180f71149b73c40ed7",
+        "height": 128,
+        "ibd_bytes": 19660816,
+        "ibd_path": "<BENCH_WORKDIR>/medium.ibd",
+        "ibd_sha256": "2b29f8ae0ec351969747f0dcba3061213b1515b74d00aafd2f4ad79e6dbe8896",
+        "name": "medium",
+        "peaks_per_pixel": 100,
+        "synthetic": true,
+        "width": 128
+      },
+      "measurements": {
+        "count": {
+          "backend": "massflow.imzML",
+          "count": 16384,
+          "elapsed_ms": 770.0499580096221,
+          "format": "imzML",
+          "operation": "count",
+          "peak_rss_bytes": 119078912,
+          "resolve_ms": 0.09604200022295117,
+          "rss_before_bytes": 36519936,
+          "stderr_other_lines": 0,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 863.7429579976015
+        },
+        "iterate_all": {
+          "arrays_read_only": true,
+          "backend": "massflow.imzML",
+          "count": 16384,
+          "elapsed_ms": 1002.1680000063498,
+          "empty_spectra": 0,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_spectrum_ms": 752.199250011472,
+          "format": "imzML",
+          "last_coordinate": [
+            128,
+            128,
+            1
+          ],
+          "limit": null,
+          "ms_per_spectrum": 0.06116748046913756,
+          "ms_per_spectrum_after_first": 0.015257812976553606,
+          "operation": "iterate_all",
+          "peak_rss_bytes": 145424384,
+          "peaks_max": 100,
+          "peaks_min": 100,
+          "peaks_sum": 1638400,
+          "resolve_ms": 0.08962499850895256,
+          "rss_before_bytes": 36519936,
+          "stderr_other_lines": 0,
+          "tic_sum": 87572480.0,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 1092.3777920106659
+        },
+        "iterate_limit": {
+          "arrays_read_only": true,
+          "backend": "massflow.imzML",
+          "count": 1000,
+          "elapsed_ms": 768.0225829972187,
+          "empty_spectra": 0,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_spectrum_ms": 751.319874994806,
+          "format": "imzML",
+          "last_coordinate": [
+            104,
+            8,
+            1
+          ],
+          "limit": 1000,
+          "ms_per_spectrum": 0.7680225829972187,
+          "ms_per_spectrum_after_first": 0.016719427429842535,
+          "operation": "iterate_limit",
+          "peak_rss_bytes": 120946688,
+          "peaks_max": 100,
+          "peaks_min": 100,
+          "peaks_sum": 100000,
+          "resolve_ms": 0.09170800331048667,
+          "rss_before_bytes": 36634624,
+          "stderr_other_lines": 0,
+          "tic_sum": 5345000.0,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 857.8586660005385
+        }
+      }
+    },
+    "small": {
+      "boundaries": {
+        "all_empty": {
+          "elapsed_ms": 52.26704099914059,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow read 1024 spectra from '<BENCH_WORKDIR>/small-boundaries/all_empty.imzML' but every one is empty.  An acquisition with no peaks anywhere means the paired .ibd payload could not be read (truncated or mismatched), not that the data is empty.",
+          "ok": false
+        },
+        "default_declared_count": {
+          "elapsed_ms": 214.17929099698085,
+          "ok": true,
+          "value": 1024
+        },
+        "malformed_header": {
+          "elapsed_ms": 0.23158399562817067,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow could not read '<BENCH_WORKDIR>/small-boundaries/malformed.imzML' as imzML: ParseError: no element found: line 1, column 18",
+          "ok": false
+        },
+        "massflow_version": "0.1.4",
+        "missing_ibd": {
+          "elapsed_ms": 0.0662079983158037,
+          "error_type": "InaccessiblePathError",
+          "message": "InaccessiblePathError: imzML file '<BENCH_WORKDIR>/small-boundaries/missing_ibd.imzML' is missing its paired binary payload '<BENCH_WORKDIR>/small-boundaries/missing_ibd.ibd'.  Both files are required; copy them together.",
+          "ok": false
+        },
+        "mixed_empty": {
+          "elapsed_ms": 53.55187499662861,
+          "ok": true,
+          "value": 1024
+        },
+        "mixed_empty_detail": {
+          "count": 1024,
+          "empty_spectra": 1,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_tic": 2671.9999957084656,
+          "last_coordinate": [
+            32,
+            32,
+            1
+          ],
+          "last_tic": 2671.9999957084656
+        },
+        "oversize_header": {
+          "elapsed_ms": 0.09358300303574651,
+          "error_type": "FileSizeExceededError",
+          "message": "FileSizeExceededError: File '<BENCH_WORKDIR>/small.imzML' is 2436182 bytes, which exceeds the configured maximum of 2436181 bytes.",
+          "ok": false
+        },
+        "oversize_ibd": {
+          "elapsed_ms": 0.08245899516623467,
+          "error_type": "FileSizeExceededError",
+          "message": "FileSizeExceededError: File '<BENCH_WORKDIR>/small-boundaries/oversize_ibd.ibd' is 2436183 bytes, which exceeds the configured maximum of 2436182 bytes.",
+          "ok": false
+        },
+        "peak_rss_bytes": 110772224,
+        "pixel_ceiling": {
+          "elapsed_ms": 37.032709005870856,
+          "error_type": "SpectrumCountExceededError",
+          "message": "SpectrumCountExceededError: imzML acquisition '<BENCH_WORKDIR>/small.imzML' materialises 1024 pixels, exceeding the configured max_imzml_pixels ceiling (1023). Raise MSMCP_MAX_IMZML_PIXELS only after benchmarking the target hardware.",
+          "ok": false
+        },
+        "pixel_ceiling_within_limit": {
+          "elapsed_ms": 37.08183400158305,
+          "ok": true,
+          "value": 1024
+        },
+        "request_spectrum_count_cap": {
+          "elapsed_ms": 36.93074999318924,
+          "ok": true,
+          "value": 1024
+        },
+        "resolve_backend": {
+          "backend": "massflow.imzML",
+          "format": "imzML"
+        },
+        "stderr_other_lines": 0,
+        "truncated_ibd": {
+          "elapsed_ms": 37.10404199955519,
+          "error_type": "MalformedFileError",
+          "message": "MalformedFileError: MassFlow returned 16 m/z values but 0 intensities for imzML spectrum 10; the arrays must be parallel.",
+          "ok": false
+        },
+        "validate_request_cap_refusal": {
+          "elapsed_ms": 0.020916995708830655,
+          "error_type": "SpectrumCountExceededError",
+          "message": "SpectrumCountExceededError: Requested spectrum count 1024 exceeds the configured maximum of 1.",
+          "ok": false
+        },
+        "wall_clock_ms": 629.7918750060489
+      },
+      "checks": {
+        "all_empty_refused": true,
+        "backend_is_massflow_imzml": true,
+        "declared_count_matches_pixels": true,
+        "iterate_all_arrays_read_only": true,
+        "iterate_all_count_matches": true,
+        "iterate_all_last_coordinate": true,
+        "iterate_all_no_empty_pixels": true,
+        "iterate_all_peak_arithmetic": true,
+        "iterate_all_tic_positive": true,
+        "iterate_limit_arrays_read_only": true,
+        "iterate_limit_first_coordinate": true,
+        "iterate_limit_last_coordinate": true,
+        "iterate_limit_peak_arithmetic": true,
+        "iterate_limit_reported_count": true,
+        "malformed_header_refused": true,
+        "missing_ibd_refused": true,
+        "mixed_empty_pixel_preserved": true,
+        "oversize_header_refused": true,
+        "oversize_ibd_refused": true,
+        "pixel_ceiling_refused": true,
+        "pixel_ceiling_within_limit_allows": true,
+        "truncated_ibd_refused": true,
+        "validate_request_cap_refused": true
+      },
+      "checks_passed": true,
+      "fixture": {
+        "expected_pixels": 1024,
+        "generation_seconds": 0.010465582992765121,
+        "header_bytes": 2436182,
+        "header_path": "<BENCH_WORKDIR>/small.imzML",
+        "header_sha256": "14c0d48f30d117fb69e1dd9bed93a221f3d158945c9a59053c764cadf6e7bb09",
+        "height": 32,
+        "ibd_bytes": 614416,
+        "ibd_path": "<BENCH_WORKDIR>/small.ibd",
+        "ibd_sha256": "5e0bd013d62fb57eb533274ce90f56ca12ae41b1ef2b0462512b0bbfd0e0d4ab",
+        "name": "small",
+        "peaks_per_pixel": 50,
+        "synthetic": true,
+        "width": 32
+      },
+      "measurements": {
+        "count": {
+          "backend": "massflow.imzML",
+          "count": 1024,
+          "elapsed_ms": 410.8510419900995,
+          "format": "imzML",
+          "operation": "count",
+          "peak_rss_bytes": 108183552,
+          "resolve_ms": 0.0933339906623587,
+          "rss_before_bytes": 36569088,
+          "stderr_other_lines": 0,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 503.7493749987334
+        },
+        "iterate_all": {
+          "arrays_read_only": true,
+          "backend": "massflow.imzML",
+          "count": 1024,
+          "elapsed_ms": 225.28345799946692,
+          "empty_spectra": 0,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_spectrum_ms": 210.01245800289325,
+          "format": "imzML",
+          "last_coordinate": [
+            32,
+            32,
+            1
+          ],
+          "limit": null,
+          "ms_per_spectrum": 0.2200033769526044,
+          "ms_per_spectrum_after_first": 0.014927663730766046,
+          "operation": "iterate_all",
+          "peak_rss_bytes": 109264896,
+          "peaks_max": 50,
+          "peaks_min": 50,
+          "peaks_sum": 51200,
+          "resolve_ms": 0.08579199493397027,
+          "rss_before_bytes": 36634624,
+          "stderr_other_lines": 0,
+          "tic_sum": 2736127.9956054688,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 312.2520000033546
+        },
+        "iterate_limit": {
+          "arrays_read_only": true,
+          "backend": "massflow.imzML",
+          "count": 1000,
+          "elapsed_ms": 224.2874590010615,
+          "empty_spectra": 0,
+          "first_coordinate": [
+            1,
+            1,
+            1
+          ],
+          "first_spectrum_ms": 209.61687499948312,
+          "format": "imzML",
+          "last_coordinate": [
+            8,
+            32,
+            1
+          ],
+          "limit": 1000,
+          "ms_per_spectrum": 0.2242874590010615,
+          "ms_per_spectrum_after_first": 0.01468526927084924,
+          "operation": "iterate_limit",
+          "peak_rss_bytes": 109264896,
+          "peaks_max": 50,
+          "peaks_min": 50,
+          "peaks_sum": 50000,
+          "resolve_ms": 0.08429100853390992,
+          "rss_before_bytes": 36651008,
+          "stderr_other_lines": 0,
+          "tic_sum": 2671999.9957084656,
+          "versions": {
+            "massflow": "0.1.4",
+            "msmcp": "1.0.4",
+            "numpy": "2.5.5",
+            "pyimzml": "1.5.5",
+            "zarr": "3.4.2"
+          },
+          "wall_clock_ms": 308.7742089992389
+        }
+      }
+    }
+  },
+  "checks_passed": true,
+  "environment": {
+    "child_python": "<IMAGING_PYTHON>",
+    "machine": {
+      "cpu_brand": "Apple M4",
+      "cpu_count": 10,
+      "machine": "arm64",
+      "memory_bytes": 17179869184,
+      "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+      "processor": "arm",
+      "python": "3.13.18"
+    },
+    "script_sha256": "5f5649243b0fd766fe5272e6aa86f834b80679e257959875bb7423e3534cf326",
+    "versions": {
+      "massflow": "0.1.4",
+      "msmcp": "1.0.4",
+      "numpy": "2.5.5",
+      "pyimzml": "1.5.5",
+      "zarr": "3.4.2"
+    }
+  },
+  "issue": 3,
+  "purpose": "Reproducible synthetic imzML ingestion characterisation (software/performance only; not biological or instrument validation).",
+  "schema": "msmcp.imzml_ingestion_benchmark.v1",
+  "synthetic_fixture_definition": {
+    "large": {
+      "height": 256,
+      "peaks": 100,
+      "width": 256
+    },
+    "medium": {
+      "height": 128,
+      "peaks": 100,
+      "width": 128
+    },
+    "small": {
+      "height": 32,
+      "peaks": 50,
+      "width": 32
+    }
+  }
+}
