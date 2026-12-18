@@ -46,7 +46,7 @@ import numpy as np
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, model_validator
 
-from msmcp import ingest, library, security
+from msmcp import ingest, library, library_validation, security
 from msmcp.acquisition import SourceAcquisition, activation_summary
 from msmcp.errors import (
     EmptySpectrumError,
@@ -75,6 +75,7 @@ from msmcp.library import (
     normalise_adduct,
     resolve_declarations,
 )
+from msmcp.library_validation import ValidationReceipt
 from msmcp.models import get_embedder
 from msmcp.models.backends import LSM_MS2_CKPT_ENV
 from msmcp.models.scoring import (
@@ -702,6 +703,9 @@ class SearchRequest:
     query_spectrum_index: int | None = None
     query_polarity: str | None = None
     query_context: QueryContext | None = None
+    library_validation_mode: str = "cached"
+    library_validation_status: str = "unvalidated"
+    library_validation_receipt: ValidationReceipt | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1202,6 +1206,21 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                 )
             logger.debug("Chunk %d: processed %d spectra", chunk_id, len(chunk))
 
+        if (
+            provider is not None
+            and request.library_validation_receipt is not None
+            and not library_validation.receipt_is_current(
+                database_file,
+                request.library_validation_receipt,
+                security.DEFAULT_POLICY,
+            )
+        ):
+            raise library_validation.ValidationReceiptError(
+                f"Library `{escape_inline(database_file)}` changed after its "
+                "validation receipt was checked; the result is not reported as "
+                "currently validated."
+            )
+
         hits = top_hits.ordered()
         n_hits = top_hits.n_hits
         top_n = len(hits)
@@ -1536,6 +1555,8 @@ def _search_provenance(
         "null_decoy_scores": 0,
         "null_model": "none (uncalibrated; similarity ranking only)",
         "search_result_contract": "msmcp.search.similarity.v1",
+        "library_validation_mode": request.library_validation_mode,
+        "library_validation_status": request.library_validation_status,
         "significance_status": "uncalibrated",
         "significance_threshold": None,
         "multiple_testing_method": None,
@@ -2054,8 +2075,29 @@ def register_tools(mcp: Any) -> None:
         # inside the job.  A path with no reader returns None; it was refused
         # above unless the synthetic demonstration library was opted into.
         library_provider = _library_provider_for(validated.database_file)
+        validation_mode = library_validation.validation_mode_from_env()
+        library_validation_status = "synthetic"
+        validation_receipt: ValidationReceipt | None = None
         if library_provider is not None:
-            library_provider.validate()
+            cache_dir = library_validation.validation_cache_dir_from_env()
+            lookup = library_validation.prepare_dispatch(
+                validated.database_file,
+                security.DEFAULT_POLICY,
+                cache_dir,
+                mode=validation_mode,
+            )
+            if lookup.status == "validated":
+                validation_receipt = lookup.receipt
+                library_validation_status = (
+                    "full_preflight"
+                    if validation_mode == "strict"
+                    else "cached_receipt"
+                )
+            else:
+                # Cached mode preserves immediate dispatch on a cold library;
+                # the bounded prefix probe still catches first-record corruption.
+                library_provider.validate()
+                library_validation_status = "first_record_probe"
 
         request = SearchRequest(
             database_file=validated.database_file,
@@ -2068,6 +2110,9 @@ def register_tools(mcp: Any) -> None:
             query_spectrum_index=query_spectrum_index,
             query_polarity=query_context.polarity,
             query_context=query_context,
+            library_validation_mode=validation_mode,
+            library_validation_status=library_validation_status,
+            library_validation_receipt=validation_receipt,
         )
 
         handle = _EXECUTOR.submit(
@@ -2094,10 +2139,26 @@ def register_tools(mcp: Any) -> None:
 
         database_label = escape_inline(validated.database_file)
         if library_provider is not None:
+            validation_note = {
+                "full_preflight": (
+                    "Full pre-dispatch validation completed and cached as a "
+                    "content-bound receipt."
+                ),
+                "cached_receipt": (
+                    "A content-bound validation receipt matched the current "
+                    "library bytes and parser version."
+                ),
+                "first_record_probe": (
+                    "Only the first-record probe ran before dispatch (not a "
+                    "whole-library validation); set "
+                    f"{library_validation.ENV_LIBRARY_VALIDATION_MODE}=strict "
+                    "for full pre-dispatch validation."
+                ),
+            }[library_validation_status]
             library_note = (
                 f"✅ Library `{database_label}` will be read from disk "
                 f"({library_provider.format}) through the security boundary and "
-                f"searched for real."
+                f"searched for real. Validation: {validation_note}"
             )
         else:
             library_note = (

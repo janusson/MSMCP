@@ -1,0 +1,43 @@
+{
+  "environment": {
+    "msmcp": "1.1.0",
+    "parser_version": "msmcp.library.providers.v1",
+    "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+    "python": "3.13.18"
+  },
+  "note": "Synthetic MSP text only; timings are descriptive single-host measurements, not a throughput guarantee.",
+  "peak_rss_mib": 41.2,
+  "results": [
+    {
+      "cache_hit": true,
+      "cold_strict_validate_seconds": 0.017666,
+      "content_hash_seconds": 8.3e-05,
+      "file_bytes": 106890,
+      "ms_per_spectrum_cold": 0.017666,
+      "n_spectra": 1000,
+      "receipt_digest_prefix": "947f157dd031",
+      "warm_cached_dispatch_seconds": 0.0003
+    },
+    {
+      "cache_hit": true,
+      "cold_strict_validate_seconds": 0.154669,
+      "content_hash_seconds": 0.000453,
+      "file_bytes": 1078890,
+      "ms_per_spectrum_cold": 0.015467,
+      "n_spectra": 10000,
+      "receipt_digest_prefix": "a637fa42e2f1",
+      "warm_cached_dispatch_seconds": 0.00066
+    },
+    {
+      "cache_hit": true,
+      "cold_strict_validate_seconds": 1.586841,
+      "content_hash_seconds": 0.004208,
+      "file_bytes": 10888890,
+      "ms_per_spectrum_cold": 0.015868,
+      "n_spectra": 100000,
+      "receipt_digest_prefix": "8d188a0b949b",
+      "warm_cached_dispatch_seconds": 0.004417
+    }
+  ],
+  "synthetic_data": true
+}
