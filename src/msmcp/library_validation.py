@@ -13,11 +13,12 @@ import contextlib
 import hashlib
 import json
 import os
+import sys
 import tempfile
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
 
 from msmcp.errors import MsmcpError
 from msmcp.library import get_library_provider, resolve_library_path
@@ -26,6 +27,10 @@ from msmcp.security import SecurityPolicy
 RECEIPT_SCHEMA_VERSION = "msmcp.library-validation-receipt.v1"
 LIBRARY_PARSER_VERSION = "msmcp.library.providers.v1"
 _VALIDATION_MODES = frozenset({"cached", "strict", "deferred"})
+ENV_LIBRARY_VALIDATION_MODE: Final = "MSMCP_LIBRARY_VALIDATION_MODE"
+ENV_LIBRARY_VALIDATION_CACHE: Final = "MSMCP_LIBRARY_VALIDATION_CACHE"
+LIBRARY_VALIDATION_MODE_CACHED: Final = "cached"
+LIBRARY_VALIDATION_MODE_STRICT: Final = "strict"
 
 
 class ValidationReceiptError(MsmcpError):
@@ -61,6 +66,38 @@ class ValidationLookup:
     status: Literal["validated", "unvalidated"]
     receipt: ValidationReceipt | None
     cache_hit: bool
+
+
+def validation_mode_from_env() -> Literal["cached", "strict"]:
+    """Return the configured dispatch validation mode (default ``cached``)."""
+    raw = os.environ.get(ENV_LIBRARY_VALIDATION_MODE, LIBRARY_VALIDATION_MODE_CACHED)
+    if raw == LIBRARY_VALIDATION_MODE_CACHED:
+        return "cached"
+    if raw == LIBRARY_VALIDATION_MODE_STRICT:
+        return "strict"
+    raise ValidationReceiptError(
+        f"{ENV_LIBRARY_VALIDATION_MODE} must be 'cached' or 'strict', got {raw!r}."
+    )
+
+
+def validation_cache_dir_from_env() -> Path:
+    """Return the local validation-receipt cache directory.
+
+    ``MSMCP_LIBRARY_VALIDATION_CACHE`` overrides the default.  The default is a
+    user-local cache path; no network or repository writes are involved.
+    """
+    override = os.environ.get(ENV_LIBRARY_VALIDATION_CACHE, "").strip()
+    if override:
+        return Path(override).expanduser()
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "msmcp" / "library-validation"
+    if os.name == "nt":
+        local = os.environ.get("LOCALAPPDATA")
+        base = Path(local) if local else Path.home() / "AppData" / "Local"
+        return base / "msmcp" / "library-validation"
+    xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
+    base = Path(xdg).expanduser() if xdg else Path.home() / ".cache"
+    return base / "msmcp" / "library-validation"
 
 
 def content_identity(path: Path) -> ContentIdentity:
@@ -167,7 +204,7 @@ def _read_receipt(
         return None
     # A cache entry is untrusted input: never follow a symlink planted in the
     # cache, and treat malformed or stale entries as a cache miss.
-    if not path.is_file() or path.is_symlink() or stat.st_nlink != 1:
+    if path.is_symlink() or not path.is_file() or stat.st_nlink != 1:
         return None
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))

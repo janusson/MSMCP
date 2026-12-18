@@ -211,3 +211,93 @@ def test_invalid_mode_is_rejected(tmp_path: Path) -> None:
     policy = SecurityPolicy(allowed_root=path.parent)
     with pytest.raises(ValueError):
         prepare_dispatch(path, policy, tmp_path / "cache", mode="bogus")  # type: ignore[arg-type]
+
+
+def test_env_mode_and_cache_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from msmcp.library_validation import (
+        ENV_LIBRARY_VALIDATION_CACHE,
+        ENV_LIBRARY_VALIDATION_MODE,
+        validation_cache_dir_from_env,
+        validation_mode_from_env,
+    )
+
+    monkeypatch.delenv(ENV_LIBRARY_VALIDATION_MODE, raising=False)
+    assert validation_mode_from_env() == "cached"
+    monkeypatch.setenv(ENV_LIBRARY_VALIDATION_MODE, "strict")
+    assert validation_mode_from_env() == "strict"
+    monkeypatch.setenv(ENV_LIBRARY_VALIDATION_MODE, "bogus")
+    with pytest.raises(ValidationReceiptError, match=r"cached.*strict"):
+        validation_mode_from_env()
+
+    override = tmp_path / "custom-validation-cache"
+    monkeypatch.setenv(ENV_LIBRARY_VALIDATION_CACHE, str(override))
+    assert validation_cache_dir_from_env() == override
+
+
+async def test_strict_preflight_refuses_late_record_corruption_before_dispatch(
+    search_tools: dict[str, object],
+    ms2_query_mzml: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from msmcp import ingest, security
+
+    monkeypatch.setenv("MSMCP_LIBRARY_VALIDATION_MODE", "strict")
+    monkeypatch.setenv("MSMCP_LIBRARY_VALIDATION_CACHE", str(tmp_path / "cache"))
+    root = tmp_path / "root"
+    root.mkdir()
+    query = root / "query.mzML"
+    query.write_text(ms2_query_mzml.read_text(encoding="utf-8"), encoding="utf-8")
+    bad = root / "late_broken.msp"
+    bad.write_text(
+        "Name: Good\nPrecursorMZ: 195.0877\nNum Peaks: 1\n110.0713 40.0\n\n"
+        "Name: Broken\nNum Peaks: 2\n110.0713 40.0\nnot-a-peak\n",
+        encoding="utf-8",
+    )
+    policy = SecurityPolicy(allowed_root=root)
+    monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+    monkeypatch.setattr(security, "DEFAULT_POLICY", policy)
+
+    search_library = search_tools["search_library"]
+    assert callable(search_library)
+    with pytest.raises(MalformedFileError, match="peak line"):
+        await search_library(  # type: ignore[misc]
+            experimental_file=str(query), database_file=str(bad)
+        )
+    assert not (tmp_path / "cache").exists() or not list(
+        (tmp_path / "cache").glob("*.json")
+    )
+
+
+async def test_cached_receipt_is_used_for_dispatch_and_reported(
+    search_tools: dict[str, object],
+    ms2_query_mzml: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from msmcp import ingest, security
+    from msmcp.library_validation import validate_and_store
+
+    monkeypatch.delenv("MSMCP_LIBRARY_VALIDATION_MODE", raising=False)
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("MSMCP_LIBRARY_VALIDATION_CACHE", str(cache))
+    root = tmp_path / "root"
+    root.mkdir()
+    query = root / "query.mzML"
+    query.write_text(ms2_query_mzml.read_text(encoding="utf-8"), encoding="utf-8")
+    library_path = root / "good.msp"
+    library_path.write_text(MSP, encoding="utf-8")
+    policy = SecurityPolicy(allowed_root=root)
+    monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+    monkeypatch.setattr(security, "DEFAULT_POLICY", policy)
+    validate_and_store(library_path, policy, cache)
+
+    search_library = search_tools["search_library"]
+    assert callable(search_library)
+    dispatched = await search_library(  # type: ignore[misc]
+        experimental_file=str(query), database_file=str(library_path)
+    )
+    assert "content-bound validation receipt matched" in dispatched
+    assert "first-record probe" not in dispatched

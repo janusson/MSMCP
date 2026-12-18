@@ -683,6 +683,8 @@ To report a vulnerability, use GitHub's private vulnerability reporting for this
 | `MSMCP_MAX_FILE_SIZE_BYTES` | 500 MiB | Per-file size ceiling |
 | `MSMCP_MAX_SPECTRA` | 1000 | Spectra a single request may process (`generate_qc_summary` caps here and states the cap in its report) |
 | `MSMCP_MAX_IMZML_PIXELS` | 262144 | imzML pixel ceiling checked before any spectrum is yielded; override only after benchmarking the target hardware |
+| `MSMCP_LIBRARY_VALIDATION_MODE` | `cached` | Library pre-dispatch validation mode: `cached` reuses content-bound receipts and falls back to the first-record probe on a miss; `strict` performs full pre-dispatch parsing and stores a receipt |
+| `MSMCP_LIBRARY_VALIDATION_CACHE` | user cache directory | Local validation-receipt cache directory; no library contents are stored |
 | `MSMCP_MAX_REFERENCES` | 128 | Live server-side data references |
 | `MSMCP_MAX_TOTAL_BYTES` | 512 MiB | Summed payload size held by the reference store |
 | `MSMCP_REFERENCE_TTL_SECONDS` | 3600 | Reference lifetime (`0` disables expiry) |
