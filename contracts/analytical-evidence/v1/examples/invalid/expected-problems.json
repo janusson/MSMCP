@@ -23,5 +23,18 @@
   "unknown-unit-symbol.json": "does not match",
   "unsupported-major-version.json": "does not match",
   "wrong-conversion-factor.json": "should be",
-  "zero-filled-missing-value.json": "should not be valid"
+  "zero-filled-missing-value.json": "should not be valid",
+  "nonfinite-number-without-digest.json": "non-finite numeric value",
+  "integer-outside-portable-range.json": "outside the portable integer range",
+  "string-source-conversion-mismatch.json": "is not source.value",
+  "malformed-source-numeric-string.json": "is not valid under any of the given schemas",
+  "incompatible-conversion-units.json": "not dimensionally compatible",
+  "process-local-native-id.json": "process-local handle",
+  "process-local-nested-reference.json": "process-local handle",
+  "reversed-confidence-interval.json": "lower bound 3.0 exceeds upper bound 1.0",
+  "confidence-level-out-of-domain.json": "greater than or equal to the maximum of 1",
+  "prohibited-claim-identifier.json": "prohibited claim word 'confirmed'",
+  "unsupported-minor-version.json": "unsupported minor version 1",
+  "finding-subject-not-in-calculation-lineage.json": "not in the transitive input lineage",
+  "unbound-observation-reference.json": "does not match a subject acquisition_id"
 }

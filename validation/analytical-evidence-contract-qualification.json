@@ -1,0 +1,362 @@
+{
+  "contract": "analytical-evidence",
+  "contract_version": "1.0.0",
+  "defect_probes": [
+    {
+      "id": "A1_nonfinite_without_digest",
+      "original_checker_accepted_or_value": true,
+      "resolved": true,
+      "revised_checker_problems": [
+        "/calculations/0/parameters/bad: non-finite numeric value nan is outside the supported finite binary64 numeric domain"
+      ]
+    },
+    {
+      "id": "A1_integer_outside_portable_range_without_digest",
+      "original_checker_accepted_or_value": true,
+      "resolved": true,
+      "revised_checker_problems": [
+        "/calculations/0/parameters/too_large: integer 9007199254740992 is outside the portable integer range [-9007199254740991, 9007199254740991]"
+      ]
+    },
+    {
+      "id": "A2_string_source_conversion_mismatch",
+      "original_checker_accepted_or_value": true,
+      "resolved": true,
+      "revised_checker_problems": [
+        "/acquisitions/0/native_spectrum/retention_time: value 900 is not source.value 1 times conversion_factor 60"
+      ]
+    },
+    {
+      "id": "A3_process_local_native_id",
+      "original_checker_accepted_or_value": true,
+      "resolved": true,
+      "revised_checker_problems": [
+        "/acquisitions/0/native_spectrum/native_id: 'ptr:spectrum:1' does not match '^(?!ptr:).*$'"
+      ]
+    },
+    {
+      "id": "A4_canonical_serialization_under_context_precision_6",
+      "original_checker_accepted_or_value": "195.088",
+      "resolved": true,
+      "revised_checker_problems": []
+    },
+    {
+      "id": "A5_reversed_confidence_interval",
+      "original_checker_accepted_or_value": true,
+      "resolved": true,
+      "revised_checker_problems": [
+        "/calculations/0/outputs/mean_mass_error/uncertainty: confidence_interval lower bound 3.0 exceeds upper bound 1.0"
+      ]
+    },
+    {
+      "id": "A6_prohibited_claim_identifier_without_digest",
+      "original_checker_accepted_or_value": true,
+      "resolved": true,
+      "revised_checker_problems": [
+        "/findings/0/finding_id: prohibited claim word 'confirmed' in 'identity_confirmed'"
+      ]
+    }
+  ],
+  "fixture_counts": {
+    "invalid": 38,
+    "invalid_expectations": 38,
+    "valid": 7
+  },
+  "invalid_fixtures_rejected_with_expected_reason": true,
+  "new_invalid_fixtures": {
+    "acceptance-without-criteria.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/1: 'criteria' is a required property"
+      ]
+    },
+    "bare-digest-string.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/source/digest: 'sha256:0000000000000000000000000000000000000000000000000000000000000000' is not of type 'object'"
+      ]
+    },
+    "calculation-input-cycle.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/calculations: input cycle through 'xic-1'"
+      ]
+    },
+    "combined-verdict-field.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0: Additional properties are not allowed ('overall_status' was unexpected)"
+      ]
+    },
+    "confidence-level-out-of-domain.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/calculations/0/outputs/mean_mass_error/uncertainty/level: 1.0 is greater than or equal to the maximum of 1"
+      ]
+    },
+    "converted-value-mismatch.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/native_spectrum/retention_time: value 12.0 is not source.value 734.21 times conversion_factor 0.016666666666666666"
+      ]
+    },
+    "criteria-without-version-or-digest.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/1/criteria: {'id': 'lab-sst-criteria', 'limits': {'symmetry_factor_max': {'value': 2.0, 'unit': 'dimensionless'}}} is not valid under any of the given schemas"
+      ]
+    },
+    "cross-domain-status.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/1/status: 'review_required' is not one of ['pass', 'flag', 'not-evaluated']"
+      ]
+    },
+    "dangling-calculation-reference.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/calculation_ids: unknown calculation_id 'trend-9'",
+        "/findings/0/subject: acquisition_id 'inj-3' is not in the transitive input lineage of any cited calculation"
+      ]
+    },
+    "duplicate-identifier.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/1: duplicate acquisition_id 'inj-1'",
+        "/calculations/0/inputs/1: unknown acquisition_id 'inj-2'"
+      ]
+    },
+    "extension-domain-without-vocabulary.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0: 'status_vocabulary' is a required property"
+      ]
+    },
+    "extension-status-outside-vocabulary.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/status: 'identity_accepted' is not in vocabulary example.review 1"
+      ]
+    },
+    "finding-subject-not-in-calculation-lineage.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/subject: acquisition_id 'inj-3' is not in the transitive input lineage of any cited calculation",
+        "/findings/1/subject: acquisition_id 'inj-3' is not in the transitive input lineage of any cited calculation"
+      ]
+    },
+    "incompatible-conversion-units.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/calculations/0/outputs/mean_mass_error: conversion from 'min' (dimension ('time',)) to 'Da' (dimension ('mass',)) is not dimensionally compatible"
+      ]
+    },
+    "integer-outside-portable-range.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/calculations/0/parameters/too_large: integer 9007199254740992 is outside the portable integer range [-9007199254740991, 9007199254740991]"
+      ]
+    },
+    "malformed-source-numeric-string.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/native_spectrum/retention_time/source/value: '1 minute' is not valid under any of the given schemas"
+      ]
+    },
+    "nonfinite-number-without-digest.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/calculations/0/parameters/bad_number: non-finite numeric value nan is outside the supported finite binary64 numeric domain"
+      ]
+    },
+    "null-without-reason.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/native_spectrum/retention_time: 'missing_reason' is a required property"
+      ]
+    },
+    "path-size-manifest-as-identity.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/source/digest/scope: 'content' was expected"
+      ]
+    },
+    "process-local-handle.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/acquisition_id: 'ptr:spectrum:7f3a' does not match '^(?!ptr:)[^\\\\s].*$'",
+        "/calculations/0/inputs/0/acquisition_id: 'ptr:spectrum:7f3a' does not match '^(?!ptr:)[^\\\\s].*$'"
+      ]
+    },
+    "process-local-native-id.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/native_spectrum/native_id: process-local handle 'PTR:spectrum:1' is not a portable native spectrum identifier"
+      ]
+    },
+    "process-local-nested-reference.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/subject/observation_id: process-local handle 'PTR:spectrum:1' is not a portable reference",
+        "/findings/0/subject/observation_id: 'PTR:spectrum:1' does not match a subject acquisition_id or that acquisition's native_spectrum.native_id"
+      ]
+    },
+    "prohibited-claim-identifier.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/finding_id: prohibited claim word 'confirmed' in 'identity_confirmed'"
+      ]
+    },
+    "prohibited-claim-word.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/reasons/0: prohibited claim word 'confirmed' in 'identity_confirmed'"
+      ]
+    },
+    "q-value-without-calibration-semantics.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/scores/1: confidence_q_value has error-rate semantics; calibration_status cannot be not_applicable"
+      ]
+    },
+    "quantity-without-unit.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/observed/precursor_mz: 'unit' is a required property"
+      ]
+    },
+    "retention-time-not-a-time-unit.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/native_spectrum/retention_time: unit 'ppm' is not a time unit (a value with an unknown unit is refused)"
+      ]
+    },
+    "reversed-confidence-interval.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/calculations/0/outputs/mean_mass_error/uncertainty: confidence_interval lower bound 3.0 exceeds upper bound 1.0"
+      ]
+    },
+    "score-without-calibration-status.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/scores/0: 'calibration_status' is a required property"
+      ]
+    },
+    "stale-content-digest.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/content_digest: declared e5c557197dc6e773d177a48e4b5a1427b1d19396af57bff6ee30500f73ef6dcf but computed 40e80066dd2ac101f819868f6f28f46d7c9dd96755eb0df285b85f9110fccb50"
+      ]
+    },
+    "string-source-conversion-mismatch.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/native_spectrum/retention_time: value 900 is not source.value 1 times conversion_factor 60"
+      ]
+    },
+    "tolerance-as-uncertainty.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/calculations/0/outputs/mean_mass_error/uncertainty/kind: 'tolerance_window' is not one of ['standard_uncertainty', 'expanded_uncertainty', 'confidence_interval']"
+      ]
+    },
+    "unbound-observation-reference.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/subject/observation_id: 'inj-1' does not match a subject acquisition_id or that acquisition's native_spectrum.native_id"
+      ]
+    },
+    "unknown-unit-symbol.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/findings/0/observed/precursor_mz/unit: 'Th' does not match '^(?:m/z|Da|mDa|ppm|s|min|eV|NCE|%|dimensionless|count|unknown|(?:UO|MS):[0-9]{7})(?:\u00b7(?:m/z|Da|mDa|ppm|s|min|eV|NCE|%|dimensionless|count|unknown|(?:UO|MS):[0-9]{7}))*$'"
+      ]
+    },
+    "unsupported-major-version.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/contract_version: '2.0.0' does not match '^1\\\\.[0-9]+\\\\.[0-9]+$'"
+      ]
+    },
+    "unsupported-minor-version.json": {
+      "original_accepted": true,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/contract_version: unsupported minor version 1 for contract 1.0.x"
+      ]
+    },
+    "wrong-conversion-factor.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/native_spectrum/retention_time: conversion_factor 60 from UO:0000010 to min should be 0.016666666666666666",
+        "/acquisitions/0/native_spectrum/retention_time: value 12.236833333333333 is not source.value 734.21 times conversion_factor 60"
+      ]
+    },
+    "zero-filled-missing-value.json": {
+      "original_accepted": false,
+      "revised_accepted": false,
+      "revised_problems": [
+        "/acquisitions/0/native_spectrum/retention_time: {'value': 0, 'unit': 's', 'missing_reason': 'not_reported'} should not be valid under {'required': ['missing_reason']}"
+      ]
+    }
+  },
+  "new_valid_fixtures": {
+    "confidence-interval-and-lineage.json": {
+      "original_admitted": true,
+      "revised_admitted": true,
+      "revised_problems": []
+    },
+    "external-claim-like-identifiers.json": {
+      "original_admitted": true,
+      "revised_admitted": true,
+      "revised_problems": []
+    }
+  },
+  "original": {
+    "comparison_source": "provided af4cd5a conformance.py + schema copy",
+    "conformance_sha256": "bf3a36f9fc8fabfe2028fbcd20a1d75dd21730cb24190e87f43bc7b4cf6abd22",
+    "schema_sha256": "e6d2dbcdc81363cb3383aca6dea12569ada152c10fba4a23a109d1a1736fe7e0"
+  },
+  "revised": {
+    "conformance_sha256": "8da4a1809bc9d80c02cc92df593ce3fb27e506143468c30d72140cf2d5f35a2d",
+    "schema_sha256": "6a823e99b3f3a0f75a30af05c1b479bac5f2f8a7d6ac0abe874dd1a018863e75"
+  },
+  "valid_fixtures_conform": true
+}

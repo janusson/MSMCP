@@ -1,0 +1,91 @@
+{
+  "profile": "analytical-evidence-canonical-json-v1",
+  "description": "Fixed canonical UTF-8 serialisation vectors for the contract profile. This profile uses RFC 8785-style number/key layout but is not a claim of full RFC 8785 compliance; see README.",
+  "vectors": [
+    {
+      "name": "negative-zero",
+      "input_json": "-0.0",
+      "canonical_utf8": "0",
+      "canonical_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "name": "zero-and-integer-equivalence",
+      "input_json": "{\"b\": 0, \"a\": 1}",
+      "canonical_utf8": "{\"a\":1,\"b\":0}",
+      "canonical_sha256": "70c75ca39048db680b52c5fd0040136c6bcb678be341277eaaac5afd16d4e70d"
+    },
+    {
+      "name": "equivalent-number-spellings",
+      "input_json": "{\"a\": 1.0, \"b\": 1e0, \"c\": 100e-2, \"d\": -0.0, \"e\": 1e-6, \"f\": 0.000001}",
+      "canonical_utf8": "{\"a\":1,\"b\":1,\"c\":1,\"d\":0,\"e\":0.000001,\"f\":0.000001}",
+      "canonical_sha256": "c8376d2def8b9dbd310e5e7bd36a7352a49b13319112c5915e4cb879a7ab0063"
+    },
+    {
+      "name": "exponent-layout",
+      "input_json": "[1e-7, 1e-6, 1e20, 1e21, 1e30, -1.5e-12, 5e-324, 1.7976931348623157e308]",
+      "canonical_utf8": "[1e-7,0.000001,100000000000000000000,1e+21,1e+30,-1.5e-12,5e-324,1.7976931348623157e+308]",
+      "canonical_sha256": "c4f4a5b700c7950a199645933db648ea83d93e5b1a667d2476cfda3f9f2fde0e"
+    },
+    {
+      "name": "decimal-layout",
+      "input_json": "[4.50, 2e-3, 333333333.33333329, 295147905179352830000.0, 9007199254740991]",
+      "canonical_utf8": "[4.5,0.002,333333333.3333333,295147905179352830000,9007199254740991]",
+      "canonical_sha256": "07d5e1e8406ab8653ee0a44e11547b3587cb3bf8bedc888d8124587574039bc6"
+    },
+    {
+      "name": "key-order-and-unicode",
+      "input_json": "{\"b\": [true, null, \"\\u00b5g\"], \"a\": {\"\\u00e9\": 1, \"z\": \"\\n\"}}",
+      "canonical_utf8": "{\"a\":{\"z\":\"\\n\",\"é\":1},\"b\":[true,null,\"µg\"]}",
+      "canonical_sha256": "594335ea0dc92f1006f97ed5ddb43a06ab213cc0796395b8276479491c5736a9"
+    },
+    {
+      "name": "nested-structure",
+      "input_json": "{\"outer\": {\"z\": [{\"b\": 2.50, \"a\": -0.0}, {\"a\": 1e-7}], \"a\": {\"nested\": false}}, \"a\": \"\\u4e2d\"}",
+      "canonical_utf8": "{\"a\":\"中\",\"outer\":{\"a\":{\"nested\":false},\"z\":[{\"a\":0,\"b\":2.5},{\"a\":1e-7}]}}",
+      "canonical_sha256": "64df8a3395c1a2b32ca6e88fbd75f159729e3c788c9a2568c59bfcb97a81e726"
+    }
+  ],
+  "content_digest_vectors": [
+    {
+      "name": "volatile-and-member-order-excluded",
+      "bundle_a": {
+        "contract": "analytical-evidence",
+        "contract_version": "1.0.0",
+        "producer": {
+          "name": "example",
+          "version": "0.1.0"
+        },
+        "acquisitions": [],
+        "calculations": [],
+        "findings": [],
+        "volatile": {
+          "created_at": "2030-01-01T00:00:00Z"
+        }
+      },
+      "bundle_b": {
+        "findings": [],
+        "calculations": [],
+        "acquisitions": [],
+        "producer": {
+          "version": "0.1.0",
+          "name": "example"
+        },
+        "contract_version": "1.0.0",
+        "contract": "analytical-evidence",
+        "volatile": {
+          "host": "other",
+          "created_at": "1999-01-01T00:00:00Z"
+        }
+      },
+      "excluded_fields": [
+        "content_digest",
+        "volatile"
+      ],
+      "expected_content_digest": {
+        "algorithm": "sha256",
+        "scope": "content",
+        "hex": "476e28fb2c5bd5559a52c6e392e9101c3c77a5203c08b43b8eb788f9e6658bcc"
+      }
+    }
+  ]
+}

@@ -9,13 +9,19 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
-- **Draft analytical evidence exchange contract, version 1.** Added
-  `contracts/analytical-evidence/v1/`: a JSON Schema (draft 2020-12), a
-  standard-library-plus-`jsonschema` conformance checker, 5 valid and 25 invalid
-  example bundles, a field map across MSMCP, ChromaMCP and MassFlow, and
-  requirements for the producer adapters. No tool emits or consumes the
-  contract yet; this answers the "versioned exchange schema" prerequisite in
-  `docs/interop-contract.md`.
+- **Draft analytical evidence exchange contract, version 1 (revised candidate).**
+  Added `contracts/analytical-evidence/v1/`: a JSON Schema (draft 2020-12), a
+  standard-library-plus-`jsonschema` conformance checker, fixed canonicalization
+  vectors, 7 valid and 38 invalid example bundles, a field map across MSMCP,
+  ChromaMCP and MassFlow, and requirements for the producer adapters. The
+  revised candidate resolves six conformance defects (numeric portability,
+  string conversion arithmetic, portable native/observation identifiers,
+  context-independent canonical serialization, uncertainty bounds, narrower
+  claim vocabulary), defines version-compatibility rules and structural
+  evidence-binding checks, and reconciles producer documentation without
+  modifying other projects. No tool emits or consumes the contract yet; this
+  answers the "versioned exchange schema" prerequisite in
+  `docs/interop-contract.md` for independent review only, with adoption on HOLD.
 
 ## [1.1.0]
 

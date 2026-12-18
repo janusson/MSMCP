@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:janusson:analytical-evidence:1",
   "title": "Analytical evidence exchange bundle, contract version 1",
-  "description": "A file-level exchange record between MSMCP, ChromaMCP, MassFlow and downstream consumers. It records what was measured, how it was calculated and which domain-scoped finding a producer reported. It does not establish chemical identity, calibration, method validity or compliance. Structural validity under this schema is necessary, not sufficient: conformance.py adds the semantic checks a JSON Schema cannot express.",
+  "description": "A file-level exchange record between MSMCP, ChromaMCP, MassFlow and downstream consumers. It records what was measured, how it was calculated and which domain-scoped finding a producer reported. It does not establish chemical identity, calibration, method validity or compliance. Structural validity under this schema is necessary, not sufficient: conformance.py adds the semantic checks a JSON Schema cannot express, including the finite binary64 numeric profile: integers must be in [-9007199254740991, 9007199254740991], floats must be finite (no NaN/Infinity), and numeric strings permitted in source.value must be finite JSON-number syntax.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,7 +18,7 @@
       "const": "analytical-evidence"
     },
     "contract_version": {
-      "description": "Semantic version of this contract. Consumers accept only a major version they implement and must refuse others.",
+      "description": "Semantic version of this contract. Readers accept only the implemented major and minor (or an older minor within that major) and refuse unsupported versions; patch versions are documentation-only. A minor version may add optional fields/vocabulary but never required fields or changed meaning; unknown fields in closed objects are rejected.",
       "type": "string",
       "pattern": "^1\\.[0-9]+\\.[0-9]+$"
     },
@@ -136,9 +136,15 @@
       ],
       "properties": {
         "value": {
-          "type": [
-            "number",
-            "string"
+          "description": "A finite JSON number or a source-preserved numeric string in JSON-number syntax (no NaN/Infinity, leading plus, whitespace or units). Every permitted representation receives the same arithmetic validation.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$"
+            }
           ]
         },
         "unit": {
@@ -177,10 +183,12 @@
           "minimum": 0
         },
         "lower": {
-          "type": "number"
+          "type": "number",
+          "description": "Finite lower confidence-interval bound; must be <= upper (semantic check)."
         },
         "upper": {
-          "type": "number"
+          "type": "number",
+          "description": "Finite upper confidence-interval bound; must be >= lower (semantic check)."
         },
         "coverage_factor": {
           "type": "number",
@@ -189,7 +197,8 @@
         "level": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "exclusiveMaximum": 1
+          "exclusiveMaximum": 1,
+          "description": "Finite confidence level strictly between 0 and 1."
         },
         "unit": {
           "$ref": "#/$defs/unit"
@@ -377,6 +386,12 @@
         }
       }
     },
+    "portable_reference": {
+      "description": "A portable producer-, observation- or external-facing reference. Process-local handles beginning ptr: (case-insensitive, checked semantically) are refused; vendor-specific identifier syntax is otherwise not restricted.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!ptr:).*$"
+    },
     "acquisition": {
       "description": "Identity of one acquired record. Identity is source content digest plus native spectrum identity; never a path, a process-local handle or a chemical identity.",
       "type": "object",
@@ -401,10 +416,12 @@
           ],
           "properties": {
             "native_id": {
+              "description": "Acquisition-scoped native spectrum identifier as declared by the source (may contain spaces/vendor syntax). Process-local handles beginning ptr: are not portable and are refused.",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "pattern": "^(?!ptr:).*$"
             },
             "index": {
               "type": "integer",
@@ -792,19 +809,20 @@
               }
             },
             "feature_id": {
-              "type": "string"
+              "$ref": "#/$defs/portable_reference"
             },
             "candidate_id": {
-              "type": "string"
+              "$ref": "#/$defs/portable_reference"
             },
             "reference_id": {
-              "type": "string"
+              "$ref": "#/$defs/portable_reference"
             },
             "series_id": {
-              "type": "string"
+              "$ref": "#/$defs/portable_reference"
             },
             "observation_id": {
-              "type": "string"
+              "description": "Portable observation reference; semantic check binds it to a subject acquisition_id or that acquisition's native_spectrum.native_id.",
+              "$ref": "#/$defs/portable_reference"
             }
           }
         },
