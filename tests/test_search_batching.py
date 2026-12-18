@@ -330,7 +330,7 @@ def test_alternative_scorer_retains_pairwise_execution(
 
 @pytest.mark.parametrize("method", ["dreams", "lsm-ms2"])
 @pytest.mark.parametrize("negative", [False, True])
-def test_embedding_execution_and_signed_score_policy_are_unchanged(
+def test_embedding_execution_uses_signed_contract(
     monkeypatch: pytest.MonkeyPatch, method: search.ScoringMethod, negative: bool
 ) -> None:
     # Test/dev mock encoders establish routing only, not real model performance.
@@ -348,13 +348,17 @@ def test_embedding_execution_and_signed_score_policy_are_unchanged(
     monkeypatch.setattr(scorer, "score", pair)
     monkeypatch.setattr(scorer, "score_many", forbidden)
     entries = [entry(1), entry(2)]
+    outcome = run(monkeypatch, entries, scorer, method=method)
+    assert outcome.summary.n_hits == 2
+    assert len(calls) == 2
+    assert (
+        outcome.provenance.to_dict()["parameters"]["search_result_contract"]
+        == "msmcp.search.similarity.embedding.signed.v1"
+    )
+    assert "raw signed cosine in [-1, 1]" in outcome.report
     if negative:
-        with pytest.raises(MsmcpError, match="invalid similarity score"):
-            run(monkeypatch, entries, scorer, method=method)
-        assert len(calls) == 1  # Do not evaluate later embeddings after failure.
-    else:
-        assert run(monkeypatch, entries, scorer, method=method).summary.n_hits == 2
-        assert len(calls) == 2
+        assert outcome.summary.top_score == -0.25
+        assert "| -0.2500 |" in outcome.report
 
 
 def test_classical_chunk_does_not_mutate_inputs() -> None:

@@ -330,9 +330,10 @@ precursor gate hid the hazard (0/186) and an ion-trap 0.5 Da gate failed
 but created a zero-tie group in every query and changed full order for every
 query; affine rescaling preserved ordering/ties but mapped raw 0.0 to 0.5 and
 changed cutoff meaning; diagnostic non-negative coordinate rectification changed
-top-5 sets on 70.5 % of queries. The report recommends an explicit owner-approved
-method-specific signed contract as the least distorting option, with no policy
-adopted and no production change. This measures software score behavior, not
+top-5 sets on 70.5 % of queries. The owner adopted the raw signed embedding
+contract in `[-1, 1]` (`msmcp.search.similarity.embedding.signed.v1`) as the
+least distorting option; classical similarity keeps `[0, 1]` under
+`msmcp.search.similarity.v1`. This measures software score behavior, not
 identification accuracy or calibrated error rates.
 
 **Status: PARTIAL.** Dataset provenance (SHA-256), pre-registered tolerances,

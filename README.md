@@ -442,23 +442,17 @@ Sixteen tools are exposed to the model: compact Markdown (or a single sentence) 
 | `check_search_status` | `tools/search.py` | Poll a dispatched search by job ID. The report is delivered once; later polls return a short digest, and `full_report=True` re-requests it |
 | `cancel_search` | `tools/search.py` | Cancel a pending or running search job |
 
-**Library-search score failures:** Search requires every scorer result to be a finite
-number in `[0, 1]`. A NaN, infinity, or out-of-range score fails the search
-before a ranking, report, or search provenance can be returned; it is never
-clamped, treated as a mismatch, or silently omitted. Valid scores of `0.0` and
-`1.0` remain accepted.
-
-**Signed learned embeddings:** Real embedding backends can produce signed vectors,
-whose cosine can legitimately be negative. That raw cosine is not a valid
-`[0, 1]` *library-search* score under the current contract. A negative cosine for
-any eligible candidate fails the entire job, even if other candidates score
-positively; it is not remapped or evidence of an analytical mismatch. A bounded
-measurement with real DreaMS inference on a pinned MassBank slice
-(`VALIDATION_SIGNED_EMBEDDING_103.md`) found 16.19 % negative query–reference
-pairs and 100 % fragment-only query failure on its 200-query × 800-reference
-sample; an explicit policy for signed-model cosine scores remains an owner
-decision ([issue #103](https://github.com/janusson/MSMCP/issues/103)), and the
-production contract is unchanged.
+**Library-search score contracts:** Classical similarity requires every scorer
+result to be a finite number in `[0, 1]` under `msmcp.search.similarity.v1`.
+Embedding methods (`dreams`, `lsm-ms2`) report the raw signed cosine in
+`[-1, 1]` under `msmcp.search.similarity.embedding.signed.v1` (owner decision,
+issue #103). A negative cosine means anti-correlation/divergence, not a
+mismatch identifier verdict, and is neither a probability nor a calibrated
+confidence/error rate; it is never clamped or rescaled. A NaN, infinity or
+out-of-domain score fails the search before ranking/provenance is returned, not
+silently omitted. The evidence for the signed policy (`VALIDATION_SIGNED_EMBEDDING_103.md`)
+found 16.19 % negative pairs on its real-DreaMS pinned MassBank sample and
+rejected clamping or non-negative rectification.
 
 `load_spectrum` registers a reference and `search_library` creates a job. `release_reference` and `cancel_search` provide explicit lifecycle controls.
 

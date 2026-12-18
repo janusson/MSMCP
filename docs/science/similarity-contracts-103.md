@@ -3,11 +3,13 @@
 Date: 2026-12-18. Baseline: `origin/main`
 `ef7efd1952cda40be3345bb36221ffdc46c4992f`; existing real DreaMS measurement in
 `VALIDATION_SIGNED_EMBEDDING_103.md` and
-`validation/massbank-2026.03-signed-embedding-103.json`. Production contract
-`msmcp.search.similarity.v1`, production scoring and all defaults are unchanged.
+`validation/massbank-2026.03-signed-embedding-103.json`. On 2026-12-18 the owner
+adopted the raw signed embedding contract in `[-1, 1]`
+(`msmcp.search.similarity.embedding.signed.v1`), while classical similarity
+retains `msmcp.search.similarity.v1` with `[0, 1]`.
 
-**Disposition: GO FOR INDEPENDENT REVIEW of explicit versioned contracts;
-owner scientific-policy decision still required before any production switch.**
+**Disposition: CONDITIONAL GO — owner policy adopted; experimental
+implementation in this draft branch, not merged to `main`.**
 
 ## Hypothesis / engineering objective
 
@@ -45,7 +47,7 @@ defines four explicit contracts:
 | Contract id | Input / output | Transformation | Ordering | Disclosure / compatibility |
 |---|---|---|---|---|
 | `msmcp.search.similarity.v1` | `[0,1]` → `[0,1]` | identity | strict + ties preserved | current fail-closed production contract; not a probability |
-| `...embedding.signed.v1alpha` | `[-1,1]` → `[-1,1]` | identity | strict + ties preserved | raw signed cosine; negative means anti-correlation/divergence, not a mismatch identifier verdict; not probability/confidence/FDR |
+| `...embedding.signed.v1` | `[-1,1]` → `[-1,1]` | identity | strict + ties preserved | raw signed cosine; negative means anti-correlation/divergence, not a mismatch identifier verdict; not probability/confidence/FDR |
 | `...embedding.affine.v1alpha` | `[-1,1]` → `[0,1]` | `(c+1)/2` | strict + ties preserved | transformed score; orthogonal becomes 0.5; cutoffs must be re-qualified; not probability |
 | `...embedding.clamped.v1alpha` | `[-1,1]` → `[0,1]` | `max(0,c)` | strict order/tie preservation false | prototype only diagnostic; artificial zero-tie collapse; rejected for production |
 
@@ -81,7 +83,7 @@ tests; no DreaMS dependency) plus `ruff`/`mypy` on the prototype files.
 ## Recommendation
 
 1. **Preferred for owner decision:** explicit signed embedding contract
-   `...embedding.signed.v1alpha` (versioned separately from classical v1) with
+   `...embedding.signed.v1` (versioned separately from classical v1) with
    raw signed scores and non-probabilistic presentation labels.
 2. **If `[0,1]` clients are mandatory:** use the explicitly disclosed affine
    contract and re-qualify thresholds; do not clamp.
