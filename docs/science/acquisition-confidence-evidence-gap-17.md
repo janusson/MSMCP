@@ -8,7 +8,9 @@ Date: 2026-12-18. Baseline: `origin/main`
 `src/msmcp/acquisition_evidence.py`.
 
 **Disposition: RESEARCH ONLY — evidence gap; no confidence/noise/purity model
-or production metric is justified by the available data.**
+or production metric is justified by the available data. Owner approved
+independent dataset acquisition and a prespecified protocol on 2026-12-18; see
+[`independent-dataset-validation-protocol-17-12-51.md`](independent-dataset-validation-protocol-17-12-51.md).**
 
 ## Objective
 

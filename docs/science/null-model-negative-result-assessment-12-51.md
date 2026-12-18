@@ -8,7 +8,10 @@ Date: 2026-12-18. Baseline: `origin/main`
 Production p/q/FDR remains disabled.
 
 **Disposition: RESEARCH ONLY — negative result reproduced from the committed
-analysis record; no null model adopted.**
+analysis record; no null model adopted. Owner approved independent
+entrapment/known-absent data acquisition and a prespecified validation protocol
+on 2026-12-18; see
+[`independent-dataset-validation-protocol-17-12-51.md`](independent-dataset-validation-protocol-17-12-51.md).**
 
 ## Reproduction and verification scope
 

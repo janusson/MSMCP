@@ -24,15 +24,15 @@ production scoring/significance/default contracts are unchanged.
 
 | Issue | Outcome | Classification | Owner decision / next action |
 |---|---|---|---|
-| **#2** LibraryProvider validation | All shipped except literal whole-library pre-dispatch criterion. Prototype content-bound receipts, strict/cached/deferred modes, cache invalidation, symlink/corruption/mutation/TOCTOU handling and 100k synthetic benchmark completed. Warm cached lookup 4.4 ms vs 1.59 s cold on synthetic minimal 100k MSP; real records cost more. | **GO FOR INDEPENDENT REVIEW** | Decide whether to adopt optional cached/strict receipt architecture or keep immediate dispatch with explicit job-state validation. Do not treat first-record probe as whole-library validation. |
+| **#2** LibraryProvider validation | Owner selected cached receipt + optional strict preflight. PR #154 now integrates cached/strict modes, MSMCP_LIBRARY_VALIDATION_MODE/CACHE, honest status/provenance, typed strict failure and post-scan TOCTOU recheck; benchmark unchanged. | **GO FOR INDEPENDENT REVIEW** | Draft integration review; literal strict mode supplies whole-library pre-dispatch criterion; cached misses remain explicit first-record probes. |
 | **#10** MassFlow reader parity | Confirmed MassFlow `origin/main` `052ec45` still drops non-MS2 spectra and lacks lossless acquisition/context/provenance/security semantics. Upstream additive raw-reader API and downstream fallback packages documented. | **DEFER — UPSTREAM BLOCKER** | Coordinate new additive raw-reader contract upstream; keep MSMCP readers and existing compatibility check. |
-| **#59** Greedy matching | Approved decision record based on existing pinned MassBank and adversarial evidence: current query-order nearest is order-dependent/asymmetric; product greedy and optimal agree on 99.90 % of pairs/100 % top-k here; greedy and optimal diverge on crafted cases and cost. No production scoring change. | **GO FOR INDEPENDENT REVIEW** | If a future scoring revision is desired, choose product-priority greedy (with versioned contract/re-qualification) or maximum-weight assignment; require independent accuracy/false-match evaluation. |
-| **#103** Signed embedding scores | Versioned contract prototype covers current `[0,1]`, raw signed `[-1,1]`, affine `(c+1)/2`, diagnostic clamp, and non-probabilistic presentation labels; tests verify boundaries/fail-closed/order/ties. Existing real DreaMS measurement remains the evidence base. | **GO FOR INDEPENDENT REVIEW** | Choose signed raw embedding contract (preferred) or disclosed affine if `[0,1]` mandatory; reject clamping/non-negative rectification. No default change until approved. |
-| **#17** Acquisition-aware confidence | Existing bounded evidence is correctly limited; committed OpenMS fixtures lack raw/profile blanks, noise-only ground truth, controlled CE series and transmission/purity references. No physical model can be defensibly estimated from available data. | **RESEARCH ONLY** | Obtain licensed blank/profile/replicate/transmission data and prespecify validation before any numeric noise/SNR/purity/confidence claim. |
-| **#12, #51** Null-model research | Negative held-out result critically assessed: exchangeability fails (precursor-matched target/decoy ratio 3.79× at 0.5), fitted GPD/Beta/tail-fraction variants are anti-conservative, empirical FDR not controlled, floors dominate at 100k. No model adopted. | **RESEARCH ONLY** | Use independent entrapment/known-absent or context-matched held-out data and prespecified calibration; keep significance/FDR disabled. |
+| **#59** Greedy matching | Owner decided to maintain current production scoring and defer product-priority greedy/maximum-weight assignment to a future versioned scoring revision. Decision record updated; no scoring change. | **DEFER — FUTURE VERSIONED SCORING REVISION** | No action now; future revision requires independent accuracy/false-match validation and re-qualification. |
+| **#103** Signed embedding scores | Owner adopted raw signed embedding contract `[-1, 1]` (`msmcp.search.similarity.embedding.signed.v1`); classical stays `[0, 1]`. PR #157 implements candidate validation, report/provenance disclosure, docs and regression tests; clamping/non-negative rectification rejected. | **CONDITIONAL GO — OWNER POLICY ADOPTED; DRAFT REVIEW** | Review draft integration into main; no merge/publication in this branch. |
+| **#17** Acquisition-aware confidence | Owner approved independent dataset acquisition and prespecified protocol. Evidence gap remains until licensed blank/profile/replicate/transmission data are acquired. | **RESEARCH ONLY** | Execute prespecified protocol `independent-dataset-validation-protocol-17-12-51.md` when datasets are obtained; no numeric claim before held-out validation. |
+| **#12, #51** Null-model research | Negative held-out result critically assessed; owner approved independent entrapment/known-absent dataset acquisition and prespecified protocol. No model adopted; production significance disabled. | **RESEARCH ONLY** | Execute entrapment/held-out protocol when licensed independent data exist; negative results remain acceptable. |
 | **#7** MCP Tasks | Re-ran readiness on installed `mcp 2.3.0` (also current PyPI): no `tasks/*` dispatch, no bundled Python Tasks extension package. | **DEFER — UPSTREAM BLOCKER** | Recheck on SDK upgrade; do not implement a private Tasks protocol. |
 | **#9** LSM-MS2 | Official upstream check (2026-12-18): 24 files, research code only, zero releases, no weights/checkpoints, no license. | **DEFER — UPSTREAM BLOCKER** | Revisit only on licensed authoritative weights/interface; keep fail-closed checkpoint path. |
-| **#19** Distribution | Verified 1.1.0 published artifacts, server.json validation (official endpoint HTTP 200 valid), registry still absent (`count: 0`), shortest owner interactive publication sequence and OCI burden assessment recorded. | **CONDITIONAL GO** (OCI: **REJECT — INSUFFICIENT MERIT** currently) | Owner runs `mcp-publisher login github` + publish/verify per `docs/registry-publication-1.1.0.md`, then closes #19. No OCI publication now. |
+| **#19** Distribution | Owner acknowledged/holds for owner interactive `mcp-publisher login github` and verification; confirmed no OCI publication needed currently. Verified 1.1.0 artifacts/server.json/owner sequence remain recorded. | **CONDITIONAL GO / HOLD FOR OWNER** (OCI: **REJECT — INSUFFICIENT MERIT** currently) | Owner runs interactive login + publish/verify per `docs/registry-publication-1.1.0.md`, then closes #19. No OCI publication. |
 
 ## Verification summary
 
@@ -48,23 +48,29 @@ production scoring/significance/default contracts are unchanged.
 - No production artifact, tag, branch deletion, issue closure, merge or
   publication was performed.
 
-## Consolidated owner decisions requested
+## Owner decisions received (2026-12-18) and follow-through
 
-1. **#2 architecture:** choose cached content-bound receipts + optional strict
-   preflight, asynchronous job-state validation, or keep current behavior and
-   document the gap. Full synchronous validation is the literal criterion but
-   changes dispatch latency to O(library).
-2. **#59 scoring policy:** decide whether to pursue product-priority greedy or
-   maximum-weight assignment in a future versioned scoring revision; require
-   independent accuracy/false-match validation first.
-3. **#103 similarity policy:** select signed raw embedding contract or explicit
-   affine `[0,1]` transformation, and approve contract/version/disclosure work.
-4. **#17 / #12 / #51 research direction:** approve acquisition of independent
-   raw/blank/entrapment datasets and a prespecified validation protocol; no
-   feature change until then.
-5. **#19 registry:** owner publishes the already-validated 1.1.0 manifest via
-   interactive device flow and verifies the entry; decide later only if a
-   concrete OCI deployment need appears.
-6. **Upstream #10 / #7 / #9:** no MSMCP action until upstream provides the
-   documented raw-reader contract, native Tasks dispatch/package, or licensed
-   LSM-MS2 weights.
+1. **#2 — proceed with cached receipt + optional strict preflight.** PR #154
+   now contains the candidate integration: cached content-bound receipts default,
+   `MSMCP_LIBRARY_VALIDATION_MODE=strict` optional full preflight, honest
+   provenance/dispatch validation status, typed late-record failure in strict
+   mode and post-scan TOCTOU recheck. Still draft; not merged.
+2. **#59 — maintain current production scoring; defer product-priority greedy
+   and maximum-weight assignment to a future versioned scoring revision.** PR
+   #156 decision record updated; no production scoring change.
+3. **#103 — adopt raw signed embedding contract `[-1, 1]`.** PR #157 now
+   contains the candidate implementation for embedding methods under
+   `msmcp.search.similarity.embedding.signed.v1`; classical keeps
+   `msmcp.search.similarity.v1` in `[0, 1]`. Report/provenance disclosure,
+   validation boundaries and regression tests updated; still draft, not merged.
+4. **#17 / #12 / #51 — approve acquisition of independent blank/profile/
+   entrapment datasets and prespecified validation protocols.** Prespecified
+   protocol and dataset manifest requirements added in
+   `docs/science/independent-dataset-validation-protocol-17-12-51.md`; no
+   dataset committed/downloaded and production science unchanged.
+5. **#19 — hold for owner interactive login/publication; confirm no OCI needed
+   currently.** Registry handoff remains owner-side; OCI publication is not
+   planned.
+6. **#7 / #9 / #10 — wait for upstream native Tasks dispatch, licensed LSM-MS2
+   weights and additive MassFlow raw-reader API.** No further MSMCP action;
+   readiness/compatibility checks remain available.
