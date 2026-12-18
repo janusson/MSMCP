@@ -2,8 +2,9 @@
 
 Date: 2026-12-18. Baseline: `origin/main`
 `ef7efd1952cda40be3345bb36221ffdc46c4992f` (published `1.1.0` plus the
-post-release evidence commit). Status: **candidate architecture and isolated
-prototype only; not wired into `search_library` and not merged to `main`.**
+post-release evidence commit). Status: **owner selected cached receipt + optional
+strict preflight on 2026-12-18; experimental implementation in this draft
+branch, not merged to `main`.**
 
 ## Objective and acceptance discrepancy
 
@@ -113,20 +114,32 @@ removes repeated cold parses only when content and parser identity match.
 - `uv run ruff format --check` / `ruff check` / `mypy` on the prototype files.
 - Benchmark script above.
 
-## Recommendation
+## Implemented candidate policy (owner decision 2026-12-18)
 
-**GO FOR INDEPENDENT REVIEW** of the receipt/invalidation design as an optional
-architecture, not as an immediate production change. Recommended policy if
-adopted later:
+The owner selected **cached receipt + optional strict preflight**. This branch
+wires that candidate into `search_library` without merging to `main`:
 
-1. Default interactive search keeps immediate dispatch and records validation
-   state honestly (`unvalidated`/`pending` in job state, or cached receipt if
-   present); it must not report a first-record probe as whole-library
-   validation.
-2. Offer explicit `strict` preflight for batch/registration callers that need
-   the literal issue #2 guarantee before dispatch.
-3. On cached dispatch, verify `receipt_is_current()` after the scan (or parse
-   from the validated open handle) before reporting current validation.
-4. Keep the receipt cache local/optional, content-bound to SHA-256 + size +
-   parser contract version, and never store library contents or trust cache
-   metadata.
+- `MSMCP_LIBRARY_VALIDATION_MODE=cached` (default): compute the current content
+  identity and reuse a matching receipt when present. On a cache miss, preserve
+  immediate dispatch with the existing first-record probe and report validation
+  status `first_record_probe` honestly in provenance/dispatch text (not a
+  whole-library validation claim).
+- `MSMCP_LIBRARY_VALIDATION_MODE=strict`: fully parse the library before
+  dispatch, store a content-bound receipt on success, and raise a typed
+  `MalformedFileError` before dispatch on any malformed record. This is the
+  explicit preflight path for callers needing the literal issue #2 criterion;
+  a later cached dispatch can reuse its receipt.
+- `MSMCP_LIBRARY_VALIDATION_CACHE` overrides the local cache directory; the
+  default is a per-user cache path and never writes to the library or repo.
+  Cache receipts are local/optional, content-bound to SHA-256 + size + parser
+  contract version, and never contain library contents.
+- Provenance records `library_validation_mode` and `library_validation_status`
+  (`full_preflight`, `cached_receipt`, `first_record_probe`, `synthetic`).
+- When dispatch used a receipt, `_run_scan` rechecks `receipt_is_current()`
+  after scanning and fails the job rather than representing stale validation as
+  current if the library bytes changed during the scan.
+
+Adoption remains limited to this draft branch; integration into `main` requires
+independent review and is not performed here. The literal unconditional
+whole-library pre-dispatch criterion is not claimed for the default `cached`
+mode; it is provided by explicit `strict` mode and the discrepancy is explicit.
