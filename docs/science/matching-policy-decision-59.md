@@ -6,8 +6,9 @@ Date: 2026-12-18. Baseline: `origin/main`
 `validation/massbank-2026.03-matching-discrepancy-59.json`. Production scoring
 remains unchanged.
 
-**Disposition: GO FOR INDEPENDENT REVIEW — policy decision record; no
-production change authorized by this branch.**
+**Disposition: OWNER DECISION 2026-12-18 — maintain current production scoring;
+defer product-priority greedy and maximum-weight assignment to a future
+versioned scoring revision.** No production change is made by this branch.
 
 ## Objective and baseline
 
@@ -74,23 +75,22 @@ calibration, not a comparative identification-accuracy benchmark. Any future
 policy adoption should therefore re-qualify empirical recovery/false-match
 behaviour on independent spectra before claiming improved accuracy.
 
-## Recommendation and conditions
+## Owner decision (2026-12-18) and conditions
 
-1. **Do not change production scoring in this release line.** Preserve
-   `msmcp.search.similarity.v1`, current scores/rankings and provenance.
-2. **Primary candidate for a future owner-approved scoring revision:** adopt
-   descending-intensity-product greedy in MSMCP's pure-Python scorer (not via a
-   MassFlow dependency). Conditions: versioned scoring contract/provenance
-   change, deterministic tie-break documented, validation of score/ranking
-   shifts against existing cutoffs (notably 0.5/0.6/0.995), regression fixtures
-   from this investigation, and independent accuracy/false-match evaluation.
-3. **Principled alternative if strict objective optimality is preferred:**
-   maximum-weight assignment. It is mathematically explicit and agrees with
-   product greedy on 99.90 % of pairs here, but is slower and diverges in
-   crafted suboptimal-greedy cases.
-4. **Reject** query-order-dependent nearest behaviour as a canonical future
-   policy, and reject any silent adoption; the current contract remains until
-   explicit owner approval.
+1. **Maintain current production scoring.** Preserve the current
+   query-order-nearest matcher, `msmcp.search.similarity.v1`, scores/rankings
+   and provenance in the production line.
+2. **Defer** both descending-intensity-product greedy and maximum-weight
+   assignment to a future versioned scoring revision; no adoption or
+   implementation is authorized now.
+3. If such a future revision is opened, require an explicit versioned scoring
+   contract/provenance change, deterministic tie-break documentation,
+   re-qualification of score/ranking shifts against existing cutoffs (notably
+   0.5/0.6/0.995), regression fixtures from this investigation, and independent
+   accuracy/false-match evaluation before choosing between greedy and optimal.
+4. Reject silent scoring changes, query-order dependence as a future canonical
+   policy, and clamping/non-negative transformations disguised as matching
+   policy changes.
 
 ## Verification
 
