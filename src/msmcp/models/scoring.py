@@ -86,11 +86,13 @@ table (or from a caller) when one is known.
 
 
 class SpectrumScorer(ABC):
-    """Score one peak list against another in ``[0, 1]``.
+    """Score one peak list against another under the method's score contract.
 
-    Subclasses set :attr:`name` (the value accepted on the wire) and implement
-    :meth:`score`.  Overriding :meth:`score_many` is optional but strongly
-    encouraged when query-side work can be hoisted out of the loop.
+    Classical scoring returns a finite value in ``[0, 1]``; embedding methods
+    report the raw signed cosine in ``[-1, 1]``.  Subclasses set :attr:`name`
+    (the value accepted on the wire) and implement :meth:`score`.  Overriding
+    :meth:`score_many` is optional but strongly encouraged when query-side work
+    can be hoisted out of the loop.
     """
 
     name: str = "abstract"
@@ -269,7 +271,7 @@ def _unit_vector_cosine(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def _vector_cosine(a: np.ndarray, b: np.ndarray) -> float:
-    """Cosine similarity between two non-negative embedding vectors."""
+    """Raw cosine similarity between two embedding vectors (signed or non-negative)."""
     unit_a = _unit_embedding(a)
     unit_b = _unit_embedding(b)
     if unit_a is None or unit_b is None:

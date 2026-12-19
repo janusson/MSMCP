@@ -1,10 +1,11 @@
-"""Experimental content-bound validation receipts for local spectral libraries.
+"""Content-bound validation receipts for local spectral libraries (issue #2).
 
-This module is an isolated candidate for issue #2.  It is intentionally not
-wired into ``search_library`` by default: it demonstrates how expensive
-full-library parsing can be recorded once, reused only while the library
-content and parser identity are unchanged, and bypassed by an explicit strict
-preflight or asynchronous scan when immediate dispatch is the right trade-off.
+``search_library`` resolves and validates library paths through the security
+boundary before dispatch.  The default ``cached`` mode reuses a receipt only
+while the library's exact bytes and parser identity are unchanged and falls
+back to the bounded first-record probe on a miss.  ``strict`` mode performs a
+complete parse before dispatch and stores a receipt; receipt caching is best
+effort and never turns a successful validation into a dispatch failure.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import logging
 import os
 import sys
 import tempfile
@@ -23,6 +25,8 @@ from typing import Final, Literal
 from msmcp.errors import MsmcpError
 from msmcp.library import get_library_provider, resolve_library_path
 from msmcp.security import SecurityPolicy
+
+logger = logging.getLogger("msmcp.library_validation")
 
 RECEIPT_SCHEMA_VERSION = "msmcp.library-validation-receipt.v1"
 LIBRARY_PARSER_VERSION = "msmcp.library.providers.v1"
@@ -109,20 +113,28 @@ def content_identity(path: Path) -> ContentIdentity:
     during hashing is refused rather than producing a receipt bound to an
     ambiguous state.
     """
-    path_stat = path.stat()
-    digest = hashlib.sha256()
-    total = 0
-    with path.open("rb") as handle:
-        opened = os.fstat(handle.fileno())
-        if (opened.st_dev, opened.st_ino) != (path_stat.st_dev, path_stat.st_ino):
-            raise ValidationReceiptError(
-                f"Library path '{path}' changed while it was being opened."
-            )
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-            total += len(block)
-        finished = os.fstat(handle.fileno())
-    after = path.stat()
+    try:
+        path_stat = path.stat()
+        digest = hashlib.sha256()
+        total = 0
+        with path.open("rb") as handle:
+            opened = os.fstat(handle.fileno())
+            if (opened.st_dev, opened.st_ino) != (
+                path_stat.st_dev,
+                path_stat.st_ino,
+            ):
+                raise ValidationReceiptError(
+                    f"Library path '{path}' changed while it was being opened."
+                )
+            for block in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(block)
+                total += len(block)
+            finished = os.fstat(handle.fileno())
+        after = path.stat()
+    except OSError as exc:
+        raise ValidationReceiptError(
+            f"Could not read library content identity: {exc}"
+        ) from exc
     signature_before = (
         opened.st_dev,
         opened.st_ino,
@@ -257,12 +269,14 @@ def validate_and_store(
     parser_version: str = LIBRARY_PARSER_VERSION,
     now: datetime | None = None,
 ) -> ValidationReceipt:
-    """Fully parse *path* and store a receipt bound to its current content.
+    """Fully parse *path* and try to store a receipt for its current content.
 
     This is the slow path: every spectrum is parsed through the provider's
     streaming reader, including records after the first one.  The write uses a
     temporary file in the same cache directory and ``os.replace`` so a reader
-    never observes a partially written receipt.
+    never observes a partially written receipt.  Cache failures are logged and
+    do not invalidate a successful full parse; the returned receipt still
+    proves the current bytes passed validation.
     """
     resolved = resolve_library_path(path, policy)
     provider = get_library_provider(resolved, policy)
@@ -289,7 +303,12 @@ def validate_and_store(
         validated_at=timestamp,
     )
     cache_path = Path(cache_dir)
-    _write_receipt(cache_path, identity, parser_id, receipt)
+    try:
+        _write_receipt(cache_path, identity, parser_id, receipt)
+    except (OSError, ValidationReceiptError) as exc:
+        logger.warning(
+            "Validation succeeded but its receipt could not be cached: %s", exc
+        )
     return receipt
 
 

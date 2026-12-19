@@ -28,6 +28,7 @@ generates its own input cannot tell you anything about real data.
 
 from __future__ import annotations
 
+import asyncio
 import heapq
 import logging
 import math
@@ -872,6 +873,42 @@ def _library_provider_for(database_file: str) -> LibraryProvider | None:
     if not library.is_supported_library_path(database_file):
         return None
     return library.get_library_provider(database_file, security.DEFAULT_POLICY)
+
+
+def _validate_library_for_dispatch(
+    database_file: str,
+    library_provider: LibraryProvider | None,
+) -> tuple[str, str, ValidationReceipt | None]:
+    """Run pre-dispatch library validation off the event loop.
+
+    Full strict parsing and content hashing can take seconds on large
+    libraries, so the async tool awaits this helper through
+    :func:`asyncio.to_thread`.  Cached mode reuses content-bound receipts and
+    keeps the bounded first-record probe on a miss; strict mode completes a
+    full parse before dispatch and caches the receipt when possible.
+    """
+    validation_mode = library_validation.validation_mode_from_env()
+    library_validation_status = "synthetic"
+    validation_receipt: ValidationReceipt | None = None
+    if library_provider is not None:
+        cache_dir = library_validation.validation_cache_dir_from_env()
+        lookup = library_validation.prepare_dispatch(
+            database_file,
+            security.DEFAULT_POLICY,
+            cache_dir,
+            mode=validation_mode,
+        )
+        if lookup.status == "validated":
+            validation_receipt = lookup.receipt
+            library_validation_status = (
+                "full_preflight" if validation_mode == "strict" else "cached_receipt"
+            )
+        else:
+            # Cached mode preserves immediate dispatch on a cold library;
+            # the bounded prefix probe still catches first-record corruption.
+            library_provider.validate()
+            library_validation_status = "first_record_probe"
+    return validation_mode, library_validation_status, validation_receipt
 
 
 def _library_scan_dict(spectrum: library.LibrarySpectrum) -> dict[str, Any]:
@@ -2091,29 +2128,15 @@ def register_tools(mcp: Any) -> None:
         # inside the job.  A path with no reader returns None; it was refused
         # above unless the synthetic demonstration library was opted into.
         library_provider = _library_provider_for(validated.database_file)
-        validation_mode = library_validation.validation_mode_from_env()
-        library_validation_status = "synthetic"
-        validation_receipt: ValidationReceipt | None = None
-        if library_provider is not None:
-            cache_dir = library_validation.validation_cache_dir_from_env()
-            lookup = library_validation.prepare_dispatch(
-                validated.database_file,
-                security.DEFAULT_POLICY,
-                cache_dir,
-                mode=validation_mode,
-            )
-            if lookup.status == "validated":
-                validation_receipt = lookup.receipt
-                library_validation_status = (
-                    "full_preflight"
-                    if validation_mode == "strict"
-                    else "cached_receipt"
-                )
-            else:
-                # Cached mode preserves immediate dispatch on a cold library;
-                # the bounded prefix probe still catches first-record corruption.
-                library_provider.validate()
-                library_validation_status = "first_record_probe"
+        (
+            validation_mode,
+            library_validation_status,
+            validation_receipt,
+        ) = await asyncio.to_thread(
+            _validate_library_for_dispatch,
+            validated.database_file,
+            library_provider,
+        )
 
         request = SearchRequest(
             database_file=validated.database_file,
@@ -2157,8 +2180,8 @@ def register_tools(mcp: Any) -> None:
         if library_provider is not None:
             validation_note = {
                 "full_preflight": (
-                    "Full pre-dispatch validation completed and cached as a "
-                    "content-bound receipt."
+                    "Full pre-dispatch validation completed; a content-bound "
+                    "receipt is stored when the cache is writable."
                 ),
                 "cached_receipt": (
                     "A content-bound validation receipt matched the current "

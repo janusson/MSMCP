@@ -206,6 +206,31 @@ def test_receipt_is_current_detects_post_lookup_mutation(tmp_path: Path) -> None
     assert not receipt_is_current(path, lookup.receipt, policy)
 
 
+def test_cache_failure_does_not_fail_successful_strict_validation(
+    tmp_path: Path,
+) -> None:
+    path = _library(tmp_path)
+    policy = SecurityPolicy(allowed_root=path.parent)
+    blocker = tmp_path / "cache-is-a-file"
+    blocker.write_text("not a directory", encoding="utf-8")
+
+    receipt = validate_and_store(path, policy, blocker)
+    assert receipt.n_spectra == 2
+    strict = prepare_dispatch(path, policy, blocker, mode="strict")
+    assert strict.status == "validated"
+    assert strict.receipt is not None
+    assert prepare_dispatch(path, policy, blocker, mode="cached").status == (
+        "unvalidated"
+    )
+    assert blocker.read_text(encoding="utf-8") == "not a directory"
+
+
+def test_content_identity_wraps_io_failure(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.msp"
+    with pytest.raises(ValidationReceiptError, match="content identity"):
+        content_identity(missing)
+
+
 def test_invalid_mode_is_rejected(tmp_path: Path) -> None:
     path = _library(tmp_path)
     policy = SecurityPolicy(allowed_root=path.parent)
@@ -301,3 +326,123 @@ async def test_cached_receipt_is_used_for_dispatch_and_reported(
     )
     assert "content-bound validation receipt matched" in dispatched
     assert "first-record probe" not in dispatched
+
+
+async def test_strict_search_succeeds_when_cache_is_unwritable(
+    search_tools: dict[str, object],
+    ms2_query_mzml: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from msmcp import ingest, security
+
+    monkeypatch.setenv("MSMCP_LIBRARY_VALIDATION_MODE", "strict")
+    cache_blocker = tmp_path / "cache-is-a-file"
+    cache_blocker.write_text("x", encoding="utf-8")
+    monkeypatch.setenv("MSMCP_LIBRARY_VALIDATION_CACHE", str(cache_blocker))
+    root = tmp_path / "root"
+    root.mkdir()
+    query = root / "query.mzML"
+    query.write_text(ms2_query_mzml.read_text(encoding="utf-8"), encoding="utf-8")
+    library_path = root / "good.msp"
+    library_path.write_text(MSP, encoding="utf-8")
+    policy = SecurityPolicy(allowed_root=root)
+    monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+    monkeypatch.setattr(security, "DEFAULT_POLICY", policy)
+
+    search_library = search_tools["search_library"]
+    assert callable(search_library)
+    dispatched = await search_library(  # type: ignore[misc]
+        experimental_file=str(query), database_file=str(library_path)
+    )
+    assert "Full pre-dispatch validation completed" in dispatched
+    assert "cache is writable" in dispatched
+
+
+async def test_search_fails_if_library_changes_during_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from msmcp import security
+    from msmcp.library import get_library_provider
+    from msmcp.tools import search
+
+    path = _library(tmp_path)
+    policy = SecurityPolicy(allowed_root=path.parent)
+    cache = tmp_path / "cache"
+    lookup = prepare_dispatch(path, policy, cache, mode="strict")
+    assert lookup.receipt is not None
+    real_provider = get_library_provider(path, policy)
+    monkeypatch.setattr(security, "DEFAULT_POLICY", policy)
+
+    class MutatingProvider:
+        format = real_provider.format
+
+        def describe(self) -> object:
+            return real_provider.describe()
+
+        def iter_spectra(self, chunk_size: int = 2000) -> object:
+            yield from real_provider.iter_spectra(chunk_size)
+            path.write_text(
+                MSP + "\nName: Changed\nNum Peaks: 1\n300.0 1.0\n",
+                encoding="utf-8",
+            )
+
+    monkeypatch.setattr(
+        search,
+        "_library_provider_for",
+        lambda _database_file: MutatingProvider(),
+    )
+    request = search.SearchRequest(
+        database_file=str(path),
+        experimental_peaks=((110.0713, 40.0),),
+        scoring_method="classical",
+        chunk_size=100,
+        query_context=search.QueryContext(
+            ms_level=2,
+            precursor_mz=195.0877,
+            polarity="positive",
+            source="file",
+        ),
+        library_validation_mode="strict",
+        library_validation_status="full_preflight",
+        library_validation_receipt=lookup.receipt,
+    )
+    with pytest.raises(ValidationReceiptError, match="changed after its validation"):
+        search._run_scan(request)
+
+
+async def test_search_runs_library_validation_off_the_event_loop_thread(
+    search_tools: dict[str, object],
+    ms2_query_mzml: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import threading
+
+    from msmcp import ingest, security, library_validation
+
+    monkeypatch.setenv("MSMCP_LIBRARY_VALIDATION_CACHE", str(tmp_path / "cache"))
+    root = tmp_path / "root"
+    root.mkdir()
+    query = root / "query.mzML"
+    query.write_text(ms2_query_mzml.read_text(encoding="utf-8"), encoding="utf-8")
+    library_path = root / "good.msp"
+    library_path.write_text(MSP, encoding="utf-8")
+    policy = SecurityPolicy(allowed_root=root)
+    monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+    monkeypatch.setattr(security, "DEFAULT_POLICY", policy)
+
+    observed: dict[str, object] = {}
+    real_prepare = library_validation.prepare_dispatch
+
+    def spy(*args: object, **kwargs: object) -> object:
+        observed["validation_thread"] = threading.current_thread()
+        return real_prepare(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(library_validation, "prepare_dispatch", spy)
+    search_library = search_tools["search_library"]
+    assert callable(search_library)
+    await search_library(  # type: ignore[misc]
+        experimental_file=str(query), database_file=str(library_path)
+    )
+    assert observed["validation_thread"] is not threading.main_thread()
