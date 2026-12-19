@@ -419,7 +419,7 @@ async def test_search_runs_library_validation_off_the_event_loop_thread(
 ) -> None:
     import threading
 
-    from msmcp import ingest, security, library_validation
+    from msmcp import ingest, library_validation, security
 
     monkeypatch.setenv("MSMCP_LIBRARY_VALIDATION_CACHE", str(tmp_path / "cache"))
     root = tmp_path / "root"
