@@ -22,6 +22,12 @@ does not adopt experimental work beyond the decisions recorded below.
   cache `FileExistsError`/`PermissionError`), and treats receipt-cache write
   failures as non-fatal. Post-scan content recheck catches endpoint mutation.
   See `docs/science/library-validation-receipts-2.md`.
+- **Measured library metadata-resolution optimisation:** integrated
+  `perf/library-declaration-resolution` (`a85d926`) so repeated MSP header keys
+  are normalised through a bounded cache and each record's declarations are
+  grouped once. The source branch measured 33.6% lower median search time on a
+  fixed synthetic 10,000-spectrum library with unchanged semantics, scores,
+  eligibility counts and provenance.
 - **Documentation consolidated:** README rewritten around the product and
   usage; upgrade notes in `docs/upgrading.md`; deferred-adoption and decision
   records preserved for #152 (Analytical Data Exchange), #155/#10 (MassFlow

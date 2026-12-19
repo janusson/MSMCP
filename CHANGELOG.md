@@ -11,6 +11,14 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **Faster library metadata declaration resolution.** Library search now
+  normalises repeated header keys through a bounded cache and groups each
+  record's declarations in one pass instead of rescanning metadata per field.
+  The source change (`perf/library-declaration-resolution` at `a85d926`)
+  measured median search time on a fixed synthetic 10,000-spectrum MSP library
+  falling from 0.741 s to 0.492 s (33.6% lower), with declaration semantics,
+  eligibility counts, provenance and scores unchanged; regression tests cover
+  the cache path and unchanged resolution behaviour.
 - **Signed embedding similarity contract (owner decision, #103).** Embedding
   scoring methods (`dreams`, `lsm-ms2`) now report the raw signed cosine in
   `[-1, 1]` under `msmcp.search.similarity.embedding.signed.v1`; negative
