@@ -7,6 +7,63 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19 (release candidate; not yet published)
+
+### Changed
+
+- **Signed embedding similarity contract (owner decision, #103).** Embedding
+  scoring methods (`dreams`, `lsm-ms2`) now report the raw signed cosine in
+  `[-1, 1]` under `msmcp.search.similarity.embedding.signed.v1`; negative
+  values mean anti-correlation/divergence, not a mismatch verdict, and are
+  never clamped or rescaled. Classical similarity retains
+  `msmcp.search.similarity.v1` in `[0, 1]`. `compute_cosine` and
+  `search_library` reports, docstrings and provenance name the applicable
+  contract; non-finite or out-of-range scores fail closed. See
+  `VALIDATION_SIGNED_EMBEDDING_103.md` and
+  `docs/science/similarity-contracts-103.md`.
+
+### Added
+
+- **Content-bound library validation receipts with optional strict preflight
+  (#2).** `MSMCP_LIBRARY_VALIDATION_MODE=cached` (default) reuses a
+  content/parser-bound receipt matching the exact library bytes and falls back
+  to the existing first-record probe on a miss; `strict` fully parses every
+  record before dispatch and fails with a typed tool error on malformed data or
+  SQLite sidecars. `MSMCP_LIBRARY_VALIDATION_CACHE` sets the local cache.
+  Provenance adds `library_validation_mode` and `library_validation_status`
+  (additive fields). Post-scan content recheck fails a job if the library
+  changed after receipt lookup. See
+  `docs/science/library-validation-receipts-2.md`.
+- **Upgrade and deferred-adoption documentation.** Added
+  `docs/upgrading.md`, `docs/release-1.2.0-candidate.md` and
+  `docs/registry-publication-1.2.0.md`; preserved decision/finding records for
+  #155/#10 (MassFlow reader parity, deferred upstream), #156/#59 (current
+  matching policy retained), #158/#7/#9/#12/#17/#19 (research/upstream
+  dispositions) and #152 (Analytical Data Exchange not adopted).
+
+### Fixed
+
+- Library pre-dispatch validation now runs in a worker thread so full strict
+  parsing and content hashing do not block the event loop; validation receipt
+  cache write failures (for example an unwritable cache path or read-only
+  cache directory) are logged and never turn a successful validation into a
+  dispatch failure.
+
+### Documentation
+
+- README rewritten around the product statement ("MSMCP connects mass
+  spectrometry data to AI tools") with concise usage, tool and configuration
+  references, while retaining the synthetic worked example and Zed launch
+  snippet. Added the maintenance-only transition policy in `docs/roadmap.md`.
+
+### Deferred
+
+- Analytical Data Exchange (#152), MassFlow reader migration (#10/#155),
+  matching-policy alternatives (#59/#156), calibrated significance/FDR
+  (#12/#51/#17), MCP Tasks (#7), LSM-MS2 weights (#9) and OCI/registry
+  publication (#19). No production scoring, threshold, identifier or existing
+  serialized field was silently changed.
+
 ## [1.1.0]
 
 ### Fixed
