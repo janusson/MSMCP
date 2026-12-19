@@ -3,8 +3,9 @@
 Date: 2026-12-18. Baseline: `origin/main`
 `ef7efd1952cda40be3345bb36221ffdc46c4992f` (published `1.1.0` plus the
 post-release evidence commit). Status: **owner selected cached receipt + optional
-strict preflight on 2026-12-18; experimental implementation in this draft
-branch, not merged to `main`.**
+strict preflight on 2026-12-18; implementation integrated into the local,
+unreleased `1.2.0` candidate (`release/final-consolidation-1.2.0`); not merged
+to `main` or published.**
 
 ## Objective and acceptance discrepancy
 
@@ -138,8 +139,13 @@ wires that candidate into `search_library` without merging to `main`:
 - When dispatch used a receipt, `_run_scan` rechecks `receipt_is_current()`
   after scanning and fails the job rather than representing stale validation as
   current if the library bytes changed during the scan.
+- Pre-dispatch validation runs off the event loop (`asyncio.to_thread`);
+  receipt cache read/write failures (for example a cache path that is a regular
+  file or a read-only directory) are logged and non-fatal, so validation
+  status remains truthful rather than turning a valid library into a dispatch
+  failure.
 
-Adoption remains limited to this draft branch; integration into `main` requires
-independent review and is not performed here. The literal unconditional
+Integration is present only in the local `1.2.0` candidate branch; no merge to
+`main`, release or publication has occurred. The literal unconditional
 whole-library pre-dispatch criterion is not claimed for the default `cached`
 mode; it is provided by explicit `strict` mode and the discrepancy is explicit.

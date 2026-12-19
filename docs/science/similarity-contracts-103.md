@@ -8,8 +8,9 @@ adopted the raw signed embedding contract in `[-1, 1]`
 (`msmcp.search.similarity.embedding.signed.v1`), while classical similarity
 retains `msmcp.search.similarity.v1` with `[0, 1]`.
 
-**Disposition: CONDITIONAL GO — owner policy adopted; experimental
-implementation in this draft branch, not merged to `main`.**
+**Disposition: GO — owner policy adopted on 2026-12-18; implementation
+integrated into the local, unreleased `1.2.0` candidate
+(`release/final-consolidation-1.2.0`); not merged to `main` or published.**
 
 ## Hypothesis / engineering objective
 
@@ -89,9 +90,10 @@ tests; no DreaMS dependency) plus `ruff`/`mypy` on the prototype files.
    contract and re-qualify thresholds; do not clamp.
 3. **Reject** clamping and non-negative coordinate rectification as production
    policies.
-4. No production change is made in this branch. Adoption remains an owner
-   scientific-policy decision and requires a separate implementation PR with
-   contract versioning, disclosure, provenance and compatibility tests.
+4. The owner adopted option 1 on 2026-12-18. Implementation, disclosure and
+   regression tests are integrated into the local `1.2.0` candidate branch
+   (not merged to `main` or published); production `1.1.0` behavior is
+   unchanged.
 
 The true measurement limitation remains: one real encoder (DreaMS), one
 positive-mode MassBank slice, and LSM-MS2 weights unavailable upstream.
