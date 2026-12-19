@@ -1,6 +1,6 @@
 """Run three offline deterministic demonstration workflows over MSMCP stdio.
 
-Demonstrates MSMCP 1.0.2 tool mechanics across:
+Demonstrates MSMCP tool mechanics across:
 1. Exact-mass chemistry (isotopes, adduct offset, precursor ppm gate);
 2. Synthetic MS/MS spectral library search and cosine similarity;
 3. Synthetic LC-MS scan listing, chromatogram extraction, and QC summary.

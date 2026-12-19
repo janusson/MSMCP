@@ -17,6 +17,12 @@ record, not a scientific claim.
 > Final artifact hashes, CI results, evidence and limitations are in
 > `RELEASE_READINESS.md`; interactive owner registry publication steps are in
 > `docs/registry-publication-1.1.0.md`.
+>
+> **Candidate update (2026-12-19).** The unreleased `1.2.0` candidate on
+> `release/final-consolidation-1.2.0` bumps package, `uv.lock`, `CITATION.cff`
+> and `server.json` metadata to `1.2.0` and prepares registry steps in
+> `docs/registry-publication-1.2.0.md`. Nothing is published or registered by
+> the candidate; the 1.1.0 material below remains the latest published state.
 
 ## Verified published state (1.0.4, released tree)
 

@@ -30,21 +30,35 @@ class SpectralEmbedder(ABC):
 - **Real inference (LSM-MS2)** — no public inference weights exist upstream (only peer-review code, `matterworksbio/LSM1-MS2`), so `LSMMS2InferenceEmbedder` is a bring-your-own-checkpoint adapter activated by the `MSMCP_LSM_MS2_CKPT` environment variable (the checkpoint must expose `encode(mz, intensity, precursor_mz)`); the embedding dimensionality is derived from the model output.
 - **Backend selection** — `MSMCP_EMBEDDING_BACKEND=real|mock` (default `real`): `real` requires real inference and raises `EmbeddingBackendUnavailable` with install instructions when a model/checkpoint is unavailable; `mock` explicitly opts into the deterministic mocks for tests/development only. Legacy `auto`/`hf` values are treated as `real`. Tool reports disclose which backend produced each score (`real inference` vs `mock (dev/test-only, not a learned model)`).
 
-**Scoring contract and failure boundary.** `SpectrumScorer.score()` is expected
-to return a finite value in `[0, 1]`. `_run_scan()` checks this immediately
-after each score and before constructing candidate rankings, provenance, or
-reports; an invalid result raises `MsmcpError` and fails the search rather
-than fabricating evidence. Embedding cosine uses float64 normalization and
-stable equivalent arithmetic to avoid float32 self-match overshoot and
-orthogonal-vector undershoot. The public `EmbeddingScorer.score_many()`
-batch method shares that numerical calculation but is not a library-search
-entry point. Signed learned vectors may yield negative, mathematically valid
-cosines; no unreviewed mapping to `[0, 1]` is applied. Until scoring semantics
-for these models are decided, a negative cosine for any eligible candidate
-fails the entire search, even if other candidates score positively. Failure
-frequency for real encoders and libraries is unmeasured; see the [signed-score
-policy issue](https://github.com/janusson/MSMCP/issues/103). These software
-checks are not scientific validation.
+**Scoring contract and failure boundary.** Classical scorers return a finite
+value in `[0, 1]` under `msmcp.search.similarity.v1`. Embedding scorers
+(`dreams`, `lsm-ms2`) return the raw signed cosine in `[-1, 1]` under
+`msmcp.search.similarity.embedding.signed.v1` (owner decision, issue #103);
+negative scores mean anti-correlation/divergence, not a mismatch verdict, and
+are never clamped or rescaled. `_run_scan()` checks finiteness and the
+method-specific range immediately after each score and before constructing
+candidate rankings, provenance or reports; an invalid result raises
+`MsmcpError` and fails the search rather than fabricating evidence. Embedding
+cosine uses float64 normalization and stable equivalent arithmetic to avoid
+float32 self-match overshoot and orthogonal-vector undershoot. The public
+`EmbeddingScorer.score_many()` batch method shares that numerical calculation
+but is not a library-search entry point. Reports and provenance name the
+applicable contract. See `VALIDATION_SIGNED_EMBEDDING_103.md`: the real-DreaMS
+MassBank measurement found 16.19 % negative pairs and rejected clamping and
+non-negative rectification. These software checks are not scientific
+validation.
+
+**Library validation preflight.** Before dispatch, `search_library` runs
+`msmcp.library_validation` in a worker thread (`asyncio.to_thread`) so full
+strict parsing/content hashing do not block the event loop. The default
+`MSMCP_LIBRARY_VALIDATION_MODE=cached` reuses content/parser-bound receipts and
+falls back to the existing first-record probe on a miss;
+`MSMCP_LIBRARY_VALIDATION_MODE=strict` fully parses all records before dispatch
+and stores a receipt when `MSMCP_LIBRARY_VALIDATION_CACHE` is writable. Cache
+write failures are logged and non-fatal. When a receipt was used, `_run_scan`
+rechecks content identity after scanning and fails the job on endpoint
+mutation. Preflight is not cancellable mid-parse; see
+`docs/science/library-validation-receipts-2.md`.
 
 ## Asynchronous job orchestration
 
@@ -92,11 +106,13 @@ current SDK dispatch lacks Tasks; it does not mean MSMCP has implemented them.
 
 ## Distribution checks
 
-The `msmcp` package is published on PyPI (`1.0.3` is the latest published
-release). This tree prepares the next `1.0.4` registry-ready candidate and adds
-`server.json` (validated against the current MCP Registry schema), the PyPI
-README ownership token, hermetic distribution tests and tested air-gapped
-wheelhouse instructions. See [`docs/distribution.md`](docs/distribution.md).
+The `msmcp` package is published on PyPI (`1.1.0` is the latest published
+release; `1.2.0` is an unreleased local candidate). The tree carries
+`server.json` validated against the current MCP Registry schema, the PyPI
+README ownership token, hermetic distribution tests, upgrade notes
+([`docs/upgrading.md`](docs/upgrading.md)) and tested air-gapped wheelhouse
+instructions. See [`docs/distribution.md`](docs/distribution.md) and
+[`docs/registry-publication-1.2.0.md`](docs/registry-publication-1.2.0.md).
 
 The root `Dockerfile` remains an optional local packaging starting point, not a
 published artifact or registry entry; it uses `uv sync --frozen` against

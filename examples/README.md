@@ -13,7 +13,7 @@ All workflows in `reproducible_workflows.py` are **software mechanics demonstrat
 ## Requirements and compatibility
 
 - **Python:** `>= 3.13`
-- **Package compatibility:** **`msmcp>=1.0.2,<2`** (reproduced and verified against `1.0.2` using core dependencies only — no optional `imaging`, `chem`, `ml`, or plotting dependencies are required).
+- **Package compatibility:** **`msmcp>=1.1.0,<2`** (core dependencies only — no optional `imaging`, `chem`, `ml`, or plotting dependencies are required; the 1.2.0 candidate remains backward compatible).
 
 Run from a source checkout:
 
@@ -21,13 +21,13 @@ Run from a source checkout:
 uv run python examples/reproducible_workflows.py
 ```
 
-Or against an installed `msmcp` wheel (for example `pip install "msmcp>=1.0.2,<2"`):
+Or against an installed `msmcp` wheel (for example `pip install "msmcp>=1.1.0,<2"`):
 
 ```bash
 python examples/reproducible_workflows.py --server msmcp
 ```
 
-By default, `reproducible_workflows.py` copies `caffeine_spectrum.mgf` and `caffeine_library.msp` into a fresh temporary directory, writes the synthetic `mzML` fixture there, confines `MSMCP_ALLOWED_ROOT` to that temporary directory, drives `tools/list` (all 15 tools) and all three workflows over stdio, and cleans up automatically. Pass `--work-dir` or `--json-out` if you want to inspect the generated `synthetic_lcms.mzML` or raw JSON outputs locally.
+By default, `reproducible_workflows.py` copies `caffeine_spectrum.mgf` and `caffeine_library.msp` into a fresh temporary directory, writes the synthetic `mzML` fixture there, confines `MSMCP_ALLOWED_ROOT` to that temporary directory, drives `tools/list` (all 16 tools) and all three workflows over stdio, and cleans up automatically. Pass `--work-dir` or `--json-out` if you want to inspect the generated `synthetic_lcms.mzML` or raw JSON outputs locally.
 
 ---
 
