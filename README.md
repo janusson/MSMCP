@@ -162,7 +162,7 @@ refused unless the exact `MSMCP_LIBRARY_FALLBACK=synthetic` opt-in is set.
   fail the job (this catches endpoint changes, not a temporary change restored
   before the check).
 
-## Input formats and optional extras
+## Supported input formats
 
 | Format | Reader | Notes |
 |---|---|---|
@@ -178,7 +178,7 @@ Optional extras are isolated: `imaging` (imzML), `numpress` (MS-Numpress),
 backends; DreaMS weights download on first use unless `MSMCP_DREAMS_CKPT` is
 set). The core install and stdio server need none of them.
 
-## Server-side data references and provenance
+## Server-side data references
 
 `load_spectrum` stores parsed peaks in a bounded, TTL-limited server-side store
 and returns an opaque `ptr:spectrum:…` reference plus metadata and provenance.
@@ -187,12 +187,31 @@ namespaced, bounded (`MSMCP_MAX_REFERENCES`, `MSMCP_MAX_TOTAL_BYTES`), and can
 be released immediately. They are distinct from search job IDs, which track
 work in flight.
 
+## Provenance
+
 Every derived result carries immutable provenance — operation, parameters,
 source path/format/reader backend/content digest, parent references and software
 versions. Digests cover complete sources up to the configured provenance digest
 budget (500 MiB for `load_spectrum`/`extract_chromatograms`, 64 MiB otherwise;
 larger files report `digest: null`). Provenance records how a result was
 produced; it is not a safety certification of the input.
+
+## Instrument classes
+
+Several tools apply an experimental threshold: the `validate_precursor` gate,
+the `compute_cosine`/`search_library` MS2 matching window and the
+`generate_qc_summary` diagnostic-ion window. Each comes from the per-call
+`instrument_class` argument (default `generic`); the response states the values
+applied and their source. Search applies the precursor gate only when the query
+is MS2 and states a precursor; historical profile FDR values are not applied.
+
+| Class | Precursor gate | MS2 / diagnostic-ion window |
+|---|---|---|
+| `generic` (default) | 5.0 ppm | 0.02 Da |
+| `orbitrap` | 5.0 ppm | 0.01 Da |
+| `tof` | 15.0 ppm | 0.05 Da |
+| `ion_trap` | 0.5 Da | 0.5 Da |
+| `triple_quad` | 0.7 Da | 0.7 Da |
 
 ## Configuration reference
 
@@ -234,7 +253,7 @@ response states the applied values and their source.
 To report a vulnerability, use GitHub private vulnerability reporting (see
 [`SECURITY.md`](SECURITY.md)).
 
-## Limitations and deferred work
+## Known limitations & roadmap
 
 - Search is exhaustive and linear in library size; rankings are similarity
   candidates, not identifications or calibrated significance.
