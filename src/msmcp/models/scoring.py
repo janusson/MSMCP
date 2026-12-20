@@ -46,6 +46,7 @@ from typing import Final, NamedTuple
 
 import numpy as np
 
+from msmcp.errors import MsmcpError
 from msmcp.instruments import get_profile
 from msmcp.models.backends import get_embedder
 
@@ -379,6 +380,19 @@ def similarity_contract_for(scoring_method: str) -> str:
     raise ValueError(f"Unknown scoring method {scoring_method!r}")
 
 
+def validate_similarity_score(score: float, scoring_method: str) -> None:
+    """Fail closed when a scorer returns a non-finite or out-of-contract score."""
+    low, high = (
+        (-1.0, 1.0) if scoring_method in EMBEDDING_SCORER_METHODS else (0.0, 1.0)
+    )
+    if not math.isfinite(score) or not low <= score <= high:
+        raise MsmcpError(
+            f"{scoring_method} scorer returned invalid similarity score "
+            f"{score!r}; expected a finite value in [{low:g}, {high:g}]. "
+            "Check the scoring backend and input spectra before retrying."
+        )
+
+
 def get_scorer(
     scoring_method: str,
     tolerance: float = DEFAULT_TOLERANCE,
@@ -416,4 +430,5 @@ __all__ = [
     "SpectrumScorer",
     "get_scorer",
     "similarity_contract_for",
+    "validate_similarity_score",
 ]
