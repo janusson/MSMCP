@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
+from msmcp.errors import MsmcpError
 from msmcp.mzml import Spectrum
 from msmcp.protocol import ErrorCode, ProtocolError
 from msmcp.state import store as reference_store
@@ -450,6 +451,39 @@ class TestComputeCosineEmbeddings:
             scoring_method="dreams",
         )
         assert "**0.0000**" in out
+
+    @pytest.mark.parametrize(
+        "bad_vector",
+        [
+            np.array([math.nan, 0.0]),
+            np.array([math.inf, 0.0]),
+        ],
+    )
+    def test_non_finite_embedding_score_fails_closed(
+        self,
+        sim_tools: dict[str, Callable[..., str]],
+        monkeypatch: pytest.MonkeyPatch,
+        bad_vector: np.ndarray,
+    ) -> None:
+        from msmcp.tools import similarity as similarity_module
+
+        class BadEmbedder:
+            name = "DreaMS"
+            backend_label = "test stub"
+            embedding_dim = 2
+
+            def embed_spectrum(self, peaks: np.ndarray) -> np.ndarray:
+                return bad_vector
+
+        monkeypatch.setattr(
+            similarity_module, "get_embedder", lambda method: BadEmbedder()
+        )
+        with pytest.raises(MsmcpError, match=r"invalid similarity score.*\[-1, 1\]"):
+            sim_tools["compute_cosine"](
+                query_peaks=[[100.0, 1.0]],
+                reference_peaks=[[100.0, 1.0]],
+                scoring_method="dreams",
+            )
 
     def test_partial_overlap_scores_between_zero_and_one(
         self, sim_tools: dict[str, Callable[..., str]]

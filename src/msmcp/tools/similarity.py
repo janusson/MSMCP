@@ -31,6 +31,7 @@ from msmcp.instruments import (
     get_profile,
 )
 from msmcp.models import EmbeddingBackendUnavailable, get_embedder
+from msmcp.models.scoring import validate_similarity_score
 from msmcp.protocol import ErrorCode, ProtocolError, recovery_for_field
 from msmcp.reporting import UNTRUSTED_DATA_NOTE, escape_inline
 from msmcp.state import store as reference_store
@@ -380,10 +381,13 @@ def _embedding_score(
     v = r_emb.astype(np.float64)
     u_norm = np.linalg.norm(u)
     v_norm = np.linalg.norm(v)
-    if u_norm == 0.0 or v_norm == 0.0:
+    if not (math.isfinite(float(u_norm)) and math.isfinite(float(v_norm))):
+        score = math.nan
+    elif u_norm == 0.0 or v_norm == 0.0:
         score = 0.0
     else:
         score = float(np.dot(u / u_norm, v / v_norm))
+    validate_similarity_score(score, method)
 
     backend_label = embedder.backend_label
     source_block = "".join(f"{line}\n" for line in source_lines)

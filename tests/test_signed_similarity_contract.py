@@ -11,6 +11,7 @@ from msmcp.models.scoring import (
     CLASSICAL_SIMILARITY_CONTRACT,
     SIGNED_EMBEDDING_CONTRACT,
     similarity_contract_for,
+    validate_similarity_score,
 )
 from msmcp.tools import search
 
@@ -25,10 +26,10 @@ def test_contract_ids_are_method_specific() -> None:
 
 def test_classical_stays_bounded_to_unit_interval() -> None:
     for score in (0.0, 0.5, 1.0):
-        search._validate_similarity_score(score, "classical")
+        validate_similarity_score(score, "classical")
     for invalid in (-0.01, 1.01, math.nan, math.inf, -math.inf):
         with pytest.raises(MsmcpError, match=r"\[0, 1\]"):
-            search._validate_similarity_score(invalid, "classical")
+            validate_similarity_score(invalid, "classical")
 
 
 @pytest.mark.parametrize("method", ["dreams", "lsm-ms2"])
@@ -36,7 +37,7 @@ def test_embedding_accepts_finite_signed_cosine_and_fails_closed(
     method: search.ScoringMethod,
 ) -> None:
     for score in (-1.0, -0.30254, 0.0, 0.98671, 1.0):
-        search._validate_similarity_score(score, method)
+        validate_similarity_score(score, method)
     for invalid in (-1.01, 1.01, math.nan, math.inf, -math.inf):
         with pytest.raises(MsmcpError, match=r"\[-1, 1\]"):
-            search._validate_similarity_score(invalid, method)
+            validate_similarity_score(invalid, method)

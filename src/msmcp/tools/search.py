@@ -80,12 +80,12 @@ from msmcp.library_validation import ValidationReceipt
 from msmcp.models import get_embedder
 from msmcp.models.backends import LSM_MS2_CKPT_ENV
 from msmcp.models.scoring import (
-    EMBEDDING_SCORER_METHODS,
     SIGNED_EMBEDDING_CONTRACT,
     ClassicalScorer,
     SpectrumScorer,
     get_scorer,
     similarity_contract_for,
+    validate_similarity_score,
 )
 from msmcp.models.scoring import (
     _validate_peak_list as _validate_score_peak_list,
@@ -1054,18 +1054,6 @@ def _assess_eligibility(
     }
 
 
-def _validate_similarity_score(score: float, scoring_method: str) -> None:
-    low, high = (
-        (-1.0, 1.0) if scoring_method in EMBEDDING_SCORER_METHODS else (0.0, 1.0)
-    )
-    if not math.isfinite(score) or not low <= score <= high:
-        raise MsmcpError(
-            f"{scoring_method} scorer returned invalid similarity score "
-            f"{score!r}; expected a finite value in [{low:g}, {high:g}]. "
-            "Check the scoring backend and input spectra before retrying."
-        )
-
-
 def _classical_chunk_scores(
     scorer: ClassicalScorer,
     query: list[tuple[float, float]],
@@ -1094,7 +1082,7 @@ def _classical_chunk_scores(
                 f"expected {len(eligible)}, got {len(scores)}."
             )
         for score in scores:
-            _validate_similarity_score(score, "classical")
+            validate_similarity_score(score, "classical")
         return assessments, scores
     except Exception:
         # Do not mask an earlier invalid score/record with a later batch error.
@@ -1102,7 +1090,7 @@ def _classical_chunk_scores(
         for spec in chunk:
             assessment = _assess_eligibility(context, spec, profile)
             if assessment["status"] != "excluded":
-                _validate_similarity_score(
+                validate_similarity_score(
                     scorer.score(query, spec["peaks"]), "classical"
                 )
         raise
@@ -1233,7 +1221,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                     if batch_scores is not None
                     else scorer.score(exp_peaks, spec["peaks"])
                 )
-                _validate_similarity_score(score, scoring_method)
+                validate_similarity_score(score, scoring_method)
                 top_hits.add(
                     {
                         "id": spec["id"],
