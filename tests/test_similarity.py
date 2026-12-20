@@ -426,6 +426,7 @@ class TestComputeCosineEmbeddings:
             "(1024-d, L2-normalised, mock (dev/test-only, not a learned model))"
         ) in out
         assert "Matched:" not in out  # no per-peak counts in embedding space
+        assert "raw signed cosine in [-1, 1]" in out
 
     def test_lsm_ms2_embedding_scoring(
         self, sim_tools: dict[str, Callable[..., str]]

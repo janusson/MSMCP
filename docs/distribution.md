@@ -17,6 +17,12 @@ record, not a scientific claim.
 > Final artifact hashes, CI results, evidence and limitations are in
 > `RELEASE_READINESS.md`; interactive owner registry publication steps are in
 > `docs/registry-publication-1.1.0.md`.
+>
+> **Candidate update (2026-12-19).** The unreleased `1.2.0` candidate on
+> `release/final-consolidation-1.2.0` bumps package, `uv.lock`, `CITATION.cff`
+> and `server.json` metadata to `1.2.0` and prepares registry steps in
+> `docs/registry-publication-1.2.0.md`. Nothing is published or registered by
+> the candidate; the 1.1.0 material below remains the latest published state.
 
 ## Verified published state (1.0.4, released tree)
 
@@ -115,9 +121,12 @@ build, scan and signing before advertising it.
 The only remaining #19 publication step is the **official MCP Registry
 publication**, which requires owner interactive GitHub device-flow
 authorization. The exact procedure and post-publish verification commands are
-in [`deployment-handoff-issue19.md`](deployment-handoff-issue19.md). No
+in [`deployment-handoff-issue19.md`](deployment-handoff-issue19.md) and the
+current `1.2.0` candidate procedure is in
+[`registry-publication-1.2.0.md`](registry-publication-1.2.0.md). No
 credentials were requested or persisted, no `gh` OAuth token was used as a
 registry token, no new tag/PyPI upload was made, and OCI publication remains
-deferred. When the owner approves release `1.1.0`, publish its manifest after
-PyPI publication, or publish `1.0.4` now from tag `1.0.4` and update it for
-`1.1.0`; do not publish a manifest whose package version is absent from PyPI.
+deferred. Latest published release remains `1.1.0` (metadata validation
+recorded above); the unreleased `1.2.0` candidate manifest must not be
+published until `msmcp==1.2.0` exists on PyPI from an approved, tagged release.
+Do not publish a manifest whose package version is absent from PyPI.

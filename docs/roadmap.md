@@ -15,10 +15,16 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 
 ## Where the repository is
 
-- **`1.1.0` is the current release** — published on PyPI and GitHub Release on
-  2026-12-17 (tag `1.1.0`, commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`),
-  with schema-validated `server.json`; the public MCP Registry entry awaits
-  owner interactive publication. It adds acquisition-context validation (#16),
+- **`1.1.0` is the latest published release** — published on PyPI and GitHub
+  Release on 2026-12-17 (tag `1.1.0`, commit
+  `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`), with schema-validated
+  `server.json`; the public MCP Registry entry awaits owner interactive
+  publication. **`1.2.0` is an unreleased release candidate** prepared on
+  `release/final-consolidation-1.2.0` (see
+  [`release-1.2.0-candidate.md`](release-1.2.0-candidate.md)): signed embedding
+  score contract (#103), cached/strict library-validation receipts (#2),
+  concise documentation, and preserved deferred-adoption records. It has not
+  been tagged, pushed, published or deployed. It adds acquisition-context validation (#16),
   bounded acquisition-aware QC evidence (#17), the comparability slice (#18),
   local library fixes (#2), optional durable SQLite jobs (#6), and the
   MassFlow/imzML qualification (#10/#3); its evidence is tracked in
@@ -151,19 +157,27 @@ and what would have to change first.
 | `#21` authenticated remote MCP transport | stdio-only by design; anyone who can drive the host LLM can drive the server. |
 | `#22` instrument control and hardware actuation | Belongs to a different project. The MCP layer must never be the only barrier between a model and physical hardware. |
 
-## Version policy
+## Version policy and maintenance-only transition
 
 The latest published release is `1.1.0` (tag `1.1.0` at commit
 `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, published to PyPI and GitHub
-Release on 2026-12-17), containing the MSP, MGF and SQLite library readers,
-bounded acquisition-aware QC/comparability capabilities, optional durable
-SQLite jobs, protocol/security hardening and validated registry manifest. The
-public MCP Registry publication is the only remaining issue-#19 owner action.
-The repository is now in maintenance/feature-freeze mode: no new feature
-development or research is authorized; changes are limited to correctness,
-security, compatibility and concrete downstream integration needs. Calibrated
-significance (`#12`/`#51`) remains disabled/offline research only, and #59/#103
-remain owner scientific-policy questions, not changes to production scoring.
+Release on 2026-12-17). The prepared `1.2.0` release candidate adds the
+owner-adopted signed embedding contract (#103) and cached/strict library
+validation receipts (#2); its metadata, changelog and upgrade notes are ready,
+but publication awaits explicit owner approval. The public MCP Registry
+publication remains an owner interactive action
+([`registry-publication-1.2.0.md`](registry-publication-1.2.0.md)).
+
+The repository is now in **maintenance-only mode**. Changes are limited to:
+confirmed correctness defects, security, dependency/MCP compatibility,
+material usability problems and scientifically justified analytical
+corrections. Recurring research assignments, speculative feature work and
+promotion of unvalidated claims are not accepted. Calibrated significance
+(`#12`/`#51`) remains disabled/offline research only; #59 matching-policy
+alternatives and MassFlow reader parity (#10) remain deferred; Analytical Data
+Exchange (#152) is not adopted. Deferred items and conditions are recorded in
+[`post-release-programme-2026-12-18.md`](post-release-programme-2026-12-18.md)
+and [`science/analytical-data-exchange-152-deferral.md`](science/analytical-data-exchange-152-deferral.md).
 
 ## Source material
 

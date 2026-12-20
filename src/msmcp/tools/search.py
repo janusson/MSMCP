@@ -28,6 +28,7 @@ generates its own input cannot tell you anything about real data.
 
 from __future__ import annotations
 
+import asyncio
 import heapq
 import logging
 import math
@@ -46,7 +47,7 @@ import numpy as np
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, model_validator
 
-from msmcp import ingest, library, security
+from msmcp import ingest, library, library_validation, security
 from msmcp.acquisition import SourceAcquisition, activation_summary
 from msmcp.errors import (
     EmptySpectrumError,
@@ -75,12 +76,16 @@ from msmcp.library import (
     normalise_adduct,
     resolve_declarations,
 )
+from msmcp.library_validation import ValidationReceipt
 from msmcp.models import get_embedder
 from msmcp.models.backends import LSM_MS2_CKPT_ENV
 from msmcp.models.scoring import (
+    EMBEDDING_SCORER_METHODS,
+    SIGNED_EMBEDDING_CONTRACT,
     ClassicalScorer,
     SpectrumScorer,
     get_scorer,
+    similarity_contract_for,
 )
 from msmcp.models.scoring import (
     _validate_peak_list as _validate_score_peak_list,
@@ -702,6 +707,9 @@ class SearchRequest:
     query_spectrum_index: int | None = None
     query_polarity: str | None = None
     query_context: QueryContext | None = None
+    library_validation_mode: str = "cached"
+    library_validation_status: str = "unvalidated"
+    library_validation_receipt: ValidationReceipt | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -867,6 +875,42 @@ def _library_provider_for(database_file: str) -> LibraryProvider | None:
     return library.get_library_provider(database_file, security.DEFAULT_POLICY)
 
 
+def _validate_library_for_dispatch(
+    database_file: str,
+    library_provider: LibraryProvider | None,
+) -> tuple[str, str, ValidationReceipt | None]:
+    """Run pre-dispatch library validation off the event loop.
+
+    Full strict parsing and content hashing can take seconds on large
+    libraries, so the async tool awaits this helper through
+    :func:`asyncio.to_thread`.  Cached mode reuses content-bound receipts and
+    keeps the bounded first-record probe on a miss; strict mode completes a
+    full parse before dispatch and caches the receipt when possible.
+    """
+    validation_mode = library_validation.validation_mode_from_env()
+    library_validation_status = "synthetic"
+    validation_receipt: ValidationReceipt | None = None
+    if library_provider is not None:
+        cache_dir = library_validation.validation_cache_dir_from_env()
+        lookup = library_validation.prepare_dispatch(
+            database_file,
+            security.DEFAULT_POLICY,
+            cache_dir,
+            mode=validation_mode,
+        )
+        if lookup.status == "validated":
+            validation_receipt = lookup.receipt
+            library_validation_status = (
+                "full_preflight" if validation_mode == "strict" else "cached_receipt"
+            )
+        else:
+            # Cached mode preserves immediate dispatch on a cold library;
+            # the bounded prefix probe still catches first-record corruption.
+            library_provider.validate()
+            library_validation_status = "first_record_probe"
+    return validation_mode, library_validation_status, validation_receipt
+
+
 def _library_scan_dict(spectrum: library.LibrarySpectrum) -> dict[str, Any]:
     """Shape a :class:`~msmcp.library.LibrarySpectrum` for the scan loop.
 
@@ -1011,10 +1055,13 @@ def _assess_eligibility(
 
 
 def _validate_similarity_score(score: float, scoring_method: str) -> None:
-    if not 0.0 <= score <= 1.0:
+    low, high = (
+        (-1.0, 1.0) if scoring_method in EMBEDDING_SCORER_METHODS else (0.0, 1.0)
+    )
+    if not math.isfinite(score) or not low <= score <= high:
         raise MsmcpError(
             f"{scoring_method} scorer returned invalid similarity score "
-            f"{score!r}; expected a finite value in [0, 1]. "
+            f"{score!r}; expected a finite value in [{low:g}, {high:g}]. "
             "Check the scoring backend and input spectra before retrying."
         )
 
@@ -1202,6 +1249,21 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                 )
             logger.debug("Chunk %d: processed %d spectra", chunk_id, len(chunk))
 
+        if (
+            provider is not None
+            and request.library_validation_receipt is not None
+            and not library_validation.receipt_is_current(
+                database_file,
+                request.library_validation_receipt,
+                security.DEFAULT_POLICY,
+            )
+        ):
+            raise library_validation.ValidationReceiptError(
+                f"Library `{escape_inline(database_file)}` changed after its "
+                "validation receipt was checked; the result is not reported as "
+                "currently validated."
+            )
+
         hits = top_hits.ordered()
         n_hits = top_hits.n_hits
         top_n = len(hits)
@@ -1244,6 +1306,12 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
         lines.append(
             f"Scoring method: {_scoring_label(scoring_method, ms2_tolerance_da)}"
         )
+        if similarity_contract_for(scoring_method) == SIGNED_EMBEDDING_CONTRACT:
+            lines.append(
+                "Similarity contract: raw signed cosine in [-1, 1] "
+                "(negative means anti-correlation/divergence, not a mismatch "
+                "verdict; not a probability, confidence or calibrated FDR)."
+            )
         lines.append(
             f"Instrument class: {profile.instrument_class} "
             f"(configured MS2 window ±{ms2_tolerance_da:g} Da)"
@@ -1535,7 +1603,9 @@ def _search_provenance(
         "instrument_defaults_provenance": profile.provenance,
         "null_decoy_scores": 0,
         "null_model": "none (uncalibrated; similarity ranking only)",
-        "search_result_contract": "msmcp.search.similarity.v1",
+        "search_result_contract": similarity_contract_for(request.scoring_method),
+        "library_validation_mode": request.library_validation_mode,
+        "library_validation_status": request.library_validation_status,
         "significance_status": "uncalibrated",
         "significance_threshold": None,
         "multiple_testing_method": None,
@@ -1923,6 +1993,10 @@ def register_tools(mcp: Any) -> None:
         (default 'generic'). The class and matching window are stated in the
         report and recorded in provenance. No significance threshold is applied,
         and ranked scores are not identification probabilities or error rates.
+        Classical similarity scores remain finite in `[0, 1]`; embedding
+        methods (`dreams`, `lsm-ms2`) report the raw signed cosine in `[-1, 1]`
+        under their own versioned contract, where a negative score means
+        anti-correlation/divergence and is not a mismatch identifier verdict.
         Scoring requires finite positive m/z coordinates and finite
         non-negative intensities; non-positive coordinates and signed
         baseline-corrected peaks are rejected, not clipped or scored as cosine
@@ -2054,8 +2128,15 @@ def register_tools(mcp: Any) -> None:
         # inside the job.  A path with no reader returns None; it was refused
         # above unless the synthetic demonstration library was opted into.
         library_provider = _library_provider_for(validated.database_file)
-        if library_provider is not None:
-            library_provider.validate()
+        (
+            validation_mode,
+            library_validation_status,
+            validation_receipt,
+        ) = await asyncio.to_thread(
+            _validate_library_for_dispatch,
+            validated.database_file,
+            library_provider,
+        )
 
         request = SearchRequest(
             database_file=validated.database_file,
@@ -2068,6 +2149,9 @@ def register_tools(mcp: Any) -> None:
             query_spectrum_index=query_spectrum_index,
             query_polarity=query_context.polarity,
             query_context=query_context,
+            library_validation_mode=validation_mode,
+            library_validation_status=library_validation_status,
+            library_validation_receipt=validation_receipt,
         )
 
         handle = _EXECUTOR.submit(
@@ -2094,10 +2178,26 @@ def register_tools(mcp: Any) -> None:
 
         database_label = escape_inline(validated.database_file)
         if library_provider is not None:
+            validation_note = {
+                "full_preflight": (
+                    "Full pre-dispatch validation completed; a content-bound "
+                    "receipt is stored when the cache is writable."
+                ),
+                "cached_receipt": (
+                    "A content-bound validation receipt matched the current "
+                    "library bytes and parser version."
+                ),
+                "first_record_probe": (
+                    "Only the first-record probe ran before dispatch (not a "
+                    "whole-library validation); set "
+                    f"{library_validation.ENV_LIBRARY_VALIDATION_MODE}=strict "
+                    "for full pre-dispatch validation."
+                ),
+            }[library_validation_status]
             library_note = (
                 f"✅ Library `{database_label}` will be read from disk "
                 f"({library_provider.format}) through the security boundary and "
-                f"searched for real."
+                f"searched for real. Validation: {validation_note}"
             )
         else:
             library_note = (

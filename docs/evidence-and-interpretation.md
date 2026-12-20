@@ -17,7 +17,7 @@ provenance.
 ## Scores
 
 - **Classical similarity** returns a value in `[0, 1]` over the supplied query and candidate spectra. It ranks candidates; it is not a probability of correct identification and carries no calibrated false-discovery rate.
-- **Embedding similarity** returns a cosine over model embeddings. Depending on the encoder, raw cosines may be signed; MSMCP currently requires a finite value in `[0, 1]` and fails closed if a candidate violates that contract (see issue #103 for the open policy decision). Do not treat any raw similarity as a calibrated error rate.
+- **Embedding similarity** returns the raw signed cosine over model embeddings in `[-1, 1]` under `msmcp.search.similarity.embedding.signed.v1` (owner decision, issue #103). A negative score means anti-correlation/divergence, not a mismatch identifier verdict; it is not a probability, confidence or calibrated error rate. Classical similarity keeps its separate `[0, 1]` contract.
 - **No p-values / q-values / FDR** are reported in production search. Significance machinery (`msmcp.models.null_model`) remains available for offline research only.
 
 ## Quality control (QC)
@@ -88,7 +88,18 @@ Every derived object carries an immutable record: operation, parameters, source 
 - Library search ranks candidates; it does not identify compounds.
 - Synthetic decoy permutations cannot establish wrong-compound calibration.
 - Optional imaging (imzML) requires the `imaging` extra; MS-Numpress decoding
-  requires the `numpress` extra.
+  requires the `numpress` extra; SMILES conversion requires the `chem` extra;
+  embedding methods require their optional model backend/checkpoint.
+- `search_library` validates libraries according to
+  `MSMCP_LIBRARY_VALIDATION_MODE`: the default `cached` mode reuses
+  content-bound receipts and falls back to a first-record probe on a miss, so
+  later-record corruption can fail the background scan; `strict` performs a
+  full pre-dispatch parse (cold latency proportional to library size) and fails
+  before dispatch. Post-scan content recheck catches endpoint mutation, not a
+  mutation restored before the check. See [`upgrading.md`](upgrading.md).
+- Matching-rule alternatives, MassFlow reader migration, MCP Tasks, LSM-MS2
+  weights, calibrated significance and Analytical Data Exchange adoption are
+  deferred as recorded in [`roadmap.md`](roadmap.md).
 
 ## Where the science is documented
 

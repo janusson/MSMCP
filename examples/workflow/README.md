@@ -10,7 +10,7 @@ expected to interpret rather than trust.
 
 | Step | Command | What it proves |
 |---|---|---|
-| Install | `pip install msmcp==1.0.2` | the published artifact runs |
+| Install | `pip install msmcp==1.1.0` | the published artifact runs |
 | Prepare | `python prepare_data.py --fetch` | the data is real and its provenance is checkable |
 | Run | `python run_workflow.py` | QC, a spectrum reference, a context-gated search, a report |
 | Re-run elsewhere | `python run_workflow.py --data DIR --out FILE` | the same workflow against data prepared outside the checkout |
@@ -20,8 +20,8 @@ expected to interpret rather than trust.
 
 ```bash
 python3.13 -m venv .venv
-.venv/bin/pip install "msmcp==1.0.2"
-.venv/bin/pip show msmcp | head -3        # expect Version: 1.0.2
+.venv/bin/pip install "msmcp==1.1.0"
+.venv/bin/pip show msmcp | head -3        # expect Version: 1.1.0
 ```
 
 ## 2. Prepare the data
@@ -88,7 +88,8 @@ that directory to both steps:
 A run against the pinned release with the default seed prints, in this order:
 the QC summary, a `REAL LIBRARY — READ FROM DISK` banner carrying the library's
 SHA-256, and a `## Spectral Library Search Results` table. Recorded from a run
-of `msmcp==1.0.2` against that subset, the context gate reports 9 matched /
+of `msmcp==1.0.2` against that subset (the report contract is unchanged in
+1.1.0/1.2.0), the context gate reports 9 matched /
 0 unknown / 191 excluded, and the held-out compound is ranked first. Read those
 as a software smoke check, not as an analytical validation: different counts
 mean the subset, the server version or the report contract moved and are worth

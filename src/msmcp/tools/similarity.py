@@ -405,6 +405,10 @@ def _embedding_score(
         f"{source_block}"
         f"{UNTRUSTED_DATA_NOTE}\n"
         "\n"
+        "Similarity contract: raw signed cosine in [-1, 1] "
+        "(negative means anti-correlation/divergence, not a mismatch "
+        "verdict; not a probability, confidence or calibrated FDR).\n"
+        "\n"
         "Similarity is computed in embedding space: whole-spectrum\n"
         "fragmentation patterns are compared rather than individual\n"
         "peak matches, so no matched-peak counts are reported."
@@ -647,16 +651,16 @@ def register_tools(mcp: Any) -> None:
         keeps a large spectrum out of the conversation.  Supplying both sources
         for the same side, or neither, is rejected.
 
-        Returns a cosine score between 0 and 1, the number of matched peaks and
-        the percentage of query peaks matched, and a list of the most intense
-        unmatched query peaks, which point at structural differences to
-        investigate.  The score is the dot product of the matched peak
-        intensities normalised over **all** peaks in each spectrum, so 1.0 means
-        the matched peaks account for all of the intensity in both spectra —
-        not that the two spectra are identical; a spectrum that shares a single
-        peak with the query scores near zero, not 1.0.  The response names the
-        source of each side, so a score is traceable back to where its peaks
-        came from.
+        Returns a classical cosine score in [0, 1], the number of matched
+        peaks and the percentage of query peaks matched, and a list of the
+        most intense unmatched query peaks, which point at structural
+        differences to investigate.  The score is the dot product of the
+        matched peak intensities normalised over **all** peaks in each
+        spectrum, so 1.0 means the matched peaks account for all of the
+        intensity in both spectra — not that the two spectra are identical; a
+        spectrum that shares a single peak with the query scores near zero,
+        not 1.0.  The response names the source of each side, so a score is
+        traceable back to where its peaks came from.
 
         With scoring_method='classical' (the default) query peaks are matched
         to the closest unused reference peak within ms2_tolerance Da (greedy,
@@ -665,8 +669,11 @@ def register_tools(mcp: Any) -> None:
         named `instrument_class` (0.02 Da for 'generic'); the response states
         the window applied and where it came from.
         With 'dreams' or 'lsm-ms2' the comparison happens in whole-spectrum
-        embedding space instead and no peak-matching counts are reported;
-        those methods need the corresponding foundation model to be installed,
+        embedding space instead and no peak-matching counts are reported; the
+        score is the raw signed cosine in [-1, 1] under
+        `msmcp.search.similarity.embedding.signed.v1`, where negative means
+        anti-correlation/divergence, not a mismatch verdict or probability.
+        Those methods need the corresponding foundation model to be installed,
         otherwise the tool raises a structured BACKEND_UNAVAILABLE error
         rather than returning a score.  These optional model backends may
         access the network on first use to download model weights (DreaMS), so

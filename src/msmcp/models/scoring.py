@@ -42,7 +42,7 @@ import math
 from abc import ABC, abstractmethod
 from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Sequence
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 import numpy as np
 
@@ -86,11 +86,13 @@ table (or from a caller) when one is known.
 
 
 class SpectrumScorer(ABC):
-    """Score one peak list against another in ``[0, 1]``.
+    """Score one peak list against another under the method's score contract.
 
-    Subclasses set :attr:`name` (the value accepted on the wire) and implement
-    :meth:`score`.  Overriding :meth:`score_many` is optional but strongly
-    encouraged when query-side work can be hoisted out of the loop.
+    Classical scoring returns a finite value in ``[0, 1]``; embedding methods
+    report the raw signed cosine in ``[-1, 1]``.  Subclasses set :attr:`name`
+    (the value accepted on the wire) and implement :meth:`score`.  Overriding
+    :meth:`score_many` is optional but strongly encouraged when query-side work
+    can be hoisted out of the loop.
     """
 
     name: str = "abstract"
@@ -269,7 +271,7 @@ def _unit_vector_cosine(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def _vector_cosine(a: np.ndarray, b: np.ndarray) -> float:
-    """Cosine similarity between two non-negative embedding vectors."""
+    """Raw cosine similarity between two embedding vectors (signed or non-negative)."""
     unit_a = _unit_embedding(a)
     unit_b = _unit_embedding(b)
     if unit_a is None or unit_b is None:
@@ -290,9 +292,9 @@ class EmbeddingScorer(SpectrumScorer):
     model 40x the library size times per search, for a single query.
 
     A learned backend may emit signed vectors, yielding a negative (legitimate)
-    raw cosine. Library search rejects that result under its current [0, 1]
-    scorer contract. Do not silently remap it here: signed-score semantics
-    require an explicit scientific policy decision.
+    raw cosine. Embedding methods report the raw signed cosine in ``[-1, 1]``
+    under :data:`SIGNED_EMBEDDING_CONTRACT`; do not silently clamp or rescale
+    it here. Classical scorers keep the separate ``[0, 1]`` contract.
     """
 
     def __init__(self, method: str, tolerance: float = DEFAULT_TOLERANCE) -> None:
@@ -354,6 +356,28 @@ constructed through :class:`EmbeddingScorer` with the embedding method name."""
 EMBEDDING_SCORER_METHODS: tuple[str, ...] = ("dreams", "lsm-ms2")
 """Scoring methods backed by an embedding model rather than peak algebra."""
 
+CLASSICAL_SIMILARITY_CONTRACT: Final = "msmcp.search.similarity.v1"
+"""Versioned result contract for conventional cosine scorers (finite ``[0, 1]``)."""
+
+SIGNED_EMBEDDING_CONTRACT: Final = "msmcp.search.similarity.embedding.signed.v1"
+"""Versioned result contract for embedding cosine similarity (finite ``[-1, 1]``)."""
+
+
+def similarity_contract_for(scoring_method: str) -> str:
+    """Return the versioned result contract id for *scoring_method*.
+
+    Classical similarity remains in ``[0, 1]`` under its existing v1
+    contract.  Embedding methods return the raw signed cosine in ``[-1, 1]``
+    under an explicit method-specific v1 contract; a negative cosine is a
+    similarity observation (anti-correlation/divergence), not a probability,
+    confidence or calibrated error rate.
+    """
+    if scoring_method in EMBEDDING_SCORER_METHODS:
+        return SIGNED_EMBEDDING_CONTRACT
+    if scoring_method == "classical":
+        return CLASSICAL_SIMILARITY_CONTRACT
+    raise ValueError(f"Unknown scoring method {scoring_method!r}")
+
 
 def get_scorer(
     scoring_method: str,
@@ -382,11 +406,14 @@ def get_scorer(
 
 
 __all__ = [
+    "CLASSICAL_SIMILARITY_CONTRACT",
     "DEFAULT_TOLERANCE",
     "EMBEDDING_SCORER_METHODS",
+    "SIGNED_EMBEDDING_CONTRACT",
     "ClassicalScorer",
     "EmbeddingScorer",
     "PeakList",
     "SpectrumScorer",
     "get_scorer",
+    "similarity_contract_for",
 ]

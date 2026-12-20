@@ -1,0 +1,76 @@
+{
+  "bundled_extension_identifiers": [],
+  "core_request_dispatch": {
+    "tasks/cancel": [],
+    "tasks/get": [],
+    "tasks/list": [],
+    "tasks/result": [],
+    "tasks/update": []
+  },
+  "core_result_dispatch": {
+    "tasks/cancel": [],
+    "tasks/get": [],
+    "tasks/list": [],
+    "tasks/result": [],
+    "tasks/update": []
+  },
+  "decision": "Defer; retain application-level polling tools (check_search_status)",
+  "exact_upstream_limitation": "Installed mcp 2.3.0 exposes mcp_types Task models and SEP-2133 extension hooks, but its core CLIENT_REQUESTS/SERVER_RESULTS maps and SPEC_CLIENT_METHODS contain no tasks/* methods (comments in mcp_types.methods mark tasks/* 'deliberately absent'). The 2025-11-25 core Tasks experiment is not dispatched, and the current 2026-07-28 Tasks extension (io.modelcontextprotocol/tasks; tasks/get, tasks/update, tasks/cancel) has only a TypeScript reference package @modelcontextprotocol/ext-tasks; no Python receiver implementations or 2026 task models are bundled in the installed SDK. Implementing the extension manually would add an unqualified client/server protocol surface rather than adapting native SDK dispatch, so MSMCP does not invent or emulate it. check_search_status remains the supported interface.",
+  "generic_extension_hooks_present": true,
+  "installed": {
+    "mcp": "2.3.0",
+    "mcp_types": "2.3.0",
+    "msmcp": "1.1.0",
+    "python": "3.13.18"
+  },
+  "issue": 7,
+  "monolith_task_methods": [],
+  "official_python_tasks_packages": {
+    "mcp.server.tasks": false,
+    "mcp.tasks": false,
+    "mcp_ext_tasks": false
+  },
+  "ready_for_native_tasks_adapter": false,
+  "recheck_rule": "Revisit when core_request_dispatch contains tasks/* for any supported protocol version, or when an official Python tasks extension is installed/importable and advertises io.modelcontextprotocol/tasks.",
+  "spec_client_task_methods": [],
+  "supported_protocol_versions": [
+    "2024-11-05",
+    "2025-03-26",
+    "2025-06-18",
+    "2025-11-25",
+    "2026-07-28"
+  ],
+  "task_types_present_in_2026_07_28": [],
+  "task_types_present_in_monolith": [
+    "CancelTaskRequest",
+    "CancelTaskRequestParams",
+    "CancelTaskResult",
+    "ClientTasksCapability",
+    "ClientTasksRequestsCapability",
+    "CreateTaskResult",
+    "GetTaskPayloadRequest",
+    "GetTaskPayloadRequestParams",
+    "GetTaskPayloadResult",
+    "GetTaskRequest",
+    "GetTaskRequestParams",
+    "GetTaskResult",
+    "ListTasksRequest",
+    "ListTasksResult",
+    "RelatedTaskMetadata",
+    "ServerTasksCapability",
+    "ServerTasksRequestsCapability",
+    "Task",
+    "TaskMetadata",
+    "TaskStatus",
+    "TaskStatusNotification",
+    "TaskStatusNotificationParams",
+    "TasksCallCapability",
+    "TasksCancelCapability",
+    "TasksCreateElicitationCapability",
+    "TasksCreateMessageCapability",
+    "TasksElicitationCapability",
+    "TasksListCapability",
+    "TasksSamplingCapability",
+    "TasksToolsCapability"
+  ]
+}
