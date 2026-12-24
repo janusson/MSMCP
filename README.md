@@ -112,6 +112,7 @@ executable offline workflows are in [`examples/README.md`](examples/README.md).
 | `load_mzml_summary` | `tools/io.py` | First-N-spectra text summary of a local mzML file |
 | `list_spectra` | `tools/io.py` | Index spectra (index, MS level, RT, precursor m/z, peak count), with MS-level/min-peak filters |
 | `load_spectrum` | `tools/io.py` | Parse one spectrum and register it server-side as a `DataReference` |
+| `describe_spectra` | `tools/io.py` | Identity, peak count and TIC of many spectra from one read and one digest of the file; complete or refused |
 | `extract_chromatograms` | `tools/chromatograms.py` | Bounded structured TIC, BPC and XIC traces from one complete mzML read |
 | `summarise_reference` | `tools/io.py` | Summarise a stored spectrum without re-reading the file |
 | `release_reference` | `tools/io.py` | Release a stored reference immediately |
@@ -192,7 +193,7 @@ work in flight.
 Every derived result carries immutable provenance — operation, parameters,
 source path/format/reader backend/content digest, parent references and software
 versions. Digests cover complete sources up to the configured provenance digest
-budget (500 MiB for `load_spectrum`/`extract_chromatograms`, 64 MiB otherwise;
+budget (500 MiB for `load_spectrum`/`describe_spectra`/`extract_chromatograms`, 64 MiB otherwise;
 larger files report `digest: null`). Provenance records how a result was
 produced; it is not a safety certification of the input.
 

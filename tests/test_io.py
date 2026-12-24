@@ -390,3 +390,153 @@ class TestUntrustedTextHandling:
         assert "`ref`" not in report
         assert "&gt; IGNORE PREVIOUS INSTRUCTIONS" in report
         assert report.count("`") == 2
+
+
+class TestDescribeSpectra:
+    """``describe_spectra`` must equal repeated ``load_spectrum`` calls.
+
+    It exists only to avoid re-reading the file for every spectrum, so each
+    field, the digest and every refusal are held to what ``load_spectrum`` gives.
+    """
+
+    FIELDS = (
+        "spectrum_index",
+        "ms_level",
+        "retention_time",
+        "precursor_mz",
+        "coordinate",
+        "n_peaks",
+        "mz_range",
+        "tic",
+    )
+
+    def _assert_equal(self, io_tools: IOTools, path: Path, indices: list[int]) -> None:
+        result = io_tools["describe_spectra"](
+            str(path), spectrum_indices=indices
+        ).model_dump(mode="json")
+        assert result["n_spectra"] == len(indices)
+        assert [r["spectrum_index"] for r in result["spectra"]] == indices
+        for record in result["spectra"]:
+            single = io_tools["load_spectrum"](
+                str(path), spectrum_index=record["spectrum_index"]
+            ).model_dump(mode="json")
+            assert record == {field: single[field] for field in self.FIELDS}
+            assert (
+                result["provenance"]["sources"][0]["digest"]
+                == (single["provenance"]["sources"][0]["digest"])
+                is not None
+            )
+
+    def test_equals_load_spectrum_in_the_order_requested(
+        self, io_tools: IOTools, valid_mzml: Path, data_root: Path
+    ) -> None:
+        self._assert_equal(io_tools, valid_mzml, [2, 0, 1])
+
+    def test_equals_load_spectrum_on_a_real_acquisition(
+        self, io_tools: IOTools, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Integration check against pinned OpenMS data, not a synthetic file."""
+        acquisition = Path(__file__).parent / "data" / "acquisition" / "let7.mzML"
+        policy = SecurityPolicy(allowed_root=acquisition.parent)
+        monkeypatch.setattr(msmcp_io, "DEFAULT_POLICY", policy)
+        monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+        count = sum(1 for _ in ingest.resolve_source(str(acquisition)).iter_spectra())
+
+        self._assert_equal(io_tools, acquisition, list(range(count)))
+
+    def test_reads_and_hashes_the_file_once_and_stores_nothing(
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        data_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from msmcp.ingest import Source
+        from msmcp.provenance import SourceRef
+        from msmcp.state import store as reference_store
+
+        calls = {"parse": 0, "hash": 0, "store": 0}
+        real_iter, real_hash = Source.iter_spectra, SourceRef.from_path
+
+        def counted_iter(self: Source, *args: object, **kwargs: object) -> object:
+            calls["parse"] += 1
+            return real_iter(self, *args, **kwargs)  # type: ignore[arg-type]
+
+        def counted_hash(path: object, **kwargs: object) -> SourceRef:
+            calls["hash"] += 1
+            return real_hash(path, **kwargs)  # type: ignore[arg-type]
+
+        def counted_store(*_args: object, **_kwargs: object) -> None:
+            calls["store"] += 1
+
+        monkeypatch.setattr(Source, "iter_spectra", counted_iter)
+        monkeypatch.setattr(SourceRef, "from_path", counted_hash)
+        monkeypatch.setattr(reference_store, "store_spectrum", counted_store)
+
+        io_tools["describe_spectra"](str(valid_mzml), spectrum_indices=[0, 1, 2])
+
+        assert calls == {"parse": 1, "hash": 1, "store": 0}
+
+    def test_one_missing_index_refuses_the_whole_request(
+        self, io_tools: IOTools, valid_mzml: Path, data_root: Path
+    ) -> None:
+        with pytest.raises(SpectrumIndexError, match=r"1 of 3 .* no record returned"):
+            io_tools["describe_spectra"](str(valid_mzml), spectrum_indices=[0, 99, 1])
+
+    def test_an_index_beyond_the_scan_budget_is_refused(
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        policy = SecurityPolicy(allowed_root=valid_mzml.parent, max_spectra=2)
+        monkeypatch.setattr(msmcp_io, "DEFAULT_POLICY", policy)
+        monkeypatch.setattr(ingest, "DEFAULT_POLICY", policy)
+
+        with pytest.raises(SpectrumCountExceededError, match="max_spectra=2"):
+            io_tools["describe_spectra"](str(valid_mzml), spectrum_indices=[0, 2])
+
+    @pytest.mark.parametrize("indices", [[], [0, 0], [-1]])
+    def test_empty_repeated_or_negative_indices_are_refused(
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        data_root: Path,
+        indices: list[int],
+    ) -> None:
+        with pytest.raises(ValidationError):
+            io_tools["describe_spectra"](str(valid_mzml), spectrum_indices=indices)
+
+    def test_a_source_changed_during_the_read_is_refused(
+        self,
+        io_tools: IOTools,
+        valid_mzml: Path,
+        data_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from msmcp.errors import MsmcpError
+        from msmcp.provenance import SourceRef
+
+        real = SourceRef.from_path
+
+        def change_then_hash(path: object, **kwargs: object) -> SourceRef:
+            with valid_mzml.open("a", encoding="utf-8") as handle:
+                handle.write("\n")
+            return real(path, **kwargs)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(SourceRef, "from_path", change_then_hash)
+
+        with pytest.raises(MsmcpError, match="Source changed while it was read"):
+            io_tools["describe_spectra"](str(valid_mzml), spectrum_indices=[0, 1])
+
+    def test_the_protocol_error_names_the_list_argument(self) -> None:
+        from msmcp.protocol import info_for_exception
+
+        error = SpectrumIndexError("out of range")
+
+        assert info_for_exception(error, "describe_spectra").field_paths == (
+            "spectrum_indices",
+        )
+        assert info_for_exception(error, "load_spectrum").field_paths == (
+            "spectrum_index",
+        )

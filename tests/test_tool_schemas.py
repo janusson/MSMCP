@@ -28,6 +28,7 @@ from msmcp.tools.chem import AdductInput, IsotopeInput
 from msmcp.tools.chromatograms import ChromatogramInput
 from msmcp.tools.comparability import ComparabilityInput
 from msmcp.tools.io import (
+    DescribeSpectraInput,
     ListSpectraInput,
     LoadSpectrumInput,
     MzMLParseInput,
@@ -44,6 +45,7 @@ MODEL_FOR_TOOL: dict[str, type[Any]] = {
     "assess_acquisition_comparability": ComparabilityInput,
     "load_mzml_summary": MzMLParseInput,
     "list_spectra": ListSpectraInput,
+    "describe_spectra": DescribeSpectraInput,
     "load_spectrum": LoadSpectrumInput,
     "summarise_reference": ReferenceInput,
     "release_reference": ReleaseReferenceInput,

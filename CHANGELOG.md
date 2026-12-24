@@ -7,6 +7,15 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **`describe_spectra`: many spectra from one read.** Returns the index, MS
+  level, retention time, precursor m/z, peak count, m/z range and TIC that
+  `load_spectrum` reports, for every requested index, with one SHA-256 of the
+  source. The file is parsed and hashed once per request, where repeated
+  `load_spectrum` calls parse it from the start each time. The result is
+  complete or refused; nothing is stored. `load_spectrum` is unchanged.
+
 ## [1.2.0] - 2026-12-19 (release candidate; not yet published)
 
 ### Changed

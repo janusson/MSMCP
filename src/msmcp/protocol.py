@@ -268,6 +268,7 @@ _RECOVERY_INTERNAL = (
 _TOOL_PATH_FIELD: dict[str, str] = {
     "load_mzml_summary": "file_path",
     "list_spectra": "file_path",
+    "describe_spectra": "file_path",
     "load_spectrum": "file_path",
     "extract_chromatograms": "file_path",
     "generate_qc_summary": "file_path",
@@ -327,7 +328,11 @@ def _info_for_known_exception(
             category="invalid_request",
             message="The requested spectrum index is out of range for this file.",
             recovery=_RECOVERY_SPECTRUM_INDEX,
-            field_paths=("spectrum_index",),
+            field_paths=(
+                "spectrum_indices"
+                if tool_name == "describe_spectra"
+                else "spectrum_index",
+            ),
         )
     if isinstance(exc, UnsupportedSearchMSLevelError):
         return ToolErrorInfo(

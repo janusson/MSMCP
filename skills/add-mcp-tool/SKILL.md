@@ -17,7 +17,7 @@ One module per logical group under `src/msmcp/tools/`:
 
 | Module | Tools |
 |---|---|
-| `io.py` | `load_mzml_summary`, `list_spectra`, `load_spectrum`, `summarise_reference`, `release_reference` |
+| `io.py` | `load_mzml_summary`, `list_spectra`, `load_spectrum`, `describe_spectra`, `summarise_reference`, `release_reference` |
 | `chem.py` | `predict_adduct_offset`, `annotate_isotopes` |
 | `similarity.py` | `validate_precursor`, `compute_cosine` |
 | `qc.py` | `generate_qc_summary` |

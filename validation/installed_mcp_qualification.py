@@ -49,6 +49,7 @@ EXPECTED_TOOLS = {
     "ping",
     "load_mzml_summary",
     "list_spectra",
+    "describe_spectra",
     "load_spectrum",
     "extract_chromatograms",
     "assess_acquisition_comparability",

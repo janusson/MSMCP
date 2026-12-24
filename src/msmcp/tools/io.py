@@ -26,7 +26,7 @@ from typing import Annotated, Any
 
 import numpy as np
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from msmcp import ingest
 from msmcp.acquisition import activation_summary
@@ -71,6 +71,22 @@ class LoadSpectrumInput(BaseModel):
 
     file_path: str = Field(..., min_length=1)
     spectrum_index: int = Field(default=0, ge=0, le=DEFAULT_POLICY.max_spectra - 1)
+
+
+class DescribeSpectraInput(BaseModel):
+    """Validated input for the describe_spectra tool."""
+
+    file_path: str = Field(..., min_length=1)
+    spectrum_indices: list[Annotated[int, Field(ge=0)]] = Field(
+        ..., min_length=1, max_length=DEFAULT_POLICY.max_spectra
+    )
+
+    @field_validator("spectrum_indices")
+    @classmethod
+    def _distinct(cls, value: list[int]) -> list[int]:
+        if len(set(value)) != len(value):
+            raise ValueError("spectrum_indices must not repeat an index")
+        return value
 
 
 class ReferenceInput(BaseModel):
@@ -119,6 +135,36 @@ class SpectrumReferenceResult(BaseModel):
     n_bytes: int | None = Field(description="Size of the stored peak arrays.")
     provenance: dict[str, Any] = Field(
         description="Structured provenance for this derived object."
+    )
+
+
+class SpectrumRecord(BaseModel):
+    """Identity and totals of one spectrum, with the meanings ``load_spectrum`` uses."""
+
+    spectrum_index: int = Field(description="Index of the spectrum within the source.")
+    ms_level: int | None = Field(description="MS level, when the source states it.")
+    retention_time: float | None = Field(description="Retention time in minutes.")
+    precursor_mz: float | None = Field(description="Precursor m/z, when present.")
+    coordinate: list[int] | None = Field(
+        description="(x, y, z) pixel for imaging sources; null otherwise."
+    )
+    n_peaks: int = Field(description="Number of peaks in the spectrum.")
+    mz_range: list[float] | None = Field(description="[min m/z, max m/z], or null.")
+    tic: float = Field(description="Total ion current (sum of all intensities).")
+
+
+class SpectrumRecordsResult(BaseModel):
+    """Structured result of ``describe_spectra``: complete, in request order."""
+
+    format: str = Field(description="Detected source format, e.g. 'mzML'.")
+    backend: str = Field(description="Reader that parsed the file.")
+    source: str = Field(description="Path the spectra were read from.")
+    n_spectra: int = Field(description="Number of records, one per requested index.")
+    spectra: list[SpectrumRecord] = Field(
+        description="One record per requested index, in the order requested."
+    )
+    provenance: dict[str, Any] = Field(
+        description="Structured provenance shared by every record."
     )
 
 
@@ -575,13 +621,7 @@ def register_tools(mcp: Any) -> None:
                 f"max_spectra={DEFAULT_POLICY.max_spectra} request limit."
             )
         source = ingest.resolve_source(validated.file_path, DEFAULT_POLICY)
-        try:
-            before = source.path.stat()
-        except OSError as exc:
-            raise InaccessiblePathError(
-                f"Source could not be inspected before reading: "
-                f"`{escape_inline(str(source.path))}`"
-            ) from exc
+        before = _source_state(source)
 
         spectrum = None
         for current, candidate in enumerate(source.iter_spectra()):
@@ -595,35 +635,7 @@ def register_tools(mcp: Any) -> None:
                 f"so the index is out of range; check the file's spectrum count."
             )
 
-        # The digest covers every byte the size policy admits (the same bound
-        # extract_chromatograms requires a complete content digest under), so a
-        # readable source is never left without one merely for being large. The
-        # stat identity is rechecked after hashing: a digest must describe the
-        # bytes the spectrum was parsed from, so a source that changed is
-        # refused. A digest proves content equality, not who produced the file.
-        source_ref = SourceRef.from_path(
-            source.path,
-            format=source.format,
-            backend=source.backend,
-            digest_limit_bytes=DEFAULT_POLICY.max_file_size_bytes,
-        )
-        try:
-            after = source.path.stat()
-        except OSError as exc:
-            raise MsmcpError(
-                "Source changed or became inaccessible while it was read; "
-                "no spectrum returned."
-            ) from exc
-        if any(
-            getattr(before, key) != getattr(after, key)
-            for key in ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
-        ):
-            raise MsmcpError("Source changed while it was read; no spectrum returned.")
-        if source_ref.digest is None:
-            raise MsmcpError(
-                "Source content digest could not be completed within the "
-                "configured file-size budget; no spectrum returned."
-            )
+        source_ref = _digested_source(source, before)
         provenance = provenance_for(
             "load_spectrum",
             acquisition=spectrum.acquisition,
@@ -662,6 +674,111 @@ def register_tools(mcp: Any) -> None:
             coordinate=list(spectrum.coordinate) if spectrum.coordinate else None,
             mz=mz,
             tic=spectrum.tic,
+        )
+
+    @mcp.tool(
+        title="Describe many spectra from one read of a file",
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
+    )
+    def describe_spectra(
+        file_path: Annotated[
+            str,
+            Field(
+                min_length=1,
+                description="Path to a local .mzML, .mzML.gz, .mgf or .imzML "
+                "file. The reader is chosen from the file extension.",
+            ),
+        ],
+        spectrum_indices: Annotated[
+            list[Annotated[int, Field(ge=0)]],
+            Field(
+                min_length=1,
+                max_length=DEFAULT_POLICY.max_spectra,
+                description=(
+                    "Zero-based indices of the spectra to describe, without "
+                    "repeats. Each must be below the configured per-request "
+                    "spectrum limit."
+                ),
+            ),
+        ],
+    ) -> SpectrumRecordsResult:
+        """Describe many spectra by exact index from a single read of the file.
+
+        For each index returns the MS level, retention time, precursor m/z, peak
+        count, m/z range and TIC that `load_spectrum` reports, plus one SHA-256
+        digest of the source.  The file is parsed once and hashed once however
+        many indices are asked for, so use this instead of repeated
+        `load_spectrum` calls to check many scans.
+
+        No peaks are returned and nothing is stored: use `load_spectrum` when a
+        later tool needs a reference to the spectrum, or its full acquisition
+        record.
+
+        The answer is complete or it is an error.  If any index does not exist,
+        or the file changes during the read, no record is returned.
+        """
+        validated = DescribeSpectraInput(
+            file_path=file_path, spectrum_indices=spectrum_indices
+        )
+        last = max(validated.spectrum_indices)
+        if last >= DEFAULT_POLICY.max_spectra:
+            raise SpectrumCountExceededError(
+                f"spectrum index {last} requires reading {last + 1} spectra, "
+                f"exceeding the configured "
+                f"max_spectra={DEFAULT_POLICY.max_spectra} request limit."
+            )
+        source = ingest.resolve_source(validated.file_path, DEFAULT_POLICY)
+        before = _source_state(source)
+
+        wanted = set(validated.spectrum_indices)
+        found: dict[int, SpectrumRecord] = {}
+        for current, spectrum in enumerate(source.iter_spectra()):
+            if current in wanted:
+                found[current] = SpectrumRecord(
+                    spectrum_index=current,
+                    ms_level=spectrum.ms_level,
+                    retention_time=spectrum.retention_time,
+                    precursor_mz=spectrum.precursor_mz,
+                    coordinate=(
+                        list(spectrum.coordinate) if spectrum.coordinate else None
+                    ),
+                    tic=spectrum.tic,
+                    **_peak_extent(np.asarray(spectrum.mz, dtype=np.float64)),
+                )
+            if current >= last:
+                break
+        missing = sorted(wanted - found.keys())
+        if missing:
+            raise SpectrumIndexError(
+                f"`{escape_inline(validated.file_path)}` contains no spectrum at "
+                f"index {missing[0]} ({len(missing)} of {len(wanted)} requested "
+                f"indices are out of range); no record returned.  Check the "
+                f"file's spectrum count."
+            )
+
+        source_ref = _digested_source(source, before)
+        provenance = provenance_for(
+            "describe_spectra",
+            parameters={
+                "n_spectra": len(wanted),
+                "source_format": source.format,
+                "reader_backend": source.backend,
+            },
+            sources=(source_ref,),
+        )
+        logger.info("describe_spectra(file=%r, spectra=%d)", file_path, len(wanted))
+        return SpectrumRecordsResult(
+            format=source.format,
+            backend=source.backend,
+            source=str(source.path),
+            n_spectra=len(found),
+            spectra=[found[index] for index in validated.spectrum_indices],
+            provenance=provenance.to_dict(),
         )
 
     @mcp.tool(
@@ -758,6 +875,61 @@ def register_tools(mcp: Any) -> None:
         )
 
 
+def _source_state(source: ingest.Source) -> os.stat_result:
+    """The source's stat record before a read, for :func:`_digested_source`."""
+    try:
+        return source.path.stat()
+    except OSError as exc:
+        raise InaccessiblePathError(
+            f"Source could not be inspected before reading: "
+            f"`{escape_inline(str(source.path))}`"
+        ) from exc
+
+
+def _digested_source(source: ingest.Source, before: os.stat_result) -> SourceRef:
+    """The digest of the bytes just parsed, or an error.
+
+    The digest covers every byte the size policy admits (the same bound
+    extract_chromatograms requires a complete content digest under), so a
+    readable source is never left without one merely for being large. The stat
+    identity is rechecked after hashing: a digest must describe the bytes the
+    spectra were parsed from, so a source that changed is refused. A digest
+    proves content equality, not who produced the file.
+    """
+    source_ref = SourceRef.from_path(
+        source.path,
+        format=source.format,
+        backend=source.backend,
+        digest_limit_bytes=DEFAULT_POLICY.max_file_size_bytes,
+    )
+    try:
+        after = source.path.stat()
+    except OSError as exc:
+        raise MsmcpError(
+            "Source changed or became inaccessible while it was read; "
+            "no spectrum returned."
+        ) from exc
+    if any(
+        getattr(before, key) != getattr(after, key)
+        for key in ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+    ):
+        raise MsmcpError("Source changed while it was read; no spectrum returned.")
+    if source_ref.digest is None:
+        raise MsmcpError(
+            "Source content digest could not be completed within the "
+            "configured file-size budget; no spectrum returned."
+        )
+    return source_ref
+
+
+def _peak_extent(mz: np.ndarray) -> dict[str, Any]:
+    """Peak count and m/z range, as both spectrum tools report them."""
+    return {
+        "n_peaks": int(mz.size),
+        "mz_range": [float(mz.min()), float(mz.max())] if mz.size else None,
+    }
+
+
 def _reference_result(
     *,
     reference: DataReference,
@@ -784,8 +956,7 @@ def _reference_result(
         retention_time=retention_time,
         precursor_mz=precursor_mz,
         coordinate=coordinate,
-        n_peaks=int(mz.size),
-        mz_range=([float(mz.min()), float(mz.max())] if mz.size else None),
+        **_peak_extent(mz),
         tic=tic,
         n_bytes=reference.n_bytes,
         provenance=(reference.provenance.to_dict() if reference.provenance else {}),

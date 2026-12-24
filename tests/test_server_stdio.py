@@ -29,6 +29,7 @@ DOCUMENTED_TOOLS: Final[frozenset[str]] = frozenset(
         "ping",
         "load_mzml_summary",
         "list_spectra",
+        "describe_spectra",
         "extract_chromatograms",
         "assess_acquisition_comparability",
         "load_spectrum",
