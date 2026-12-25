@@ -8,6 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
+import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -359,6 +360,67 @@ def test_embedding_execution_uses_signed_contract(
     if negative:
         assert outcome.summary.top_score == -0.25
         assert "| -0.2500 |" in outcome.report
+
+
+@pytest.mark.parametrize("method", ["dreams", "lsm-ms2"])
+def test_search_accepts_signed_endpoint_roundoff(
+    monkeypatch: pytest.MonkeyPatch, method: search.ScoringMethod
+) -> None:
+    """A scorer returning a valid endpoint plus round-off must be snapped."""
+    scorer = EmbeddingScorer(method)
+    monkeypatch.setattr(
+        scorer, "score", lambda query, reference: math.nextafter(1.0, math.inf)
+    )
+    outcome = run(monkeypatch, [entry(1)], scorer, method=method)
+    assert outcome.summary.top_score == 1.0
+    assert "| 1.0000 |" in outcome.report
+
+    monkeypatch.setattr(
+        scorer, "score", lambda query, reference: math.nextafter(-1.0, -math.inf)
+    )
+    outcome = run(monkeypatch, [entry(1)], scorer, method=method)
+    assert outcome.summary.top_score == -1.0
+    assert "| -1.0000 |" in outcome.report
+
+
+@pytest.mark.parametrize("method", ["dreams", "lsm-ms2"])
+def test_search_embedding_antiparallel_pair_stays_in_contract(
+    monkeypatch: pytest.MonkeyPatch, method: search.ScoringMethod
+) -> None:
+    """Library search must accept a legitimate -1 signed cosine."""
+    vector = np.ones(3, dtype=np.float64)
+
+    class OppositeEmbedder:
+        def embed_spectrum(self, peaks: np.ndarray) -> np.ndarray:
+            return vector if float(peaks[0, 0]) == 100.0 else -vector
+
+    scorer = EmbeddingScorer(method)
+    monkeypatch.setattr(scorer, "_embedder", OppositeEmbedder())
+    outcome = run(
+        monkeypatch,
+        [entry(1, peaks=((200.0, 1.0),))],
+        scorer,
+        peaks=((100.0, 1.0),),
+        method=method,
+    )
+    assert outcome.summary.top_score == -1.0
+    assert "| -1.0000 |" in outcome.report
+
+
+@pytest.mark.parametrize("method", ["dreams", "lsm-ms2"])
+@pytest.mark.parametrize(
+    "invalid",
+    [math.nan, math.inf, -math.inf, 1.0 + 1e-9, -1.0 - 1e-9, 1.01, -1.01],
+)
+def test_search_embedding_invalid_scores_still_abort(
+    monkeypatch: pytest.MonkeyPatch,
+    method: search.ScoringMethod,
+    invalid: float,
+) -> None:
+    scorer = EmbeddingScorer(method)
+    monkeypatch.setattr(scorer, "score", lambda query, reference: invalid)
+    with pytest.raises(MsmcpError, match=r"\[-1, 1\]"):
+        run(monkeypatch, [entry(1)], scorer, method=method)
 
 
 def test_classical_chunk_does_not_mutate_inputs() -> None:

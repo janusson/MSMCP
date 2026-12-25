@@ -31,7 +31,10 @@ from msmcp.instruments import (
     get_profile,
 )
 from msmcp.models import EmbeddingBackendUnavailable, get_embedder
-from msmcp.models.scoring import validate_similarity_score
+from msmcp.models.scoring import (
+    embedding_cosine_similarity,
+    validate_similarity_score,
+)
 from msmcp.protocol import ErrorCode, ProtocolError, recovery_for_field
 from msmcp.reporting import UNTRUSTED_DATA_NOTE, escape_inline
 from msmcp.state import store as reference_store
@@ -374,9 +377,8 @@ def _embedding_score(
             category="execution_failure",
         ) from None
 
-    # Unit-normalise both embeddings and score with the dot product u·v.
-    # The adapters already return L2-normalised vectors, but normalising
-    # again keeps the dot product well-defined for any embedder.
+    # Use the shared stable cosine helper so float round-off on a valid
+    # self-match cannot produce a score just outside the [-1, 1] contract.
     u = q_emb.astype(np.float64)
     v = r_emb.astype(np.float64)
     u_norm = np.linalg.norm(u)
@@ -386,8 +388,8 @@ def _embedding_score(
     elif u_norm == 0.0 or v_norm == 0.0:
         score = 0.0
     else:
-        score = float(np.dot(u / u_norm, v / v_norm))
-    validate_similarity_score(score, method)
+        score = embedding_cosine_similarity(u, v)
+    score = validate_similarity_score(score, method)
 
     backend_label = embedder.backend_label
     source_block = "".join(f"{line}\n" for line in source_lines)

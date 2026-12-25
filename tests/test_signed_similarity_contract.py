@@ -41,3 +41,50 @@ def test_embedding_accepts_finite_signed_cosine_and_fails_closed(
     for invalid in (-1.01, 1.01, math.nan, math.inf, -math.inf):
         with pytest.raises(MsmcpError, match=r"\[-1, 1\]"):
             validate_similarity_score(invalid, method)
+
+
+def test_classical_validation_stays_exact() -> None:
+    """Endpoint tolerance applies only to the signed embedding contract."""
+    for invalid in (
+        math.nextafter(0.0, -math.inf),
+        math.nextafter(1.0, math.inf),
+        1.0 + 5e-13,
+    ):
+        with pytest.raises(MsmcpError, match=r"\[0, 1\]"):
+            validate_similarity_score(invalid, "classical")
+
+
+@pytest.mark.parametrize("method", ["dreams", "lsm-ms2"])
+def test_embedding_endpoint_roundoff_snaps_to_bound(
+    method: search.ScoringMethod,
+) -> None:
+    for raw, expected in (
+        (math.nextafter(1.0, math.inf), 1.0),
+        (math.nextafter(-1.0, -math.inf), -1.0),
+        (1.0 + 5e-13, 1.0),
+        (-1.0 - 5e-13, -1.0),
+    ):
+        snapped = validate_similarity_score(raw, method)
+        assert snapped == expected
+        assert -1.0 <= snapped <= 1.0
+    for valid in (-1.0, -0.5, 0.0, 0.5, 1.0):
+        assert validate_similarity_score(valid, method) == valid
+
+
+@pytest.mark.parametrize("method", ["dreams", "lsm-ms2"])
+def test_embedding_genuinely_out_of_range_is_rejected(
+    method: search.ScoringMethod,
+) -> None:
+    for invalid in (
+        1.0 + 1e-9,
+        -1.0 - 1e-9,
+        1.01,
+        -1.01,
+        2.0,
+        -2.0,
+        math.nan,
+        math.inf,
+        -math.inf,
+    ):
+        with pytest.raises(MsmcpError, match=r"\[-1, 1\]"):
+            validate_similarity_score(invalid, method)
