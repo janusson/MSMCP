@@ -55,7 +55,7 @@ publication because this record is excluded from the sdist.
 | `make lint` | Passed: ruff format/check, mypy, basedpyright clean |
 | `make test` | 1829 passed, 21 skipped, 1 deselected (expected optional imaging/RDKit/SciPy/Windows skips) |
 | `make eval` | PASSED: notebook report 121 passed, 0 failed, 1 expected optional real-DreaMS skip |
-| Clean package build | Deterministic `msmcp-1.2.0-py3-none-any.whl` (229,224 bytes, SHA-256 `ea2d89678d1d5c084253564a3a73c34fe1f7b50387446e1d06b9771b489fef76`) and `msmcp-1.2.0.tar.gz` (1,377,308 bytes, SHA-256 `587a8a022050dca674abf70ef4482d100b2b837e749c30522a0b1c957928197f`), rebuilt twice byte-identically |
+| Clean package build | Deterministic `msmcp-1.2.0-py3-none-any.whl` (229,224 bytes, SHA-256 `ea2d89678d1d5c084253564a3a73c34fe1f7b50387446e1d06b9771b489fef76`) and `msmcp-1.2.0.tar.gz` (1,377,327 bytes, SHA-256 `9f4aa3c05931bc3dcc17aba6762f48377942fb1473d7442fdaddd501c5448947`), rebuilt twice byte-identically |
 | Installed wheel metadata | Fresh Python 3.13.18 venv installed from the built wheel; `Version: 1.2.0`, `License-Expression: MIT`, `Requires-Python: >=3.13` |
 | `validation/installed_mcp_qualification.py` | rc=0 against fresh wheel and fresh sdist installs; server version `1.2.0`, 16 tools, structured error recovery, `session_survived_errors=true` |
 | `validation/release_qualification_client.py` | rc=0 against the fresh wheel install; all 16 tool schemas reject unknown arguments, bounded error codes, real library search, reference lifecycle, chromatogram/QC/comparability outputs passed |
