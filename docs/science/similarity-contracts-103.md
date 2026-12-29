@@ -9,7 +9,10 @@ adopted the raw signed embedding contract in `[-1, 1]`
 retains `msmcp.search.similarity.v1` with `[0, 1]`.
 
 **Disposition: GO — owner policy adopted on 2026-12-18; implementation
-integrated on `main` for `1.2.0`.**
+integrated on `main` for `1.2.0` (PR #159 at `f4a9c3b`), with the embedding
+cosine endpoint round-off correction prepared on
+`fix/compute-cosine-embedding-roundoff` for owner review; not tagged or
+published, and `1.1.0` behavior is unchanged.**
 
 ## Hypothesis / engineering objective
 
@@ -90,8 +93,10 @@ tests; no DreaMS dependency) plus `ruff`/`mypy` on the prototype files.
 3. **Reject** clamping and non-negative coordinate rectification as production
    policies.
 4. The owner adopted option 1 on 2026-12-18. Implementation, disclosure and
-   regression tests are integrated on `main` for `1.2.0`; `1.1.0` behavior is
-   unchanged.
+   regression tests are integrated on `main` for `1.2.0` (PR #159), with the
+   endpoint round-off correction prepared on
+   `fix/compute-cosine-embedding-roundoff`; `1.1.0` behavior is unchanged and
+   `1.2.0` is not tagged or published.
 
 The true measurement limitation remains: one real encoder (DreaMS), one
 positive-mode MassBank slice, and LSM-MS2 weights unavailable upstream.

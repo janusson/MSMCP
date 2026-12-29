@@ -116,8 +116,8 @@ removes repeated cold parses only when content and parser identity match.
 
 ## Implemented candidate policy (owner decision 2026-12-18)
 
-The owner selected **cached receipt + optional strict preflight**. This branch
-wires that candidate into `search_library` without merging to `main`:
+The owner selected **cached receipt + optional strict preflight**. The
+integrated 1.2.0 implementation wires that policy into `search_library`:
 
 - `MSMCP_LIBRARY_VALIDATION_MODE=cached` (default): compute the current content
   identity and reuse a matching receipt when present. On a cache miss, preserve

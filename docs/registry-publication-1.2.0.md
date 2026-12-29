@@ -1,9 +1,12 @@
 # Official MCP Registry publication — MSMCP 1.2.0 candidate (owner action)
 
-**Status (2026-12-28):** 1.2.0 metadata is integrated on `main`; it is **not**
-published to PyPI/GitHub and the public MCP Registry entry is still absent. Do not publish a manifest whose package version
-is not yet on PyPI. This document prepares the owner-side steps only; it
-requests, stores and uses no credentials.
+**Status (2026-12-29):** 1.2.0 metadata is on `main` (`dc91e64`), and the
+embedding cosine endpoint round-off correction is prepared on the local
+`fix/compute-cosine-embedding-roundoff` branch for owner review. It is **not**
+tagged, published to PyPI/GitHub or registered, and the public MCP Registry
+entry is still absent. Do not publish a manifest whose package version is not
+yet on PyPI. This document prepares the owner-side steps only; it requests,
+stores and uses no credentials.
 
 ## Prerequisites
 

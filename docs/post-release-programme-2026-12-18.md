@@ -6,15 +6,17 @@ commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`; programme baseline
 work is merged into `main`, no package/tag/registry publication occurred, and
 production scoring/significance/default contracts are unchanged.
 
-**Status update (2026-12-19).** The owner-approved workstreams #2
+**Status update (2026-12-29).** The owner-approved workstreams #2
 (cached + optional strict library validation) and #103 (raw signed embedding
-contract) and the disposition/evidence records were consolidated into the local,
-unreleased `1.2.0` candidate branch `release/final-consolidation-1.2.0`
-([`release-1.2.0-candidate.md`](release-1.2.0-candidate.md)). The experimental
-branches and draft PRs remain preserved; the published `1.1.0` baseline is
-unchanged. That branch has since been merged to `main` (`f4a9c3b`). Statements
-below that describe #154/#157 as draft reflect the
-2026-12-18 programme state before consolidation.
+contract) and the disposition/evidence records were consolidated and merged to
+`main` for the unreleased `1.2.0` candidate (PR #159 at `f4a9c3b`, followed by
+#160, #161, #162 and #164 at `dc91e64`;
+[`release-1.2.0-candidate.md`](release-1.2.0-candidate.md)). The embedding
+cosine endpoint round-off correction is prepared on the local
+`fix/compute-cosine-embedding-roundoff` branch for owner review. The
+experimental branches and draft PRs remain preserved; the published `1.1.0`
+baseline is unchanged. Statements below that describe #154/#157 as draft
+reflect the 2026-12-18 programme state before consolidation.
 
 ## Workstream branches and review packages
 
@@ -64,8 +66,8 @@ below that describe #154/#157 as draft reflect the
    now contains the candidate integration: cached content-bound receipts default,
    `MSMCP_LIBRARY_VALIDATION_MODE=strict` optional full preflight, honest
    provenance/dispatch validation status, typed late-record failure in strict
-   mode and post-scan TOCTOU recheck. Integrated into the local 1.2.0
-   candidate; not merged to main or published.
+   mode and post-scan TOCTOU recheck. Integrated on `main` for the unreleased
+   `1.2.0` candidate (PR #159 at `f4a9c3b`); not tagged or published.
 2. **#59 — maintain current production scoring; defer product-priority greedy
    and maximum-weight assignment to a future versioned scoring revision.** PR
    #156 decision record updated; no production scoring change.
@@ -73,8 +75,10 @@ below that describe #154/#157 as draft reflect the
    contains the candidate implementation for embedding methods under
    `msmcp.search.similarity.embedding.signed.v1`; classical keeps
    `msmcp.search.similarity.v1` in `[0, 1]`. Report/provenance disclosure,
-   validation boundaries and regression tests updated; integrated into the
-   local 1.2.0 candidate; not merged to main or published.
+   validation boundaries and regression tests updated; integrated on `main`
+   for the unreleased `1.2.0` candidate (PR #159). The endpoint round-off
+   correction is prepared on `fix/compute-cosine-embedding-roundoff`; not
+   tagged or published.
 4. **#17 / #12 / #51 — approve acquisition of independent blank/profile/
    entrapment datasets and prespecified validation protocols.** Prespecified
    protocol and dataset manifest requirements added in

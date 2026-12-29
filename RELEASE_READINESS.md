@@ -1,3 +1,116 @@
+# MSMCP release readiness
+
+## MSMCP 1.2.0 release candidate — qualified locally; NOT YET PUBLISHED (2026-12-29)
+
+**Status: GO for owner review/merge and release approval; HOLD for publication.**
+This record covers the unreleased 1.2.0 release candidate. It has not been
+tagged, pushed, published, registered or deployed. MSMCP 1.1.0 remains the
+latest published release on PyPI and GitHub Release (tag `1.1.0` at
+`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, published 2026-12-17); PyPI has no
+`1.2.0` release and the public MCP Registry entry is still absent. No new
+feature, scoring-policy expansion, architecture change or research claim was
+added by this requalification; it corrects one numerical endpoint defect and
+reconciles release documentation.
+
+### Candidate identity
+
+| Item | Value |
+|---|---|
+| Repository | `janusson/MSMCP` |
+| Latest published release | `1.1.0` (GitHub Release and PyPI, 2026-12-17); public MCP Registry entry still absent |
+| Baseline `main` | `dc91e64452e6e1c7bb712e08b9ea25d9592f5326` (merge of PR #164) |
+| Consolidation provenance | PR #159 merged at `f4a9c3b`; PR #160 fail-closed scoring guard at `f947f9e`; PR #161 docs at `46bfc09`; PR #162 `uv.lock` numcodecs bump at `71bba48`; PR #164 release-wording corrections at `dc91e64` |
+| Candidate branch | `fix/compute-cosine-embedding-roundoff` (local; based on `dc91e64`; not pushed) |
+| Candidate code commit | `9e31b9d020aa9cd6fea96cf7522ed8858109da21` (replayed from `a7c9203`; documentation follow-up on the same branch does not change package code but changes sdist bytes — rebuild artifacts from the final branch tip) |
+| Package version | `1.2.0` in `pyproject.toml`, `uv.lock`, `CITATION.cff`, `server.json` |
+| Python requirement | `>=3.13` |
+| Advertised tools | 16 |
+| Excluded from candidate | Open dependency PR #165 (its `pynumpress 0.2.0` bump conflicts with the qualified `pynumpress==0.1.5` contract); PR #163 was closed unmerged |
+
+### Defect corrected
+
+`compute_cosine` with embedding scoring (`scoring_method="dreams"` or
+`"lsm-ms2"`) computed a raw dot product of unit-normalised embeddings. Valid
+identical-spectrum self-matches could round to `1.0000000000000002` (and valid
+anti-parallel pairs to `-1.0000000000000002`), which the signed-contract guard
+added in PR #160 rejected as `Error [EXECUTION_FAILED]`. This was reproduced
+before the fix on the `71bba48` tree and the installed 1.2.0 wheel for
+`[[100.0, 13.7], [117.3, 27.4]]` under the mock DreaMS backend
+(`dc91e64` has the same scoring code). The correction uses the stable
+unit-vector identity near both `+1` and `-1`, snaps only float64 round-off
+within `1e-12` of a signed endpoint, still rejects non-finite and genuinely
+out-of-range scores, and leaves classical `[0, 1]` scoring/validation
+unchanged. Regression tests were verified to fail on `71bba48` and pass with
+the fix.
+
+### Requalification evidence (2026-12-29, local host, final candidate tree)
+
+Environment: macOS arm64, Python 3.13.18, `uv` 0.13.12, locked `dev` extras
+(`uv sync --extra dev --locked`). Artifact hashes and build/install results
+below are from this exact candidate tree; rebuild and compare before owner
+publication because this record is excluded from the sdist.
+
+| Check | Verified result |
+|---|---|
+| `make lint` | Passed: ruff format/check, mypy, basedpyright clean |
+| `make test` | 1829 passed, 21 skipped, 1 deselected (expected optional imaging/RDKit/SciPy/Windows skips) |
+| `make eval` | PASSED: notebook report 121 passed, 0 failed, 1 expected optional real-DreaMS skip |
+| Clean package build | Deterministic `msmcp-1.2.0-py3-none-any.whl` (229,224 bytes, SHA-256 `ea2d89678d1d5c084253564a3a73c34fe1f7b50387446e1d06b9771b489fef76`) and `msmcp-1.2.0.tar.gz` (1,377,308 bytes, SHA-256 `587a8a022050dca674abf70ef4482d100b2b837e749c30522a0b1c957928197f`), rebuilt twice byte-identically |
+| Installed wheel metadata | Fresh Python 3.13.18 venv installed from the built wheel; `Version: 1.2.0`, `License-Expression: MIT`, `Requires-Python: >=3.13` |
+| `validation/installed_mcp_qualification.py` | rc=0 against fresh wheel and fresh sdist installs; server version `1.2.0`, 16 tools, structured error recovery, `session_survived_errors=true` |
+| `validation/release_qualification_client.py` | rc=0 against the fresh wheel install; all 16 tool schemas reject unknown arguments, bounded error codes, real library search, reference lifecycle, chromatogram/QC/comparability outputs passed |
+| `validation/registry_manifest.py --official-validate` | `schema_valid: true`, no schema errors, README ownership token present, official validator `{"valid": true, "issues": []}` |
+| Real stdio MCP server | Fresh wheel entry point over stdio: protocol `2025-11-25`, server `1.2.0`, 16 tools; `compute_cosine` self-match under mock DreaMS/LSM-MS2 returned `**1.0000**` with the mock label; invalid peak returned structured `INVALID_PEAK`; unknown argument returned `UNKNOWN_ARGUMENT`; session survived |
+| Hosted CI on baseline `main` | Run `52425919851` on `dc91e64`: `gate` and `container` both success; PR #164 run `52424958322` also both success |
+| Hosted CI on candidate branch | Not run: branch is local and not pushed. `gate` and `container` must pass on the exact final merge/release commit after owner authorization and GitHub Actions billing restoration. |
+| Container locally | Not run: local Docker daemon unavailable (`docker info` unavailable, no Docker socket). The hosted `container` job passed on `dc91e64`; it must rerun on the exact final release commit. |
+| Real DreaMS / LSM-MS2 inference | Not run: `dreams` and `torch` are not installed and LSM-MS2 weights are unavailable upstream. Test/doc/fixture values using the deterministic mock embedders are labelled `mock (dev/test-only, not a learned model)` and do not imply real-model validation. |
+
+### Disposition and minimum owner actions
+
+Disposition: **GO for owner review/merge and release approval; HOLD on
+publication.**
+
+1. Review the local endpoint-fix branch (`9e31b9d`, replayed onto `dc91e64`);
+   push/open a PR or merge only under explicit owner authorization. Do not
+   merge PR #165 as-is; it needs correction because `pynumpress 0.2.0` fails the
+   qualified `pynumpress==0.1.5` contract.
+2. Require successful hosted `gate` and `container` jobs on the exact final
+   `main` release commit. Restore the GitHub Actions billing lock; do not
+   disable safeguards.
+3. After approval, tag/release/publish 1.2.0 from the exact approved commit via
+   the trusted-publishing workflow; verify PyPI artifacts and rerun the installed
+   harnesses from a clean install of the published wheel.
+4. Refresh `server.json` Registry publication
+   (`docs/registry-publication-1.2.0.md`) only after PyPI contains
+   `msmcp==1.2.0`; then sync `msmcp-site` following
+   `docs/msmcp-site-1.2.0-handoff.md` (site remains on published `1.1.0` until
+   then). No OCI image is published.
+5. Reconcile #2 and #103 after publication. Keep scientific-validation issues
+   #12, #17, #51 and #59 open while independent evidence is missing; #7, #9,
+   #10 remain upstream blockers and #19 remains the owner Registry action.
+   MSMCP remains maintenance-only after closeout.
+
+### Remaining scientific limits
+
+The signed embedding contract is a score-domain and presentation contract, not
+a scientific validation of embedding quality. Real DreaMS/LSM-MS2 inference
+qualification is still missing on this host; the earlier MassBank DreaMS
+measurement remains bounded to one encoder and one positive-mode slice.
+Production search significance/p-values/q-values/FDR remain disabled;
+classical/embedding comparisons remain uncalibrated similarity rankings, not
+identifications or probabilities. Library validation receipts remain bounded
+first-record/content-identity checks with documented TOCTOU limits. No new
+scientific validation was claimed or performed in this requalification.
+
+---
+
+# Historical record: MSMCP 1.1.0 release qualification (2026-12-17)
+
+> The sections below are the historical 1.1.0 release receipt. Statements in
+> them describe 1.1.0, which remains the published behavior; they are superseded
+> for the unreleased 1.2.0 candidate by the section above.
+
 # MSMCP 1.1.0 release qualification and final release receipt
 
 **Status: RELEASED (2026-12-17) — maintenance / feature freeze.** The owner

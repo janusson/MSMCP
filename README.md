@@ -133,10 +133,12 @@ executable offline workflows are in [`examples/README.md`](examples/README.md).
 - **Embedding similarity** (`scoring_method="dreams"` or `"lsm-ms2"`) uses
   `msmcp.search.similarity.embedding.signed.v1`: the raw signed cosine in
   `[-1, 1]`. Negative values mean anti-correlation/divergence, not a mismatch
-  verdict, and are never clamped or rescaled. Embedding methods require the
-  optional backend/checkpoint; otherwise they fail closed with a structured
-  error. In embeddings the comparison is whole-spectrum, so peak-match counts
-  are not reported.
+  verdict, and scores are never semantically clamped or rescaled; only a
+  float64 round-off overshoot within `1e-12` of `-1` or `+1` is snapped to the
+  endpoint, while non-finite and genuinely out-of-range scores fail closed.
+  Embedding methods require the optional backend/checkpoint; otherwise they
+  fail closed with a structured error. In embeddings the comparison is
+  whole-spectrum, so peak-match counts are not reported.
 - **Search significance is uncalibrated.** Production search does not report or
   filter on p-values, q-values or FDR. See
   [`docs/evidence-and-interpretation.md`](docs/evidence-and-interpretation.md)

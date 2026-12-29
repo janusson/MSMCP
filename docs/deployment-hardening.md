@@ -2,8 +2,8 @@
 
 MSMCP is a local stdio MCP server. The core server is offline-capable and does
 not need write access to its own code, installed dependencies, or acquisition
-inputs. This guide documents the hardened deployment posture added in the
-`1.1.0` candidate.
+inputs. This guide documents the hardened deployment posture released in
+`1.1.0`.
 
 ## Core deployment properties
 
@@ -80,5 +80,5 @@ Hardening the protocol and deployment does not change analytical calculations,
 evidence semantics or provenance. Searching still returns uncalibrated
 similarity rankings without production p-values, q-values or FDR control. QC
 evidence, acquisition context, calibration/comparability validation and
-interoperability limitations are unchanged from the `1.1.0` candidate record in
+interoperability limitations are unchanged from the `1.1.0` release record in
 `RELEASE_READINESS.md` and `SCIENTIFIC_VALIDATION.md`.

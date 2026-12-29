@@ -1,12 +1,18 @@
 # MSMCP 1.2.0 release candidate — qualification record
 
-Status (2026-12-28): **integrated on `main`; not tagged, published or deployed.**
-The consolidation started from `ef7efd1952cda40be3345bb36221ffdc46c4992f`
-(`1.1.0` was released at `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`) and was
-merged as `f4a9c3b`. Later commits on `main` make invalid embedding scores fail
-closed in `compute_cosine` (#160), shorten the agent instructions (#161), update
-the locked `numcodecs` (#162) and correct stale release wording. No experimental
-work beyond the decisions recorded below is adopted.
+Status (2026-12-29): **candidate on `main`; endpoint correction prepared on a
+local branch; not tagged, published or deployed.** The consolidation started
+from `ef7efd1952cda40be3345bb36221ffdc46c4992f` (`1.1.0` was released at
+`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`) and was merged as `f4a9c3b`.
+Later commits on `main` make invalid embedding scores fail closed in
+`compute_cosine` (#160), shorten the agent instructions (#161), update the
+locked `numcodecs` (#162) and correct stale release wording (#164 at
+`dc91e64452e6e1c7bb712e08b9ea25d9592f5326`). The signed-embedding endpoint
+round-off correction is prepared on `fix/compute-cosine-embedding-roundoff`
+(code commit `9e31b9d020aa9cd6fea96cf7522ed8858109da21`, replayed onto
+`dc91e64`); it is not merged to `main` or published. Open dependency PR #165 is
+not part of the candidate. No experimental work beyond the decisions recorded
+below is adopted.
 
 ## Scope of the candidate
 
@@ -14,9 +20,20 @@ work beyond the decisions recorded below is adopted.
   the raw signed cosine in `[-1, 1]` under
   `msmcp.search.similarity.embedding.signed.v1`; classical similarity stays
   `[0, 1]` under `msmcp.search.similarity.v1`. Reports/provenance name the
-  contract; non-finite/out-of-range scores fail closed; no clamping or
-  rescaling. See `VALIDATION_SIGNED_EMBEDDING_103.md` and
+  contract; non-finite or genuinely out-of-range scores fail closed, while
+  only float64 round-off within `1e-12` of `-1` or `+1` is snapped to the
+  endpoint; no semantic clamping or rescaling, and classical validation remains
+  exact. See `VALIDATION_SIGNED_EMBEDDING_103.md` and
   `docs/science/similarity-contracts-103.md`.
+- **Embedding cosine endpoint round-off correction:** valid embedding
+  self-matches and anti-parallel pairs could compute as
+  `±1.0000000000000002` and fail the signed-contract guard (for example
+  `compute_cosine(scoring_method="dreams")` on an identical spectrum returning
+  a structured `EXECUTION_FAILED`). The shared cosine helper now uses the
+  stable unit-vector identity at both endpoints and the validator snaps only
+  bounded float64 round-off. Regression tests cover self-match, near-boundary
+  positive/negative scores, genuine violations, non-finite outputs, library
+  search and unchanged classical scoring.
 - **#2 library validation receipts (owner selected cached + optional strict):**
   `search_library` defaults to content-bound receipt reuse with the existing
   first-record probe on a miss; `MSMCP_LIBRARY_VALIDATION_MODE=strict` performs
@@ -66,9 +83,10 @@ approval.
 
 ## Verification summary
 
-Run on 2026-12-28 on Linux with Python 3.13.18 and the locked dependencies. The
-exact release commit, hosted CI runs and artifact hashes are recorded with the
-release decision, because this file is part of the source distribution.
+Run on 2026-12-28 on Linux with Python 3.13.18 and the locked dependencies for
+the `dc91e64` main candidate. The exact release commit, hosted CI runs and
+artifact hashes are recorded with the release decision, because this file is
+part of the source distribution.
 
 | Check | Result |
 |---|---|
@@ -76,6 +94,13 @@ release decision, because this file is part of the source distribution.
 | `pytest` with the `dev` extra | 1,797 passed, 22 skipped |
 | `pytest tests/test_eval_notebook.py -m eval` | 1 passed |
 | Wheel and sdist, each installed in a clean environment | installed; `validation/installed_mcp_qualification.py` passed, 16 tools |
+
+The endpoint correction branch was requalified locally on 2026-12-29 on macOS
+arm64 with Python 3.13.18 and the locked dependencies; results, artifact
+hashes and limitations are recorded in `RELEASE_READINESS.md`. Hosted CI
+passed on `dc91e64` (`gate` and `container`), but it has not run on the
+endpoint branch and must pass on the exact final release commit after owner
+review and merge.
 
 ### Skipped tests in the default run
 

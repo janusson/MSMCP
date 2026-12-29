@@ -18,10 +18,13 @@ record, not a scientific claim.
 > `RELEASE_READINESS.md`; interactive owner registry publication steps are in
 > `docs/registry-publication-1.1.0.md`.
 >
-> **Candidate update (2026-12-28).** `1.2.0` is integrated on `main`, with
-> package, `uv.lock`, `CITATION.cff` and `server.json` metadata at `1.2.0` and
-> registry steps in `docs/registry-publication-1.2.0.md`. On that date it was
-> neither published nor registered, and `1.1.0` was the latest published release.
+> **Candidate update (2026-12-29).** `1.2.0` metadata is on `main`
+> (`dc91e64`), with package, `uv.lock`, `CITATION.cff` and `server.json`
+> metadata at `1.2.0` and registry steps in
+> `docs/registry-publication-1.2.0.md`. The embedding cosine endpoint round-off
+> correction is prepared on the local `fix/compute-cosine-embedding-roundoff`
+> branch for owner review. `1.2.0` has not been tagged, published or
+> registered; `1.1.0` remains the latest published release.
 
 ## Verified published state (1.0.4, released tree)
 

@@ -19,7 +19,9 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
   Release on 2026-12-17 (tag `1.1.0`, commit
   `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`), with schema-validated
   `server.json`; the public MCP Registry entry awaits owner interactive
-  publication. **`1.2.0` is integrated on `main`** (see
+  publication. **`1.2.0` is candidate code on `main`** (`dc91e64`), with the
+  signed-embedding endpoint round-off correction prepared on the local
+  `fix/compute-cosine-embedding-roundoff` branch for owner review (see
   [`release-1.2.0-candidate.md`](release-1.2.0-candidate.md)): signed embedding
   score contract (#103), cached/strict library-validation receipts (#2),
   concise documentation, and preserved deferred-adoption records.
