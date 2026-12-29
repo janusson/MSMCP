@@ -18,11 +18,10 @@ record, not a scientific claim.
 > `RELEASE_READINESS.md`; interactive owner registry publication steps are in
 > `docs/registry-publication-1.1.0.md`.
 >
-> **Candidate update (2026-12-19).** The unreleased `1.2.0` candidate on
-> `release/final-consolidation-1.2.0` bumps package, `uv.lock`, `CITATION.cff`
-> and `server.json` metadata to `1.2.0` and prepares registry steps in
-> `docs/registry-publication-1.2.0.md`. Nothing is published or registered by
-> the candidate; the 1.1.0 material below remains the latest published state.
+> **Candidate update (2026-12-28).** `1.2.0` is integrated on `main`, with
+> package, `uv.lock`, `CITATION.cff` and `server.json` metadata at `1.2.0` and
+> registry steps in `docs/registry-publication-1.2.0.md`. On that date it was
+> neither published nor registered, and `1.1.0` was the latest published release.
 
 ## Verified published state (1.0.4, released tree)
 
@@ -126,7 +125,5 @@ current `1.2.0` candidate procedure is in
 [`registry-publication-1.2.0.md`](registry-publication-1.2.0.md). No
 credentials were requested or persisted, no `gh` OAuth token was used as a
 registry token, no new tag/PyPI upload was made, and OCI publication remains
-deferred. Latest published release remains `1.1.0` (metadata validation
-recorded above); the unreleased `1.2.0` candidate manifest must not be
-published until `msmcp==1.2.0` exists on PyPI from an approved, tagged release.
+deferred. The `1.2.0` manifest must not be published until `msmcp==1.2.0` exists on PyPI from an approved, tagged release.
 Do not publish a manifest whose package version is absent from PyPI.

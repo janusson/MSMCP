@@ -4,13 +4,12 @@ This document describes what MSMCP is, what it is not, and how the pieces fit
 together. It is the reference for deciding whether a change belongs in the
 released version, in an optional capability, or outside the project for now.
 
-`1.1.0` is the latest published release (PyPI and GitHub Release, 2026-12-17;
+`1.1.0` was published on 2026-12-17 (PyPI and GitHub Release;
 tag `1.1.0` at commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`). It integrates
 the qualified v1.1 scope plus the protocol/security/distribution hardening
 pass. The `1.0.0` acceptance criteria are met below. The validated MCP Registry
 manifest is in the released tree; the public registry entry awaits owner
-interactive publication. An unreleased `1.2.0` release candidate on
-`release/final-consolidation-1.2.0` adds the owner-adopted signed embedding
+interactive publication. Version `1.2.0` adds the owner-adopted signed embedding
 score contract (#103), cached/strict library-validation receipts (#2) and
 concise documentation; see
 [`docs/release-1.2.0-candidate.md`](docs/release-1.2.0-candidate.md). See
@@ -443,11 +442,11 @@ during the v1.0 work:
    itself, but delivery-once memory is not persisted, so a report may be sent
    once again after restart before digesting.
 8. **PyPI distribution is published; public MCP Registry entry is pending;
-   container publication is not.** `msmcp` 1.1.0 is the latest published
-   release (tag `1.1.0` at `4f5a89e`), with validated `server.json`
+   container publication is not.** `msmcp` is
+   published on PyPI (`1.1.0` from tag `1.1.0` at `4f5a89e`), with validated `server.json`
    (2025-12-11 MCP Registry schema) and the PyPI README ownership token; the
    public registry entry requires owner interactive GitHub authorization and
-   publication. The `1.2.0` release candidate is not published; validate or
+   publication. Validate or
    rebuild only from a released tag, never an unrelated branch. The
    repository's `Dockerfile`
    remains an optional local, stdio-only packaging starting point and is not
@@ -616,8 +615,8 @@ about making comparability **visible**, never about asserting it.
       `106e5ca19fdd5b8113d0cf520ba449e78888e803`; `1.1.0`, commit
       `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, all published on PyPI and
       GitHub Release). The 1.1.0 release is the final planned feature release;
-      the repository is in maintenance-only mode, with an unreleased 1.2.0
-      candidate carrying the owner-adopted contract/library-validation changes.
+      the repository is in maintenance-only mode, and 1.2.0 carries the
+      owner-adopted contract/library-validation changes.
       The `CHANGELOG`'s `[1.0.0]` section stays byte-identical to tag `1.0.0`;
       new work sits under a new version heading.
 - [x] *Known limitations* above reflects what is real: library readers cover

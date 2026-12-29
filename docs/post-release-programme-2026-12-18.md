@@ -12,7 +12,8 @@ contract) and the disposition/evidence records were consolidated into the local,
 unreleased `1.2.0` candidate branch `release/final-consolidation-1.2.0`
 ([`release-1.2.0-candidate.md`](release-1.2.0-candidate.md)). The experimental
 branches and draft PRs remain preserved; the published `1.1.0` baseline is
-unchanged. Statements below that describe #154/#157 as draft reflect the
+unchanged. That branch has since been merged to `main` (`f4a9c3b`). Statements
+below that describe #154/#157 as draft reflect the
 2026-12-18 programme state before consolidation.
 
 ## Workstream branches and review packages

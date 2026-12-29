@@ -11,10 +11,10 @@ results, and keep large spectra on the server instead of in the conversation.
 [![Python 3.13+](https://img.shields.io/badge/python-3.13+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Status.** `1.1.0` is the latest published release on PyPI and GitHub Release.
-This tree prepares the unreleased `1.2.0` release candidate (see
-[`CHANGELOG.md`](CHANGELOG.md) and [`docs/release-1.2.0-candidate.md`](docs/release-1.2.0-candidate.md));
-publication requires explicit owner approval. MSMCP is in maintenance-only mode:
+**Status.** This documentation describes version `1.2.0`. Published releases are
+listed on [PyPI](https://pypi.org/project/msmcp/#history), and
+[`CHANGELOG.md`](CHANGELOG.md) records what each version changed. MSMCP is in
+maintenance-only mode:
 accepted work is limited to confirmed defects, security, dependency/MCP
 compatibility, material usability problems and justified analytical
 corrections — not recurring research or feature development. See
@@ -48,14 +48,15 @@ compound identifications or calibrated probabilities.
 Requires Python `3.13+`. Run the published package with `uv` without cloning:
 
 ```bash
-uvx --python 3.13 --from msmcp==1.1.0 msmcp
+uvx --python 3.13 msmcp
 # or install it as a tool:
-uv tool install --python 3.13 msmcp==1.1.0
+uv tool install --python 3.13 msmcp
 msmcp
 ```
 
-(For this unreleased `1.2.0` candidate, install from the checkout or a built
-wheel; see [`docs/upgrading.md`](docs/upgrading.md).)
+These commands install the latest published release. For reproducible work, pin
+the version you used (for example `msmcp==1.1.0`); see
+[`docs/upgrading.md`](docs/upgrading.md) for behaviour changes between versions.
 
 Example host configuration for **Zed** (`.zed/settings.json` in this repository):
 
@@ -274,7 +275,7 @@ To report a vulnerability, use GitHub private vulnerability reporting (see
 - Analytical Data Exchange adoption is deferred; use existing MCP responses and
   straightforward JSON (`docs/science/analytical-data-exchange-152-deferral.md`).
 - The public MCP Registry entry awaits owner interactive publication; the
-  `1.2.0` candidate manifest and steps are in
+  `1.2.0` manifest steps are in
   [`docs/registry-publication-1.2.0.md`](docs/registry-publication-1.2.0.md).
 
 See [`ARCHITECTURE.md`](ARCHITECTURE.md) for scope and acceptance criteria,

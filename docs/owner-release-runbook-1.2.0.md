@@ -1,23 +1,20 @@
 # Owner runbook — MSMCP 1.2.0
 
-This runbook covers the locally qualified 1.2.0 candidate. Nothing here
-authorizes a merge, tag, package publication, Registry publication, or website
+This runbook covers the qualified 1.2.0 candidate on `main`. Nothing here
+authorizes a tag, package publication, Registry publication, or website
 deployment; each remains an explicit owner decision.
 
 ## Review and merge
 
-1. Review draft PR #159 and confirm its head is the candidate SHA recorded in
-   the PR. Require the hosted CI gate to pass on that exact head.
-2. Review especially the #2 library-validation and #103 signed-score changes.
-   Confirm the client compatibility note in `docs/upgrading.md` is acceptable.
-3. If approved, merge PR #159 through the normal repository process. Record the
-   resulting merge commit; do not release directly from the feature branch.
+Done: the candidate is merged to `main` (`f4a9c3b`, followed by later fixes and
+documentation corrections). Release only from a `main` commit whose hosted CI
+`gate` and `container` jobs both passed.
 
 ## Optional 1.2.0 release
 
 Only after separately approving a release:
 
-1. From the approved merge commit, prepare the version tag and release using
+1. From the approved `main` commit, prepare the version tag and release using
    the repository's trusted-publishing workflow. Confirm the release commit
    contains `1.2.0` in `pyproject.toml`, `uv.lock`, `CITATION.cff`, and
    `server.json`. Build and retain the sdist/wheel hashes.
@@ -56,7 +53,7 @@ credentials; do not publish an OCI image.
 
 - Update the site only after the package is publicly released, following
   `docs/msmcp-site-1.2.0-handoff.md`; deployment remains a separate approval.
-- Reconcile PRs #154–#158 as integrated after PR #159 merges. Keep #152 deferred
+- Reconcile PRs #154–#158 as integrated through `f4a9c3b`. Keep #152 deferred
   unless the owner explicitly decides otherwise. Close #66 only if the owner
   agrees it is superseded.
 - Leave branches and worktrees in place unless their cleanup is separately

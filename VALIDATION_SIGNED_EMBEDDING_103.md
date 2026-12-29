@@ -5,8 +5,7 @@ in `[-1, 1]` (`msmcp.search.similarity.embedding.signed.v1`) on 2026-12-18.**
 Classical similarity retains `[0, 1]` under `msmcp.search.similarity.v1`.
 Clamping and non-negative rectification remain rejected; no probability,
 confidence or calibrated error rate is implied. The adopted contract is
-implemented in the local, unreleased `1.2.0` candidate branch; latest published
-release remains `1.1.0`.
+implemented in `1.2.0`; `1.1.0` fails closed outside `[0, 1]`.
 
 Harness: `validation/signed_embedding_scores_103.py` (opt-in; requires real
 DreaMS inference, no mock fallback).
