@@ -7,7 +7,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-19 (release candidate; not yet published)
+## [1.2.0]
 
 ### Changed
 
@@ -24,9 +24,9 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `[-1, 1]` under `msmcp.search.similarity.embedding.signed.v1`; negative
   values mean anti-correlation/divergence, not a mismatch verdict, and are
   never clamped or rescaled. Classical similarity retains
-  `msmcp.search.similarity.v1` in `[0, 1]`. `compute_cosine` and
-  `search_library` reports, docstrings and provenance name the applicable
-  contract; non-finite or out-of-range scores fail closed. See
+  `msmcp.search.similarity.v1` in `[0, 1]`. `search_library` provenance names
+  the applicable contract, and embedding reports state the signed range;
+  non-finite or out-of-range scores fail closed. See
   `VALIDATION_SIGNED_EMBEDDING_103.md` and
   `docs/science/similarity-contracts-103.md`.
 

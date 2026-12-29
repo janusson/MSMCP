@@ -15,16 +15,16 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 
 ## Where the repository is
 
-- **`1.1.0` is the latest published release** — published on PyPI and GitHub
+- **`1.1.0` was published** on PyPI and GitHub
   Release on 2026-12-17 (tag `1.1.0`, commit
   `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`), with schema-validated
   `server.json`; the public MCP Registry entry awaits owner interactive
-  publication. **`1.2.0` is an unreleased release candidate** prepared on
-  `release/final-consolidation-1.2.0` (see
+  publication. **`1.2.0` is integrated on `main`** (see
   [`release-1.2.0-candidate.md`](release-1.2.0-candidate.md)): signed embedding
   score contract (#103), cached/strict library-validation receipts (#2),
-  concise documentation, and preserved deferred-adoption records. It has not
-  been tagged, pushed, published or deployed. It adds acquisition-context validation (#16),
+  concise documentation, and preserved deferred-adoption records.
+  [PyPI](https://pypi.org/project/msmcp/#history) shows whether it has been
+  published. `1.1.0` added acquisition-context validation (#16),
   bounded acquisition-aware QC evidence (#17), the comparability slice (#18),
   local library fixes (#2), optional durable SQLite jobs (#6), and the
   MassFlow/imzML qualification (#10/#3); its evidence is tracked in
@@ -99,7 +99,7 @@ and this repository has already been bitten by exactly that.
 | `#12`, `#51` calibrated significance, identification confidence, FDR estimation | Deferred beyond v1.1 by explicit scope decision. Restoration needs independently confirmed identities and held-out validation; see `ARCHITECTURE.md`. Research questions, not release work. |
 | `#3` whole-slide imzML benchmark | Measured and bounded in 1.1.0 (`MSMCP_MAX_IMZML_PIXELS` ceiling and benchmark receipt). |
 | `#6` durable job execution | Optional local SQLite durable records implemented (`MSMCP_JOB_DB`, `SqliteJobExecutor`); default remains zero-infrastructure `LocalAsyncExecutor`; interrupted work is reported failed, never falsely resumed. |
-| `#19` distribution: `server.json`, container, release signing | PyPI `1.0.4`, GitHub Release/tag, validated `server.json`, ownership token and verified offline install are complete; public MCP Registry publication awaits owner interactive GitHub authorization. Container publication remains deferred/not justified (see [`distribution.md`](distribution.md)); release signing remains separate. |
+| `#19` distribution: `server.json`, container, release signing | PyPI and GitHub releases, validated `server.json`, ownership token and verified offline install are complete; public MCP Registry publication awaits owner interactive GitHub authorization. Container publication remains deferred/not justified (see [`distribution.md`](distribution.md)); release signing remains separate. |
 
 ---
 
@@ -144,7 +144,7 @@ todo column will re-propose them, which is why they are listed here instead.
 | `#7` | official Python `mcp` SDK dispatching `tasks/*` or shipping the `io.modelcontextprotocol/tasks` extension receiver (see `validation/mcp_tasks_readiness.py`) |
 | `#9` | upstream publishing public LSM-MS2 inference weights |
 | `#10` | MassFlow shipping an equivalent mzML/MGF reader (analytical `main` `cd1bbc8` still drops MS1 and acquisition context; see `docs/massflow-interop.md`) |
-| `#19` | Owner interactive `mcp-publisher login github` / registry publication (PyPI 1.0.4 is published; no registry entry yet) |
+| `#19` | Owner interactive `mcp-publisher login github` / registry publication (the package is on PyPI; no registry entry yet) |
 
 ## Out of scope — preserved, closed as not planned
 
@@ -159,12 +159,12 @@ and what would have to change first.
 
 ## Version policy and maintenance-only transition
 
-The latest published release is `1.1.0` (tag `1.1.0` at commit
-`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, published to PyPI and GitHub
-Release on 2026-12-17). The prepared `1.2.0` release candidate adds the
+`1.1.0` (tag `1.1.0` at commit
+`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`) was published to PyPI and GitHub
+Release on 2026-12-17. `1.2.0` adds the
 owner-adopted signed embedding contract (#103) and cached/strict library
-validation receipts (#2); its metadata, changelog and upgrade notes are ready,
-but publication awaits explicit owner approval. The public MCP Registry
+validation receipts (#2). Publishing any version requires explicit owner
+approval. The public MCP Registry
 publication remains an owner interactive action
 ([`registry-publication-1.2.0.md`](registry-publication-1.2.0.md)).
 

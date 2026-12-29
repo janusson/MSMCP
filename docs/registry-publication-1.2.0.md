@@ -1,14 +1,13 @@
 # Official MCP Registry publication — MSMCP 1.2.0 candidate (owner action)
 
-**Status:** 1.2.0 release-candidate metadata is prepared locally on the
-candidate branch; it is **not** published to PyPI/GitHub and the public MCP
-Registry entry is still absent. Do not publish a manifest whose package version
+**Status (2026-12-28):** 1.2.0 metadata is integrated on `main`; it is **not**
+published to PyPI/GitHub and the public MCP Registry entry is still absent. Do not publish a manifest whose package version
 is not yet on PyPI. This document prepares the owner-side steps only; it
 requests, stores and uses no credentials.
 
 ## Prerequisites
 
-1. Approve, merge and tag the qualified 1.2.0 candidate, and publish it to PyPI
+1. Approve and tag the qualified 1.2.0 commit on `main`, and publish it to PyPI
    through the normal trusted-publishing workflow. Confirm `msmcp==1.2.0` is on
    PyPI, then check out the exact tag in a clean detached worktree (never an
    unrelated branch).

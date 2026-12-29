@@ -2,10 +2,10 @@
 
 ## Supported versions
 
-`1.0.4` is the current release on PyPI. `1.1.0` is the hardening release
-candidate in review; security fixes ship in a new release and earlier tags are
-not patched. If you are running from a source checkout, report against the commit
-you built from and say which one it is.
+Only the latest release on [PyPI](https://pypi.org/project/msmcp/) is supported.
+Security fixes ship in a new release and earlier tags are not patched. If you are
+running from a source checkout, report against the commit you built from and say
+which one it is.
 
 ## Reporting a vulnerability
 

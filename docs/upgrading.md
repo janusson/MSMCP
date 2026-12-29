@@ -16,8 +16,8 @@ the raw signed cosine in `[-1, 1]` under
 anti-correlation/divergence, not a mismatch verdict, and are never clamped or
 rescaled. Update any client that validates embedding scores as `[0, 1]` or
 treats all values as non-negative; clients that only rank by descending score
-continue to work. `compute_cosine` and `search_library` reports/provenance name
-the applicable contract. Classical and embedding scores are never mixed in one
+continue to work. `search_library` provenance names the applicable contract, and
+embedding reports state the signed range. Classical and embedding scores are never mixed in one
 ranking.
 
 ### Library validation receipts

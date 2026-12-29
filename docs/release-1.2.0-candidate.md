@@ -1,10 +1,12 @@
 # MSMCP 1.2.0 release candidate — qualification record
 
-Status: **release candidate prepared locally; not tagged, pushed, published or
-deployed.** Baseline is `origin/main` `ef7efd1952cda40be3345bb36221ffdc46c4992f`
-(`1.1.0` released at `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`). This branch is
-the smallest consolidation of the owner-approved post-1.1.0 dispositions; it
-does not adopt experimental work beyond the decisions recorded below.
+Status (2026-12-28): **integrated on `main`; not tagged, published or deployed.**
+The consolidation started from `ef7efd1952cda40be3345bb36221ffdc46c4992f`
+(`1.1.0` was released at `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`) and was
+merged as `f4a9c3b`. Later commits on `main` make invalid embedding scores fail
+closed in `compute_cosine` (#160), shorten the agent instructions (#161), update
+the locked `numcodecs` (#162) and correct stale release wording. No experimental
+work beyond the decisions recorded below is adopted.
 
 ## Scope of the candidate
 
@@ -64,8 +66,28 @@ approval.
 
 ## Verification summary
 
-See the final report for exact commands and outcomes; local gate results,
-package build/fresh-install checks, stdio end-to-end tool qualification, numerical
-spot checks and any unrun checks are recorded there. Local verification on this
-host is not hosted CI; no CI, tag, release, registry publication or deployment
-is triggered by this branch.
+Run on 2026-12-28 on Linux with Python 3.13.18 and the locked dependencies. The
+exact release commit, hosted CI runs and artifact hashes are recorded with the
+release decision, because this file is part of the source distribution.
+
+| Check | Result |
+|---|---|
+| `ruff format --check`, `ruff check`, `mypy`, `basedpyright` | clean |
+| `pytest` with the `dev` extra | 1,797 passed, 22 skipped |
+| `pytest tests/test_eval_notebook.py -m eval` | 1 passed |
+| Wheel and sdist, each installed in a clean environment | installed; `validation/installed_mcp_qualification.py` passed, 16 tools |
+
+### Skipped tests in the default run
+
+| Count | Reason | Coverage |
+|---|---|---|
+| 18 | `imaging` extra absent (imzML) | passed separately with the extra installed |
+| 1 | `chem` extra absent (RDKit SMILES) | passed separately with the extra installed |
+| 1 | SciPy absent (Spearman comparison against SciPy) | not run; SciPy is not a declared dependency |
+| 1 | Windows path semantics | not run; no Windows qualification is claimed |
+| 1 | File-mode refusal, bypassed when running as root | runs only for a non-root user |
+
+Hosted CI installs only the `dev` extra, so it skips the imaging, chemistry, SciPy
+and Windows tests too. The `ml` extra and real DreaMS or LSM-MS2 inference are not
+covered by any of these runs. Passing software tests is not analytical validation;
+see [`SCIENTIFIC_VALIDATION.md`](../SCIENTIFIC_VALIDATION.md).

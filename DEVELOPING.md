@@ -106,8 +106,9 @@ current SDK dispatch lacks Tasks; it does not mean MSMCP has implemented them.
 
 ## Distribution checks
 
-The `msmcp` package is published on PyPI (`1.1.0` is the latest published
-release; `1.2.0` is an unreleased local candidate). The tree carries
+The `msmcp` package is published on
+[PyPI](https://pypi.org/project/msmcp/#history), which is the authority for the
+latest published version. The tree carries
 `server.json` validated against the current MCP Registry schema, the PyPI
 README ownership token, hermetic distribution tests, upgrade notes
 ([`docs/upgrading.md`](docs/upgrading.md)) and tested air-gapped wheelhouse

@@ -3,9 +3,8 @@
 Date: 2026-12-18. Baseline: `origin/main`
 `ef7efd1952cda40be3345bb36221ffdc46c4992f` (published `1.1.0` plus the
 post-release evidence commit). Status: **owner selected cached receipt + optional
-strict preflight on 2026-12-18; implementation integrated into the local,
-unreleased `1.2.0` candidate (`release/final-consolidation-1.2.0`); not merged
-to `main` or published.**
+strict preflight on 2026-12-18; implementation integrated on `main` for
+`1.2.0`.**
 
 ## Objective and acceptance discrepancy
 
@@ -145,7 +144,6 @@ wires that candidate into `search_library` without merging to `main`:
   status remains truthful rather than turning a valid library into a dispatch
   failure.
 
-Integration is present only in the local `1.2.0` candidate branch; no merge to
-`main`, release or publication has occurred. The literal unconditional
+Integration is on `main` for `1.2.0`. The literal unconditional
 whole-library pre-dispatch criterion is not claimed for the default `cached`
 mode; it is provided by explicit `strict` mode and the discrepancy is explicit.
