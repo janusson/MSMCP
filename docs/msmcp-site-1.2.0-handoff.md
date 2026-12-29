@@ -20,7 +20,7 @@ edited, committed, deployed or published by this work.
   `1.1.0`) and `make check-links`. `npm audit` reports 3 moderate and 2 high
   advisories in the current tree. Hosted weekly-maintenance run `51848426204`
   did not start any step because the GitHub account was billing-locked; rerun
-  it after billing is restored rather than changing the workflow.
+  it once billing is in good standing rather than changing the workflow.
 
 ## Decision now
 

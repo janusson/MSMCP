@@ -23,10 +23,10 @@ The 1.2.0 consolidation and documentation corrections are on `main` through
 3. Do not include open dependency PR #165 in the release: its `pynumpress
    0.2.0` update conflicts with the qualified `pynumpress==0.1.5` contract
    (PR #163 was also closed unmerged).
-4. Push/open the fix branch as a PR only when authorized. After the GitHub
-   Actions billing lock is cleared, require hosted CI `gate` and `container` to
-   pass on the exact review head and on the exact `main` commit used for
-   release.
+4. Push/open the fix branch as a PR only when authorized. Require hosted CI
+   `gate` and `container` to pass on the exact review head and on the exact
+   `main` commit used for release; if the GitHub Actions billing lock recurs,
+   resolve it rather than disabling safeguards.
 
 ## Optional 1.2.0 release
 

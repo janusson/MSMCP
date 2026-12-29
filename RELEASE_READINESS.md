@@ -62,7 +62,7 @@ publication because this record is excluded from the sdist.
 | `validation/registry_manifest.py --official-validate` | `schema_valid: true`, no schema errors, README ownership token present, official validator `{"valid": true, "issues": []}` |
 | Real stdio MCP server | Fresh wheel entry point over stdio: protocol `2025-11-25`, server `1.2.0`, 16 tools; `compute_cosine` self-match under mock DreaMS/LSM-MS2 returned `**1.0000**` with the mock label; invalid peak returned structured `INVALID_PEAK`; unknown argument returned `UNKNOWN_ARGUMENT`; session survived |
 | Hosted CI on baseline `main` | Run `52425919851` on `dc91e64`: `gate` and `container` both success; PR #164 run `52424958322` also both success |
-| Hosted CI on candidate branch | Not run: branch is local and not pushed. `gate` and `container` must pass on the exact final merge/release commit after owner authorization and GitHub Actions billing restoration. |
+| Hosted CI on candidate branch | Not run: branch is local and not pushed. `gate` and `container` must pass on the exact final merge/release commit after owner authorization, with any GitHub Actions billing lock resolved. |
 | Container locally | Not run: local Docker daemon unavailable (`docker info` unavailable, no Docker socket). The hosted `container` job passed on `dc91e64`; it must rerun on the exact final release commit. |
 | Real DreaMS / LSM-MS2 inference | Not run: `dreams` and `torch` are not installed and LSM-MS2 weights are unavailable upstream. Test/doc/fixture values using the deterministic mock embedders are labelled `mock (dev/test-only, not a learned model)` and do not imply real-model validation. |
 
@@ -76,7 +76,7 @@ publication.**
    merge PR #165 as-is; it needs correction because `pynumpress 0.2.0` fails the
    qualified `pynumpress==0.1.5` contract.
 2. Require successful hosted `gate` and `container` jobs on the exact final
-   `main` release commit. Restore the GitHub Actions billing lock; do not
+   `main` release commit. Resolve any GitHub Actions billing lock; do not
    disable safeguards.
 3. After approval, tag/release/publish 1.2.0 from the exact approved commit via
    the trusted-publishing workflow; verify PyPI artifacts and rerun the installed
