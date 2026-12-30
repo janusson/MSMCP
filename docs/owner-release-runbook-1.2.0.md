@@ -4,6 +4,29 @@ This runbook covers the qualified 1.2.0 candidate. Nothing here authorizes a
 tag, package publication, Registry publication, or website deployment; each
 remains an explicit owner decision.
 
+## Existing tag conflict — resolve before publication
+
+As of 2026-12-30, an owner-created, unsigned annotated tag `1.2.0` (tag object
+`2d5ffc3609a216f7b590dc23f1221984cf7e5d17`) exists on `origin` at baseline
+`dc91e64452e6e1c7bb712e08b9ea25d9592f5326`, which does **not** contain the
+endpoint correction. Pushing it triggered Publish run
+[`52594704420`](https://github.com/janusson/MSMCP/actions/runs/52594704420):
+`gate and build` passed, and `upload to PyPI` is waiting for required owner
+approval on the protected `pypi` environment. PyPI and GitHub Releases still
+have no `1.2.0` release.
+
+**Do not approve that upload.** An owner must first decide how to handle the
+existing tag and pending run. Deleting or moving a remote tag is a destructive
+owner action; do not overwrite a tag from automation. Inspect with:
+
+```bash
+gh run view 52594704420 -R janusson/MSMCP
+gh api repos/janusson/MSMCP/actions/runs/52594704420/pending_deployments
+```
+
+Resolve or reject the pending deployment in the GitHub UI/API, then continue
+only with an approved tag naming the exact qualified release commit.
+
 ## Review and merge
 
 The 1.2.0 consolidation and documentation corrections are on `main` through
@@ -33,10 +56,12 @@ The 1.2.0 consolidation and documentation corrections are on `main` through
 Only after separately approving a release and confirming successful hosted CI
 on the exact release commit:
 
-1. From the approved `main` commit, prepare the version tag and release using
+1. Only after the existing tag conflict and pending run are resolved by the
+   owner, create the version tag on the exact approved `main` commit and use
    the repository's trusted-publishing workflow. Confirm the release commit
    contains `1.2.0` in `pyproject.toml`, `uv.lock`, `CITATION.cff`, and
-   `server.json`. Build and retain the sdist/wheel hashes.
+   `server.json`, and that the existing `1.2.0` tag does not point elsewhere.
+   Build and retain the sdist/wheel hashes.
 2. Verify the published package version and artifacts on PyPI. Install the
    published wheel in a clean Python 3.13+ environment and run the installed
    MCP qualification harnesses from a checkout of the exact release tag:
@@ -72,8 +97,8 @@ credentials; do not publish an OCI image.
 
 - Update the site only after the package is publicly released, following
   `docs/msmcp-site-1.2.0-handoff.md`; deployment remains a separate approval.
-  Keep the site's published `1.1.0` claims until the `1.2.0` tag exists and is
-  verified.
+  Keep the site's published `1.1.0` claims until the qualified `1.2.0` tag and
+  published artifacts are verified.
 - Reconcile issues #2 and #103 after publication (their implementation is in
   this candidate but they were not closed by the pre-release work). Keep
   scientific-validation issues #12, #17, #51 and #59 open while independent

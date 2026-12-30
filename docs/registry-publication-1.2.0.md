@@ -1,19 +1,25 @@
 # Official MCP Registry publication — MSMCP 1.2.0 candidate (owner action)
 
-**Status (2026-12-29):** 1.2.0 metadata is on `main` (`dc91e64`), and the
+**Status (2026-12-30):** 1.2.0 metadata is on `main` (`dc91e64`), and the
 embedding cosine endpoint round-off correction is prepared on the local
-`fix/compute-cosine-embedding-roundoff` branch for owner review. It is **not**
-tagged, published to PyPI/GitHub or registered, and the public MCP Registry
-entry is still absent. Do not publish a manifest whose package version is not
-yet on PyPI. This document prepares the owner-side steps only; it requests,
-stores and uses no credentials.
+`fix/compute-cosine-embedding-roundoff` branch for owner review. An
+owner-created, unsigned annotated tag `1.2.0` exists at baseline `dc91e64`
+(without the correction); its publish run `52594704420` passed `gate and
+build` and is waiting for required owner approval before upload. It is **not**
+published to PyPI/GitHub or registered, and the public MCP Registry entry is
+still absent. Do not approve that upload or publish a manifest whose package
+version is not yet on PyPI. This document prepares the owner-side steps only;
+it requests, stores and uses no credentials.
 
 ## Prerequisites
 
-1. Approve and tag the qualified 1.2.0 commit on `main`, and publish it to PyPI
-   through the normal trusted-publishing workflow. Confirm `msmcp==1.2.0` is on
-   PyPI, then check out the exact tag in a clean detached worktree (never an
-   unrelated branch).
+1. Resolve the existing `1.2.0` tag and pending publish run by explicit owner
+   decision; do not overwrite or reuse the tag for a different commit. After
+   the qualified correction is integrated, approve and tag the exact qualified
+   1.2.0 commit on `main`, and publish it to PyPI through the normal
+   trusted-publishing workflow. Confirm `msmcp==1.2.0` is on PyPI, then check
+   out the exact qualified tag in a clean detached worktree (never an unrelated
+   branch).
 2. Validate the released manifest (the version in `server.json` must equal the
    published PyPI version and the tag):
 

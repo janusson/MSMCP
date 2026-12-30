@@ -1,18 +1,24 @@
 # MSMCP 1.2.0 release candidate — qualification record
 
-Status (2026-12-29): **candidate on `main`; endpoint correction prepared on a
-local branch; not tagged, published or deployed.** The consolidation started
-from `ef7efd1952cda40be3345bb36221ffdc46c4992f` (`1.1.0` was released at
-`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`) and was merged as `f4a9c3b`.
+Status (2026-12-30): **baseline metadata on `main`; endpoint correction
+prepared on a local branch; publication on hold.** An owner-created, unsigned
+annotated tag `1.2.0` (tag object
+`2d5ffc3609a216f7b590dc23f1221984cf7e5d17`) points to baseline `dc91e64` and
+therefore does **not** contain the endpoint correction; the tag-triggered
+publish run `52594704420` passed `gate and build` and is waiting for required
+owner approval before PyPI upload. PyPI and GitHub Releases still have no
+`1.2.0` release, and the 1.2.0 Registry entry is absent. The consolidation
+started from `ef7efd1952cda40be3345bb36221ffdc46c4992f` (`1.1.0` was released
+at `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`) and was merged as `f4a9c3b`.
 Later commits on `main` make invalid embedding scores fail closed in
 `compute_cosine` (#160), shorten the agent instructions (#161), update the
 locked `numcodecs` (#162) and correct stale release wording (#164 at
 `dc91e64452e6e1c7bb712e08b9ea25d9592f5326`). The signed-embedding endpoint
 round-off correction is prepared on `fix/compute-cosine-embedding-roundoff`
 (code commit `9e31b9d020aa9cd6fea96cf7522ed8858109da21`, replayed onto
-`dc91e64`); it is not merged to `main` or published. Open dependency PR #165 is
-not part of the candidate. No experimental work beyond the decisions recorded
-below is adopted.
+`dc91e64`); it is not merged to `main`, tagged or published. Open dependency
+PR #165 is not part of the candidate. No experimental work beyond the
+decisions recorded below is adopted.
 
 ## Scope of the candidate
 

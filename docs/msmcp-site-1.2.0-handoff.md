@@ -26,15 +26,18 @@ edited, committed, deployed or published by this work.
 
 **No site change is required before MSMCP 1.2.0 is published.** The site's
 source-of-truth rule is the latest publicly verified release. Keep the current
-`1.1.0` public claims and install pins until the owner-approved tag exists,
-PyPI serves `msmcp==1.2.0`, and the published artifacts are verified.
+`1.1.0` public claims and install pins until the owner resolves the existing
+`1.2.0` tag conflict (the current tag at `dc91e64` omits the endpoint
+correction and is unpublished), PyPI serves `msmcp==1.2.0`, and the published
+artifacts are verified.
 
 ## Follow-up after owner-approved 1.2.0 publication
 
 1. Pin the **actually published** `1.2.0` tag/commit/date in
    `src/data/msmcp.mjs` (`RELEASE`), obtained from the published tag (for
    example `git ls-remote --tags` and the tag commit), never from a local
-   branch. Update `PINNED_PACKAGE`, commands and links derived from `RELEASE`.
+   branch or an unpublished/replaced tag. Update `PINNED_PACKAGE`, commands and
+   links derived from `RELEASE`.
 2. Update scoring documentation and tool text:
    - embedding scoring (`dreams`, `lsm-ms2`) reports the raw signed cosine in
      `[-1, 1]` under `msmcp.search.similarity.embedding.signed.v1`; negative
