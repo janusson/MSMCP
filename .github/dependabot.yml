@@ -19,6 +19,13 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
+    ignore:
+      # pynumpress 0.2.0 is rejected by MSMCP's qualified-version contract in
+      # src/msmcp/mzml.py and causes the numpress/mzML suite to fail. Ignore
+      # only that demonstrated-incompatible release; later versions remain
+      # eligible for evaluation.
+      - dependency-name: "pynumpress"
+        versions: ["0.2.0"]
     groups:
       # One pull request for the routine bumps keeps the review queue short;
       # a major version change still arrives on its own.
