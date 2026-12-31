@@ -8,23 +8,25 @@ version: 1.0.0
 # Quality gate
 
 Run this before declaring any task complete. All Python targets go through
-`uv`; the project declares Python 3.13 in `pyproject.toml`.
+`uv`; `.python-version` selects 3.13 and `pyproject.toml` requires 3.13 or newer.
 
 ## Commands
 
 | Purpose | Command |
 |---|---|
-| Sync deps | `make install` (`uv sync --extra dev`) |
+| Sync deps | `make install` (`uv sync --extra dev --locked`) |
 | Auto-format | `make format` (`ruff format .` then `ruff check --fix .`) |
 | Full static gate | `make lint` |
 | Unit tests | `make test` |
 | Notebook eval | `make eval` |
 | Scientific validation (opt-in) | `make validate-similarity` (needs an external dataset + `matchms`) |
-| Everything | `make all` |
+| Formatting and repository export in addition to the gate | `make all` (writes files) |
 
 `make lint` runs, in order: `ruff format --check .`, `ruff check .`, `uv run
-mypy`, `uv run basedpyright`. Run it exactly as CI does rather than invoking
-the tools individually, so a green local run means a green CI run.
+mypy`, `uv run basedpyright`. The [Makefile](../../Makefile) and
+[CI workflow](../../.github/workflows/ci.yml) define the commands. Record local and
+hosted results separately. See [gate side effects](../../DEVELOPING.md#gate-and-pushing)
+before syncing or regenerating evidence.
 
 ## What the gate enforces
 
@@ -71,7 +73,7 @@ the tools individually, so a green local run means a green CI run.
 
 ## Checklist
 
-- [ ] `make test` passes (or the specific new test does).
+- [ ] Behavioural changes have tests. Run the focused tests first.
 - [ ] `make lint` passes with no new suppressions.
-- [ ] Behavioural changes have tests.
-- [ ] If the notebook changed, `make eval` passes.
+- [ ] `make test` passes.
+- [ ] `make eval` passes. Report any missing steps and the reason.
