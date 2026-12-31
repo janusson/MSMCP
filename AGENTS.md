@@ -106,3 +106,13 @@ spots.
 ## Skills
 - `skills/` holds agent playbooks for this project, version-controlled with the code.
 - See `skills/README.md` for the layout and the conventions.
+
+## Local-first qualification and CI
+
+- Run the documented local tests and checks before integration; hosted CI mirrors them and does not replace local verification.
+- Qualification evidence must be tied to the exact candidate commit and the relevant dependency/build versions. Report local verification as local; a missing, skipped or incomplete run is not a pass.
+- This is a public repository: eligible free automatic GitHub Actions CI on standard hosted runners is retained for push and pull requests. Do not add paid or larger runners.
+- The GitHub Actions additional spending budget is $0. Do not enable paid features or dispatch hosted workflows without explicit owner authorization.
+- The automatic `ci.yml` workflow remains enabled; its `gate` check is required by the `main` ruleset and must not be bypassed or weakened. `publish.yml` remains tag/manual with `cancel-in-progress: false` and its existing safeguards.
+- Workflows keep `concurrency` configured. Build, test and check workflows cancel superseded runs (`cancel-in-progress: true`); release, publish and production-deploy workflows keep `cancel-in-progress: false` and their existing serialization and approval safeguards.
+- Never weaken tests, tolerances, scientific-validation requirements, branch protections, rulesets or release safeguards to reduce CI usage.
