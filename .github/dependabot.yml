@@ -20,12 +20,14 @@ updates:
     commit-message:
       prefix: "deps"
     ignore:
-      # pynumpress 0.2.0 is rejected by MSMCP's qualified-version contract in
-      # src/msmcp/mzml.py and causes the numpress/mzML suite to fail. Ignore
-      # only that demonstrated-incompatible release; later versions remain
-      # eligible for evaluation.
+      # MSMCP decodes MS-Numpress only with the qualified pynumpress 0.1.5
+      # (src/msmcp/mzml.py rejects every other version; see
+      # docs/numpress-qualification.md). Routine version updates must stay on
+      # the qualified release. Moving the pin requires a fresh qualification
+      # and widening this range. Dependabot alerts are unaffected by this
+      # version-update rule.
       - dependency-name: "pynumpress"
-        versions: ["0.2.0"]
+        versions: [">0.1.5"]
     groups:
       # One pull request for the routine bumps keeps the review queue short;
       # a major version change still arrives on its own.
