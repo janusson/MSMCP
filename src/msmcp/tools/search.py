@@ -1221,7 +1221,7 @@ def _run_scan(request: SearchRequest) -> SearchOutcome:
                     if batch_scores is not None
                     else scorer.score(exp_peaks, spec["peaks"])
                 )
-                validate_similarity_score(score, scoring_method)
+                score = validate_similarity_score(score, scoring_method)
                 top_hits.add(
                     {
                         "id": spec["id"],

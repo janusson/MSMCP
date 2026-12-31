@@ -453,10 +453,34 @@ class TestComputeCosineEmbeddings:
         assert "**0.0000**" in out
 
     @pytest.mark.parametrize(
+        ("method", "peaks"),
+        [
+            ("dreams", [[100.0, 13.7], [117.3, 27.4]]),
+            ("lsm-ms2", [[100.0, 13.7], [117.3, 27.4]]),
+            ("lsm-ms2", [[100.0, 8.0], [117.3, 21.4]]),
+        ],
+    )
+    def test_mock_backend_identical_spectrum_scores_one(
+        self,
+        sim_tools: dict[str, Callable[..., str]],
+        method: str,
+        peaks: list[list[float]],
+    ) -> None:
+        """A valid self-match must not fail the signed contract guard on roundoff."""
+        out = sim_tools["compute_cosine"](
+            query_peaks=peaks,
+            reference_peaks=peaks,
+            scoring_method=method,
+        )
+        assert "**1.0000**" in out
+        assert "mock (dev/test-only, not a learned model)" in out
+
+    @pytest.mark.parametrize(
         "bad_vector",
         [
             np.array([math.nan, 0.0]),
             np.array([math.inf, 0.0]),
+            np.array([-math.inf, 0.0]),
         ],
     )
     def test_non_finite_embedding_score_fails_closed(
@@ -484,6 +508,51 @@ class TestComputeCosineEmbeddings:
                 reference_peaks=[[100.0, 1.0]],
                 scoring_method="dreams",
             )
+
+    @pytest.mark.parametrize(
+        ("method", "embedder_name"),
+        [("dreams", "DreaMS"), ("lsm-ms2", "LSM-MS2")],
+    )
+    @pytest.mark.parametrize(
+        ("reference_vector", "expected_score"),
+        [
+            (np.ones(3, dtype=np.float64), "1.0000"),
+            (-np.ones(3, dtype=np.float64), "-1.0000"),
+        ],
+    )
+    def test_unit_cosine_roundoff_stays_within_contract(
+        self,
+        sim_tools: dict[str, Callable[..., str]],
+        monkeypatch: pytest.MonkeyPatch,
+        method: str,
+        embedder_name: str,
+        reference_vector: np.ndarray,
+        expected_score: str,
+    ) -> None:
+        """Valid self/opposite matches must not fail the [-1, 1] guard on roundoff."""
+        from msmcp.tools import similarity as similarity_module
+
+        class FixedEmbedder:
+            name = embedder_name
+            backend_label = "test stub"
+            embedding_dim = 3
+
+            def embed_spectrum(self, peaks: np.ndarray) -> np.ndarray:
+                return (
+                    reference_vector
+                    if float(peaks[0, 0]) == 200.0
+                    else np.ones(3, dtype=np.float64)
+                )
+
+        monkeypatch.setattr(
+            similarity_module, "get_embedder", lambda method: FixedEmbedder()
+        )
+        out = sim_tools["compute_cosine"](
+            query_peaks=[[100.0, 1.0]],
+            reference_peaks=[[200.0, 1.0]],
+            scoring_method=method,
+        )
+        assert f"Cosine Similarity ({embedder_name}): **{expected_score}**" in out
 
     def test_partial_overlap_scores_between_zero_and_one(
         self, sim_tools: dict[str, Callable[..., str]]

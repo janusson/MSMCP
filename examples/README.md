@@ -13,7 +13,7 @@ All workflows in `reproducible_workflows.py` are **software mechanics demonstrat
 ## Requirements and compatibility
 
 - **Python:** `>= 3.13`
-- **Package compatibility:** **`msmcp>=1.1.0,<2`** (core dependencies only — no optional `imaging`, `chem`, `ml`, or plotting dependencies are required; the 1.2.0 candidate remains backward compatible).
+- **Package compatibility:** **`msmcp>=1.1.0,<2`** (core dependencies only — no optional `imaging`, `chem`, `ml`, or plotting dependencies are required; the 1.2.1 candidate remains backward compatible).
 
 Run from a source checkout:
 

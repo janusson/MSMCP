@@ -1,7 +1,7 @@
 # MCP tool error contract (v1.1.0)
 
-This document defines the machine-readable error contract introduced for the
-`1.1.0` candidate hardening pass. It applies to every exposed MCP tool and is
+This document defines the machine-readable error contract introduced in the
+released `1.1.0` hardening pass. It applies to every exposed MCP tool and is
 enforced at the server boundary by `src/msmcp/server.py` and
 `src/msmcp/protocol.py`.
 

@@ -18,10 +18,16 @@ record, not a scientific claim.
 > `RELEASE_READINESS.md`; interactive owner registry publication steps are in
 > `docs/registry-publication-1.1.0.md`.
 >
-> **Candidate update (2026-12-28).** `1.2.0` is integrated on `main`, with
-> package, `uv.lock`, `CITATION.cff` and `server.json` metadata at `1.2.0` and
-> registry steps in `docs/registry-publication-1.2.0.md`. On that date it was
-> neither published nor registered, and `1.1.0` was the latest published release.
+> **Candidate update (2026-12-31).** `1.2.1` is the corrective release
+> candidate on `fix/compute-cosine-embedding-roundoff` (based on `dc91e64`),
+> with package, `uv.lock`, `CITATION.cff` and `server.json` metadata at
+> `1.2.1` and registry steps in
+> `docs/registry-publication-1.2.1.md`. It includes the `1.2.0` candidate
+> changes plus the embedding cosine endpoint round-off correction. `1.2.0`
+> was not published: the Publish run `52594704420` on tag `1.2.0` at
+> `dc91e64` was cancelled before upload, and publication was withheld by
+> owner decision. The existing `1.2.0` tag is preserved unchanged and must
+> not be modified or published. `1.1.0` remains the latest published release.
 
 ## Verified published state (1.0.4, released tree)
 
@@ -121,9 +127,9 @@ The only remaining #19 publication step is the **official MCP Registry
 publication**, which requires owner interactive GitHub device-flow
 authorization. The exact procedure and post-publish verification commands are
 in [`deployment-handoff-issue19.md`](deployment-handoff-issue19.md) and the
-current `1.2.0` candidate procedure is in
-[`registry-publication-1.2.0.md`](registry-publication-1.2.0.md). No
+current `1.2.1` candidate procedure is in
+[`registry-publication-1.2.1.md`](registry-publication-1.2.1.md). No
 credentials were requested or persisted, no `gh` OAuth token was used as a
 registry token, no new tag/PyPI upload was made, and OCI publication remains
-deferred. The `1.2.0` manifest must not be published until `msmcp==1.2.0` exists on PyPI from an approved, tagged release.
+deferred. The `1.2.1` manifest must not be published until `msmcp==1.2.1` exists on PyPI from an approved, tagged release.
 Do not publish a manifest whose package version is absent from PyPI.

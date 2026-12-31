@@ -4,7 +4,7 @@ Date: 2026-12-18. Baseline: `origin/main`
 `ef7efd1952cda40be3345bb36221ffdc46c4992f` (published `1.1.0` plus the
 post-release evidence commit). Status: **owner selected cached receipt + optional
 strict preflight on 2026-12-18; implementation integrated on `main` for
-`1.2.0`.**
+`1.2.1` (`1.2.0` was withheld and is superseded).**
 
 ## Objective and acceptance discrepancy
 
@@ -116,8 +116,8 @@ removes repeated cold parses only when content and parser identity match.
 
 ## Implemented candidate policy (owner decision 2026-12-18)
 
-The owner selected **cached receipt + optional strict preflight**. This branch
-wires that candidate into `search_library` without merging to `main`:
+The owner selected **cached receipt + optional strict preflight**. The
+integrated 1.2.1 implementation wires that policy into `search_library`:
 
 - `MSMCP_LIBRARY_VALIDATION_MODE=cached` (default): compute the current content
   identity and reuse a matching receipt when present. On a cache miss, preserve
@@ -144,6 +144,6 @@ wires that candidate into `search_library` without merging to `main`:
   status remains truthful rather than turning a valid library into a dispatch
   failure.
 
-Integration is on `main` for `1.2.0`. The literal unconditional
+Integration is on `main` for the `1.2.1` corrective release (`1.2.0` was withheld and is superseded). The literal unconditional
 whole-library pre-dispatch criterion is not claimed for the default `cached`
 mode; it is provided by explicit `strict` mode and the discrepancy is explicit.

@@ -183,6 +183,29 @@ class TestContract:
             assert result == pytest.approx(1.0, abs=1e-12)
 
     @pytest.mark.parametrize("method", EMBEDDING_SCORER_METHODS)
+    def test_embedding_negative_cosine_roundoff_stays_in_range(
+        self, method: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A valid anti-parallel pair must not produce a score below -1."""
+        vector = np.ones(3, dtype=np.float64)
+
+        class OppositeEmbedder:
+            def embed_spectrum(self, peaks: np.ndarray) -> np.ndarray:
+                return vector if float(peaks[0, 0]) == 100.0 else -vector
+
+        resolved = get_scorer(method)
+        monkeypatch.setattr(resolved, "_embedder", OppositeEmbedder())
+        query = [(100.0, 1.0)]
+        reference = [(200.0, 1.0)]
+        results = [
+            resolved.score(query, reference),
+            *resolved.score_many(query, [reference]),
+        ]
+        for result in results:
+            assert -1.0 <= result <= 1.0
+            assert result == pytest.approx(-1.0, abs=1e-12)
+
+    @pytest.mark.parametrize("method", EMBEDDING_SCORER_METHODS)
     def test_embedding_orthogonal_vectors_are_not_negative(
         self, method: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:

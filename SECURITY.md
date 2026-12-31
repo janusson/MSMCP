@@ -49,7 +49,7 @@ boundary that confines them — not a network listener, because there is none.
 - **Report rendering** — file-derived text (compound names, formulae, paths,
   digests) that reaches a report an LLM host reads and can inject Markdown
   structure or instructions into it. The dedicated escaping layer for this text,
-  `msmcp.reporting`, is on `main` and not yet in a release; `1.0.2` does not
+  `msmcp.reporting`, ships in the `1.0.3` and later tags; `1.0.2` does not
   contain it.
 - **Protocol error contract** — a failed tool call must not echo raw caller
   values, filesystem paths, tracebacks or implementation exception text;

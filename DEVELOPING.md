@@ -113,7 +113,7 @@ latest published version. The tree carries
 README ownership token, hermetic distribution tests, upgrade notes
 ([`docs/upgrading.md`](docs/upgrading.md)) and tested air-gapped wheelhouse
 instructions. See [`docs/distribution.md`](docs/distribution.md) and
-[`docs/registry-publication-1.2.0.md`](docs/registry-publication-1.2.0.md).
+[`docs/registry-publication-1.2.1.md`](docs/registry-publication-1.2.1.md).
 
 The root `Dockerfile` remains an optional local packaging starting point, not a
 published artifact or registry entry; it uses `uv sync --frozen` against

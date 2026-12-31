@@ -261,18 +261,28 @@ def _unit_embedding(vector: np.ndarray) -> np.ndarray | None:
 
 
 def _unit_vector_cosine(a: np.ndarray, b: np.ndarray) -> float:
-    """Use the stable cosine identity near 1, the dot product near 0."""
+    """Use the stable cosine identity near ±1, the dot product near 0."""
     cosine = float(np.dot(a, b))
-    if cosine <= 0.5:
-        return cosine
-    # For nearly identical vectors, 1 - ||a-b||²/2 avoids a spurious
-    # float32/float64 cosine greater than 1 without clamping a bad score.
-    difference = a - b
-    return float(1.0 - 0.5 * np.dot(difference, difference))
+    if cosine > 0.5:
+        # For nearly identical vectors, 1 - ||a-b||²/2 avoids a spurious
+        # float32/float64 cosine greater than 1 without clamping a bad score.
+        difference = a - b
+        return float(1.0 - 0.5 * np.dot(difference, difference))
+    if cosine < -0.5:
+        # Symmetrically, -1 + ||a+b||²/2 keeps near-opposite vectors within
+        # [-1, 1] instead of producing -1.0000000000000002.
+        total = a + b
+        return float(-1.0 + 0.5 * np.dot(total, total))
+    return cosine
 
 
-def _vector_cosine(a: np.ndarray, b: np.ndarray) -> float:
-    """Raw cosine similarity between two embedding vectors (signed or non-negative)."""
+def embedding_cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
+    """Raw signed cosine similarity between two embedding vectors.
+
+    Both vectors are normalised in float64 and scored with the stable cosine
+    helper so round-off cannot move a valid score outside [-1, 1].  A zero
+    vector scores 0.0.
+    """
     unit_a = _unit_embedding(a)
     unit_b = _unit_embedding(b)
     if unit_a is None or unit_b is None:
@@ -317,7 +327,7 @@ class EmbeddingScorer(SpectrumScorer):
         reference_vector = self._embed(reference)
         if query_vector is None or reference_vector is None:
             return 0.0
-        return _vector_cosine(query_vector, reference_vector)
+        return embedding_cosine_similarity(query_vector, reference_vector)
 
     def score_many(
         self,
@@ -363,6 +373,9 @@ CLASSICAL_SIMILARITY_CONTRACT: Final = "msmcp.search.similarity.v1"
 SIGNED_EMBEDDING_CONTRACT: Final = "msmcp.search.similarity.embedding.signed.v1"
 """Versioned result contract for embedding cosine similarity (finite ``[-1, 1]``)."""
 
+_EMBEDDING_ENDPOINT_TOLERANCE: Final = 1e-12
+"""Largest endpoint overshoot accepted as float round-off for embedding scores."""
+
 
 def similarity_contract_for(scoring_method: str) -> str:
     """Return the versioned result contract id for *scoring_method*.
@@ -380,17 +393,32 @@ def similarity_contract_for(scoring_method: str) -> str:
     raise ValueError(f"Unknown scoring method {scoring_method!r}")
 
 
-def validate_similarity_score(score: float, scoring_method: str) -> None:
-    """Fail closed when a scorer returns a non-finite or out-of-contract score."""
+def validate_similarity_score(score: float, scoring_method: str) -> float:
+    """Validate and return a score inside the method's contract interval.
+
+    Non-finite values and genuinely out-of-range scores fail closed. For
+    embedding methods only, an overshoot within
+    ``_EMBEDDING_ENDPOINT_TOLERANCE`` of -1 or +1 is floating-point round-off
+    and is snapped to that endpoint; the returned score is finite and inside
+    ``[-1, 1]``. Classical validation remains exact in ``[0, 1]``.
+    """
     low, high = (
         (-1.0, 1.0) if scoring_method in EMBEDDING_SCORER_METHODS else (0.0, 1.0)
     )
-    if not math.isfinite(score) or not low <= score <= high:
-        raise MsmcpError(
-            f"{scoring_method} scorer returned invalid similarity score "
-            f"{score!r}; expected a finite value in [{low:g}, {high:g}]. "
-            "Check the scoring backend and input spectra before retrying."
-        )
+    value = float(score)
+    if math.isfinite(value):
+        if low <= value <= high:
+            return value
+        if scoring_method in EMBEDDING_SCORER_METHODS:
+            if low - _EMBEDDING_ENDPOINT_TOLERANCE <= value < low:
+                return low
+            if high < value <= high + _EMBEDDING_ENDPOINT_TOLERANCE:
+                return high
+    raise MsmcpError(
+        f"{scoring_method} scorer returned invalid similarity score "
+        f"{value!r}; expected a finite value in [{low:g}, {high:g}]. "
+        "Check the scoring backend and input spectra before retrying."
+    )
 
 
 def get_scorer(
@@ -428,6 +456,7 @@ __all__ = [
     "EmbeddingScorer",
     "PeakList",
     "SpectrumScorer",
+    "embedding_cosine_similarity",
     "get_scorer",
     "similarity_contract_for",
     "validate_similarity_score",
