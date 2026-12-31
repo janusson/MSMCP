@@ -3,7 +3,12 @@
 MSMCP targets Python `3.13+` and keeps the core install offline. This page
 covers behaviour changes users and MCP hosts need when upgrading.
 
-## 1.1.0 → 1.2.0
+## 1.1.0 → 1.2.1
+
+`1.2.1` is the corrective release. `1.2.0` was prepared and tagged at `dc91e64`
+but its publication was withheld and is superseded by `1.2.1`; no `1.2.0`
+release exists on PyPI or GitHub. `1.2.1` includes the `1.2.0` candidate changes
+plus the embedding cosine endpoint correction described below.
 
 ### Score contract for embedding methods
 
@@ -13,15 +18,15 @@ score in `[0, 1]`, ranks candidates, and is not a probability.
 Embedding-scored results (`scoring_method="dreams"` or `"lsm-ms2"`) now report
 the raw signed cosine in `[-1, 1]` under
 `msmcp.search.similarity.embedding.signed.v1`. Negative scores mean
-anti-correlation/divergence, not a mismatch verdict, and are never clamped or
-rescaled. Update any client that validates embedding scores as `[0, 1]` or
-treats all values as non-negative; clients that only rank by descending score
-continue to work. `search_library` provenance names the applicable contract, and
-embedding reports state the signed range. A float64 round-off overshoot within
-`1e-12` of `-1` or `+1` is snapped to that endpoint rather than rejected;
-non-finite and genuinely out-of-range scores still fail closed, and classical
-`[0, 1]` validation is unchanged. Classical and embedding scores are never
-mixed in one ranking.
+anti-correlation/divergence, not a mismatch verdict, and are never semantically
+clamped or rescaled. Update any client that validates embedding scores as
+`[0, 1]` or treats all values as non-negative; clients that only rank by
+descending score continue to work. `search_library` provenance names the
+applicable contract, and embedding reports state the signed range. A float64
+round-off overshoot within `1e-12` of `-1` or `+1` is snapped to that endpoint
+rather than rejected; non-finite and genuinely out-of-range scores still fail
+closed, and classical `[0, 1]` validation is unchanged. Classical and embedding
+scores are never mixed in one ranking.
 
 ### Library validation receipts
 
@@ -61,14 +66,14 @@ offline use. The latest published release is `msmcp==1.1.0`:
 uvx --python 3.13 --from msmcp==1.1.0 msmcp
 ```
 
-`1.2.0` is not yet on PyPI while it is a release candidate. To try this
+`1.2.1` is not yet on PyPI while it is a release candidate. To try this
 checkout, build a wheel and install that artifact (or use the checkout
 environment directly):
 
 ```bash
 uv build --wheel
-uvx --python 3.13 --from ./dist/msmcp-1.2.0-py3-none-any.whl msmcp
+uvx --python 3.13 --from ./dist/msmcp-1.2.1-py3-none-any.whl msmcp
 ```
 
-Once `1.2.0` is published, install or pin it with
-`uvx --python 3.13 --from msmcp==1.2.0 msmcp`.
+Once `1.2.1` is published, install or pin it with
+`uvx --python 3.13 --from msmcp==1.2.1 msmcp`.

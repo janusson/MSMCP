@@ -7,7 +7,38 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-31
+
+### Fixed
+
+- **Embedding cosine endpoint round-off.** Valid embedding self-matches (`+1`)
+  and anti-parallel pairs (`-1`) could compute as `±1.0000000000000002` and be
+  rejected by the signed-contract guard as `EXECUTION_FAILED`. The shared
+  embedding cosine now uses the stable unit-vector identity at both endpoints,
+  and score validation snaps only float64 round-off within `1e-12` of `-1` or
+  `+1`. Non-finite and genuinely out-of-range scores still fail closed, and
+  classical `[0, 1]` validation is unchanged.
+
+### Release note
+
+- `1.2.0` was prepared and tagged at `dc91e64` but its publication was withheld
+  and is superseded by `1.2.1`; no `1.2.0` release exists on PyPI or GitHub.
+  `1.2.1` includes the `1.2.0` candidate changes plus this endpoint correction.
+
+### Documentation
+
+- Added the `1.2.1` release candidate record, owner runbook, Registry
+  publication and site handoff documents; preserved the `1.2.0` documents as
+  historical withheld/superseded records. Documented the Dependabot limitation
+  that a version `ignore` for `pynumpress` above the qualified `0.1.5` also
+  filters security-update candidate versions while Dependabot alerts remain
+  visible; a future qualified version requires manual configuration and fresh
+  qualification.
+
 ## [1.2.0]
+
+> **Not published.** The `1.2.0` tag at `dc91e64` omits the embedding cosine
+> endpoint correction; publication was withheld and `1.2.1` supersedes it.
 
 ### Changed
 
@@ -26,9 +57,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   never clamped or rescaled. Classical similarity retains
   `msmcp.search.similarity.v1` in `[0, 1]`. `search_library` provenance names
   the applicable contract, and embedding reports state the signed range;
-  non-finite or genuinely out-of-range scores fail closed, while only float64
-  round-off within `1e-12` of `-1` or `+1` is snapped to the endpoint (see
-  Fixed). See `VALIDATION_SIGNED_EMBEDDING_103.md` and
+  non-finite or out-of-range scores fail closed. See
+  `VALIDATION_SIGNED_EMBEDDING_103.md` and
   `docs/science/similarity-contracts-103.md`.
 
 ### Added
@@ -52,13 +82,6 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
-- **Embedding cosine endpoint round-off.** Valid embedding self-matches (`+1`)
-  and anti-parallel pairs (`-1`) could compute as `±1.0000000000000002` and be
-  rejected by the signed-contract guard as `EXECUTION_FAILED`. The shared
-  embedding cosine now uses the stable unit-vector identity at both endpoints,
-  and score validation snaps only float64 round-off within `1e-12` of `-1` or
-  `+1`. Non-finite and genuinely out-of-range scores still fail closed, and
-  classical `[0, 1]` validation is unchanged.
 - Library pre-dispatch validation now runs in a worker thread so full strict
   parsing and content hashing do not block the event loop; validation receipt
   cache write failures (for example an unwritable cache path or read-only

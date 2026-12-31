@@ -30,7 +30,7 @@ uncertainty bounds and claim vocabulary) and to clarify version compatibility
 and structural evidence binding. Its own revision notes keep adoption **on
 HOLD**, and it remains a standalone contract/schema/checker with no MSMCP
 producer, consumer or tool integration; the 10k-line contract surface is not
-required for the 1.2.0 maintenance candidate.
+required for the 1.2.1 maintenance candidate.
 
 Earlier independent review of the stacked experiment (on top of that contract)
 also confirmed that production adoption is not justified yet:

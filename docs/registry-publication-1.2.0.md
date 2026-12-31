@@ -1,5 +1,10 @@
 # Official MCP Registry publication — MSMCP 1.2.0 candidate (owner action)
 
+> **Historical record — withheld, superseded.** `1.2.0` was never published and
+> is superseded by `1.2.1`. Use
+> [`registry-publication-1.2.1.md`](registry-publication-1.2.1.md) for the
+> active registry publication procedure; do not publish a `1.2.0` manifest.
+
 **Status (2026-12-30):** 1.2.0 metadata is on `main` (`dc91e64`), and the
 embedding cosine endpoint round-off correction is prepared on the local
 `fix/compute-cosine-embedding-roundoff` branch for owner review. An

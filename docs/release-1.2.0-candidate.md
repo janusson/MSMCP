@@ -1,5 +1,13 @@
 # MSMCP 1.2.0 release candidate — qualification record
 
+> **Historical record — withheld, superseded by 1.2.1.** The `1.2.0` tag at
+> `dc91e64` was never published (Publish run `52594704420` was cancelled before
+> the PyPI upload). Owner decision withheld `1.2.0` publication; the corrective
+> release candidate is `1.2.1`
+> ([`release-1.2.1-candidate.md`](release-1.2.1-candidate.md)). The evidence
+> below is preserved as the withheld `1.2.0` candidate record and is not a
+> publication claim.
+
 Status (2026-12-30): **baseline metadata on `main`; endpoint correction
 prepared on a local branch; publication on hold.** An owner-created, unsigned
 annotated tag `1.2.0` (tag object

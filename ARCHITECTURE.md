@@ -9,12 +9,12 @@ tag `1.1.0` at commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`). It integrates
 the qualified v1.1 scope plus the protocol/security/distribution hardening
 pass. The `1.0.0` acceptance criteria are met below. The validated MCP Registry
 manifest is in the released tree; the public registry entry awaits owner
-interactive publication. Version `1.2.0` adds the owner-adopted signed embedding
+interactive publication. Version `1.2.1` (corrective release; `1.2.0` was withheld and is superseded) adds the owner-adopted signed embedding
 score contract (#103), cached/strict library-validation receipts (#2) and
 concise documentation; see
-[`docs/release-1.2.0-candidate.md`](docs/release-1.2.0-candidate.md). See
+[`docs/release-1.2.1-candidate.md`](docs/release-1.2.1-candidate.md). See
 [`docs/distribution.md`](docs/distribution.md),
-[`docs/registry-publication-1.2.0.md`](docs/registry-publication-1.2.0.md) and
+[`docs/registry-publication-1.2.1.md`](docs/registry-publication-1.2.1.md) and
 `RELEASE_READINESS.md`. `v1.1` criteria are at the end of this document, and
 its narrative — why the milestone exists and what is deliberately excluded — is
 in [`docs/roadmap.md`](docs/roadmap.md). The project is now maintained
@@ -615,7 +615,7 @@ about making comparability **visible**, never about asserting it.
       `106e5ca19fdd5b8113d0cf520ba449e78888e803`; `1.1.0`, commit
       `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, all published on PyPI and
       GitHub Release). The 1.1.0 release is the final planned feature release;
-      the repository is in maintenance-only mode, and 1.2.0 carries the
+      the repository is in maintenance-only mode, and 1.2.1 carries the
       owner-adopted contract/library-validation changes.
       The `CHANGELOG`'s `[1.0.0]` section stays byte-identical to tag `1.0.0`;
       new work sits under a new version heading.

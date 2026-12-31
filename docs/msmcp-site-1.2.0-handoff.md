@@ -1,5 +1,10 @@
 # msmcp-site synchronization handoff — MSMCP 1.2.0
 
+> **Historical record — withheld, superseded.** `1.2.0` was never published and
+> is superseded by `1.2.1`. Use
+> [`msmcp-site-1.2.1-handoff.md`](msmcp-site-1.2.1-handoff.md) for the active
+> site synchronization handoff.
+
 Prepared 2026-12-29 for the separate `msmcp-site` repository. No site file was
 edited, committed, deployed or published by this work.
 

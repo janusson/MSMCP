@@ -1,19 +1,139 @@
 # MSMCP release readiness
 
-## MSMCP 1.2.0 release candidate — qualified locally; NOT YET PUBLISHED (revised 2026-12-30)
+## MSMCP 1.2.1 corrective release candidate — qualified locally; NOT YET PUBLISHED (2026-12-31)
 
-**Status: HOLD for publication; GO for owner review/merge once the existing tag
-conflict is resolved by the owner.**
+**Status: GO for owner review/merge after hosted `gate` and `container` pass;
+HOLD for publication, tag creation and Registry/site updates pending explicit
+owner authorization.** `1.2.0` publication was withheld: its tag `1.2.0`
+(object `2d5ffc3609a216f7b590dc23f1221984cf7e5d17`, commit `dc91e64`) omits the
+endpoint correction and is preserved unchanged, never to be moved or deleted.
+Publish run `52594704420` passed `gate and build` and completed **cancelled**
+without uploading to PyPI; no pending deployment remains. No `1.2.0` release
+exists on PyPI, GitHub Releases, the MCP Registry or the site; `1.1.0` remains
+published (tag `1.1.0` at `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, 2026-12-17).
+
+### Candidate identity
+
+| Item | Value |
+|---|---|
+| Repository | `janusson/MSMCP` |
+| Latest published release | `1.1.0` (GitHub Release and PyPI, 2026-12-17); public MCP Registry entry still absent |
+| Baseline `main` / `origin/main` | `dc91e64452e6e1c7bb712e08b9ea25d9592f5326` |
+| Preserved public tag `1.2.0` | tag object `2d5ffc3609a216f7b590dc23f1221984cf7e5d17` at `dc91e64`; unchanged, unpublished, superseded |
+| Corrective branch | `fix/compute-cosine-embedding-roundoff` (based on `dc91e64`) |
+| Code-fix commit | `9e31b9d020aa9cd6fea96cf7522ed8858109da21` (stable cosine endpoints at `+1`/`-1`) |
+| Preserved dependency candidate | `deps/pr165-pynumpress-015` at `fbc0155af615a96ae6e5c593c3f95f522858d83b`; PR #165 must not be merged as currently constituted |
+| Package version | `1.2.1` in `pyproject.toml`, `uv.lock`, `CITATION.cff`, `server.json`, `CHANGELOG.md` |
+| Python requirement | `>=3.13` |
+| Advertised tools | 16 |
+| Excluded from candidate | Open dependency PR #165 (`pynumpress 0.2.0` vs qualified `0.1.5`); website maintenance |
+
+### Defect corrected and reproduction on tag `1.2.0`
+
+On the `1.2.0` tag (temporary extraction, `MSMCP_EMBEDDING_BACKEND=mock`), with
+unit-normalised mock embeddings the raw dot product could round outside
+`[-1, 1]`. Observed failures: `dreams` identical peaks
+`[[100.0, 13.7], [117.3, 27.4]]` → `invalid similarity score 1.0000000000000002`;
+`lsm-ms2` identical peaks `[[100.0, 8.0], [117.3, 21.4]]` →
+`1.0000000000000002`; a controlled anti-parallel embedder stub with
+`dot(u, -u) == -1.0000000000000002` → invalid score for both `dreams` and
+`lsm-ms2`. The correction (`src/msmcp/models/scoring.py`) uses the stable
+unit-vector identity near both `+1` and `-1` and snaps only float64 round-off
+within `1e-12` of a signed endpoint; non-finite and genuinely out-of-range
+scores still raise, and classical `[0, 1]` validation remains exact. Both
+similarity/search callers assign the snapped score. `tests/test_similarity.py`
+covers both endpoints (`dreams` and `lsm-ms2`), identical embeddings, ordinary
+valid scores, materially invalid scores, non-finite results and classical
+scoring. These are software endpoint checks, not real-model validation.
+
+### Requalification evidence (2026-12-31; macOS arm64, Python 3.13.18, `uv` 0.13.12, locked `dev` extras)
+
+| Check | Verified result |
+|---|---|
+| `uv lock --check --offline` | resolved 116 packages cleanly (version synchronized) |
+| `make lint` | passed: `ruff format --check .` (209 files), `ruff check .`, `mypy` (no issues, 132 source files), `basedpyright` (0 errors/warnings/notes) |
+| `make test` | **1831 passed, 21 skipped, 1 deselected** (skips: 18 imaging extra absent, 1 RDKit/chem extra absent, 1 SciPy absent, 1 Windows path semantics) |
+| `make eval` | passed: notebook 121 passed, 0 failed, 1 expected optional real-DreaMS skip; pytest eval 1 passed, 1 deselected |
+| `make validate-similarity` | clean skip, rc=0: `MSMCP_VALIDATION_DATA` unset, nothing downloaded; not scientific validation |
+| `tests/test_similarity.py` focused | 85 passed |
+| Clean package build | deterministic, rebuilt twice byte-identically: `msmcp-1.2.1-py3-none-any.whl` (229,225 bytes, SHA-256 `9f6b0194b855648760ce89203b4be6c8b330f82a31ccaa1747eb1d317a45ea3b`) and `msmcp-1.2.1.tar.gz` (1,380,856 bytes, SHA-256 `fe51305a62675f4772a4162988f416a2a242115d445163510a9bf1e5e97b4d15`) |
+| Artifact metadata | wheel: `Version: 1.2.1`, `License-Expression: MIT`, `Requires-Python: >=3.13`, extras `chem/dev/imaging/ml/numpress/test`, `pynumpress==0.1.5`, entry point `msmcp = msmcp.server:main`, `dist-info/licenses/LICENSE`; sdist includes `server.json`, 42 `docs/` entries, excludes `RELEASE_READINESS.md` |
+| Clean wheel install | fresh Python 3.13.18 venv: `importlib.metadata.version('msmcp') == '1.2.1'`, `bin/msmcp` present |
+| Clean sdist install | fresh Python 3.13.18 venv built and installed: version `1.2.1`, `bin/msmcp` present |
+| `validation/installed_mcp_qualification.py` | rc=0 against fresh wheel **and** fresh sdist installs; server version `1.2.1`, 16 tools, structured error recovery |
+| `validation/release_qualification_client.py` | rc=0 against fresh wheel **and** fresh sdist installs; protocol `2025-11-25`, version `1.2.1`, all 16 schemas reject unknown arguments, bounded error codes, search/lifecycle/chromatogram/QC/comparability passed |
+| `validation/registry_manifest.py --official-validate` | rc=0: `schema_valid: true`, no schema errors, README ownership token present, official validator `{"valid": true, "issues": []}` |
+| Hosted CI on candidate branch | Not run yet: branch not pushed until integration PR. `gate` and `container` must pass on the exact PR head and final `main` commit. |
+| Container locally | Not run: no local Docker daemon. Hosted `container` must run on the final release commit. |
+| Real DreaMS / LSM-MS2 inference | Not run: not installed / weights unavailable upstream; mock and controlled-stub results do not imply real-model validation |
+
+### Dependency guard — Dependabot limitation
+
+PR #165 was observed installing `pynumpress 0.2.0` instead of the qualified
+`pynumpress==0.1.5`, producing 282 failures reporting
+`MissingNumpressDependencyError`. The version guard in `src/msmcp/mzml.py` is
+not weakened. The preserved candidate `deps/pr165-pynumpress-015` at `fbc0155`
+adds a Dependabot version `ignore` for `pynumpress` above `0.1.5`. Recorded
+limitation: in `dependabot-core`, a version `ignore` also filters security-update
+candidate versions; Dependabot alerts remain independent and visible, but a
+future qualified `pynumpress` version above `0.1.5` requires fresh qualification
+and a manual configuration update. Dependency upgrades and website maintenance
+remain separate from this corrective release.
+
+### Disposition and minimum owner actions
+
+Disposition: **GO for owner review/merge after hosted `gate` and `container`
+pass; HOLD for publication.**
+
+1. Owner reviews and merges the `1.2.1` integration PR after hosted `gate` and
+   `container` pass on the exact head; verify the resulting `main` commit.
+2. Owner creates **new** tag `1.2.1` on that `main` commit; never modify, move or
+   delete tag `1.2.0`.
+3. Owner approves publication via the trusted-publishing workflow (protected
+   `pypi` environment). Do not rerun `52594704420` or publish `1.2.0`.
+4. Verify PyPI and GitHub Release `1.2.1` metadata, files and hashes; clean-install
+   `msmcp==1.2.1` from PyPI and rerun the installed/Registry harnesses from the
+   exact tag.
+5. Owner-interactive MCP Registry publication only after PyPI `1.2.1` exists
+   (`docs/registry-publication-1.2.1.md`), then site sync
+   (`docs/msmcp-site-1.2.1-handoff.md`). No OCI image.
+6. Handle PR #165 and any other dependency upgrades separately; do not merge PR
+   #165 as currently constituted. Keep scientific-validation issues #12, #17,
+   #51, #59 open while independent evidence is missing; #7, #9, #10 remain
+   upstream blockers; update #19 to separate completed distribution work from
+   outstanding publication/Registry requirements.
+
+### Remaining scientific limits
+
+The signed embedding contract is a score-domain/presentation contract, not a
+scientific validation of embedding quality. Real DreaMS/LSM-MS2 inference
+qualification is still missing on this host. Production search
+significance/p-values/q-values/FDR remain disabled;
+classical/embedding comparisons remain uncalibrated similarity rankings, not
+identifications or probabilities. No new scientific validation was claimed or
+performed in this requalification.
+
+---
+
+## Historical record: MSMCP 1.2.0 release candidate — WITHHELD and SUPERSEDED by 1.2.1 (revised 2026-12-30)
+
+> The section below is the historical 1.2.0 candidate designation. `1.2.0`
+> publication was withheld and is superseded by `1.2.1`; the `1.2.0` tag at
+> `dc91e64` is preserved unchanged. See the `1.2.1` section above for the current
+> candidate, artifact hashes and owner actions.
+
+**Status: HOLD for publication; GO for owner review/merge. The existing tag
+conflict remains an owner-resolved publication blocker.**
 This record covers the unreleased 1.2.0 release candidate on the local
 `fix/compute-cosine-embedding-roundoff` branch, which has not been pushed,
 published, registered or deployed. An owner-created, unsigned annotated tag
 `1.2.0` (tag object `2d5ffc3609a216f7b590dc23f1221984cf7e5d17`) exists on
 `origin` at baseline `dc91e64`, which does **not** contain the endpoint
 correction. Its tag push triggered Publish run `52594704420`: `gate and build`
-passed and `upload to PyPI` is waiting for required owner approval on the
-protected `pypi` environment. Do not approve that upload; resolve the tag and
-pending run only by explicit owner decision, never by overwriting or deleting a
-tag from automation. MSMCP 1.1.0 remains the latest published release on PyPI
+passed, but the run completed as **cancelled** on 2026-12-30 without uploading
+to PyPI. No pending deployment remains. Resolve the existing tag only by
+explicit owner decision, never by overwriting or deleting a tag from automation.
+MSMCP 1.1.0 remains the latest published release on PyPI
 and GitHub Release (tag `1.1.0` at
 `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, published 2026-12-17); PyPI has no
 `1.2.0` release and the public MCP Registry entry is still absent. No new
@@ -31,7 +151,7 @@ reconciles release documentation.
 | Consolidation provenance | PR #159 merged at `f4a9c3b`; PR #160 fail-closed scoring guard at `f947f9e`; PR #161 docs at `46bfc09`; PR #162 `uv.lock` numcodecs bump at `71bba48`; PR #164 release-wording corrections at `dc91e64` |
 | Candidate branch | `fix/compute-cosine-embedding-roundoff` (local; based on `dc91e64`; not pushed) |
 | Candidate code commit | `9e31b9d020aa9cd6fea96cf7522ed8858109da21` (replayed from `a7c9203`; documentation follow-up on the same branch does not change package code but changes sdist bytes — rebuild artifacts from the final branch tip) |
-| Existing remote tag conflict | Tag `1.2.0` (object `2d5ffc3609a216f7b590dc23f1221984cf7e5d17`) at baseline `dc91e64` (without endpoint correction), created 2026-12-29; no GitHub Release or PyPI 1.2.0; Publish run `52594704420` waiting for owner approval of `upload to PyPI` |
+| Existing remote tag conflict | Tag `1.2.0` (object `2d5ffc3609a216f7b590dc23f1221984cf7e5d17`) at baseline `dc91e64` (without endpoint correction), created 2026-12-29; no GitHub Release or PyPI 1.2.0; Publish run `52594704420` completed cancelled on 2026-12-30 without upload and has no pending deployment |
 | Package version | `1.2.0` in `pyproject.toml`, `uv.lock`, `CITATION.cff`, `server.json` |
 | Python requirement | `>=3.13` |
 | Advertised tools | 16 |
@@ -53,7 +173,7 @@ out-of-range scores, and leaves classical `[0, 1]` scoring/validation
 unchanged. Regression tests were verified to fail on `71bba48` and pass with
 the fix.
 
-### Requalification evidence (2026-12-29; docs recheck 2026-12-30, local host, final candidate tree)
+### Requalification evidence (2026-12-30; final local candidate worktree)
 
 Environment: macOS arm64, Python 3.13.18, `uv` 0.13.12, locked `dev` extras
 (`uv sync --extra dev --locked`). Artifact hashes and build/install results
@@ -65,26 +185,27 @@ publication because this record is excluded from the sdist.
 | `make lint` | Passed: ruff format/check, mypy, basedpyright clean |
 | `make test` | 1829 passed, 21 skipped, 1 deselected (expected optional imaging/RDKit/SciPy/Windows skips) |
 | `make eval` | PASSED: notebook report 121 passed, 0 failed, 1 expected optional real-DreaMS skip |
-| Clean package build | Deterministic `msmcp-1.2.0-py3-none-any.whl` (229,224 bytes, SHA-256 `ea2d89678d1d5c084253564a3a73c34fe1f7b50387446e1d06b9771b489fef76`) and `msmcp-1.2.0.tar.gz` (1,377,980 bytes, SHA-256 `a5023ff5374394b202245a1e8669bd4b0cb799644f38bd3e11907336e581c67e`), rebuilt twice byte-identically |
-| Installed wheel metadata | Fresh Python 3.13.18 venv installed from the built wheel; `Version: 1.2.0`, `License-Expression: MIT`, `Requires-Python: >=3.13` |
+| Clean package build | Deterministic `msmcp-1.2.0-py3-none-any.whl` (229,224 bytes, SHA-256 `ea2d89678d1d5c084253564a3a73c34fe1f7b50387446e1d06b9771b489fef76`) and `msmcp-1.2.0.tar.gz` (1,377,987 bytes, SHA-256 `ef8b9decc903b641648016354936a70b71152a7ea6138834717191277ef3bc16`), rebuilt twice byte-identically after the runbook status correction |
+| Installed wheel and sdist metadata | Fresh Python 3.13.18 venvs installed from the final artifacts; `Version: 1.2.0`, `License-Expression: MIT`, `Requires-Python: >=3.13`; wheel entry point `msmcp = msmcp.server:main`, license at `msmcp-1.2.0.dist-info/licenses/LICENSE`, sdist exclusions and embedded `server.json` verified |
 | `validation/installed_mcp_qualification.py` | rc=0 against fresh wheel and fresh sdist installs; server version `1.2.0`, 16 tools, structured error recovery, `session_survived_errors=true` |
-| `validation/release_qualification_client.py` | rc=0 against the fresh wheel install; all 16 tool schemas reject unknown arguments, bounded error codes, real library search, reference lifecycle, chromatogram/QC/comparability outputs passed |
+| `validation/release_qualification_client.py` | rc=0 against fresh wheel and sdist installs; all 16 tool schemas reject unknown arguments, bounded error codes, real library search, reference lifecycle, chromatogram/QC/comparability outputs passed |
 | `validation/registry_manifest.py --official-validate` | `schema_valid: true`, no schema errors, README ownership token present, official validator `{"valid": true, "issues": []}` |
-| Real stdio MCP server | Fresh wheel entry point over stdio: protocol `2025-11-25`, server `1.2.0`, 16 tools; `compute_cosine` self-match under mock DreaMS/LSM-MS2 returned `**1.0000**` with the mock label; invalid peak returned structured `INVALID_PEAK`; unknown argument returned `UNKNOWN_ARGUMENT`; session survived |
+| Real stdio MCP server | Fresh wheel entry point over stdio: protocol `2025-11-25`, server `1.2.0`, 16 tools; original self-match `[[100.0, 13.7], [117.3, 27.4]]` under mock DreaMS/LSM-MS2 returned `**1.0000**` with the mock label. A separate, explicitly labelled controlled embedder stub returned `**-1.0000**` for anti-parallel vectors under both methods; this is software endpoint evidence, not scientific model validation. Invalid peak returned structured `INVALID_PEAK`; unknown argument returned `UNKNOWN_ARGUMENT`; subsequent `ping` succeeded |
 | Hosted CI on baseline `main` | Run `52425919851` on `dc91e64`: `gate` and `container` both success; PR #164 run `52424958322` also both success |
-| Hosted Publish run on existing tag `1.2.0` | Run `52594704420` on tag at `dc91e64`: `gate and build` success; `upload to PyPI` waiting for required reviewer approval. This tag omits the endpoint correction; do not approve. |
+| Hosted Publish run on existing tag `1.2.0` | Run `52594704420` on tag at `dc91e64`: `gate and build` success; run completed cancelled on 2026-12-30 without upload; no pending deployment. This tag omits the endpoint correction and must not be published. |
 | Hosted CI on candidate branch | Not run: branch is local and not pushed. `gate` and `container` must pass on the exact final merge/release commit after owner authorization, with any GitHub Actions billing lock resolved. |
 | Container locally | Not run: local Docker daemon unavailable (`docker info` unavailable, no Docker socket). The hosted `container` job passed on `dc91e64`; it must rerun on the exact final release commit. |
 | Real DreaMS / LSM-MS2 inference | Not run: `dreams` and `torch` are not installed and LSM-MS2 weights are unavailable upstream. Test/doc/fixture values using the deterministic mock embedders are labelled `mock (dev/test-only, not a learned model)` and do not imply real-model validation. |
 
 ### Disposition and minimum owner actions
 
-Disposition: **HOLD for publication; GO for owner review/merge after the
-existing tag conflict is resolved.**
+Disposition: **HOLD for publication; GO for owner review/merge. Resolve the
+existing tag conflict before any publication.**
 
-1. Do not approve the waiting `upload to PyPI` in run `52594704420`. The owner
-   must resolve the existing unsigned tag `1.2.0` at `dc91e64` and the pending
-   run by explicit decision; do not overwrite or delete a tag from automation.
+1. The owner must resolve the existing unsigned tag `1.2.0` at `dc91e64` by
+   explicit decision before publication; do not overwrite or delete a tag from
+   automation. Run `52594704420` completed cancelled without uploading and has
+   no deployment left to approve or reject.
 2. Review the local endpoint-fix branch (`9e31b9d`, replayed onto `dc91e64`,
    plus documentation follow-ups); push/open a PR or merge only under explicit
    owner authorization. Do not merge PR #165 as-is; it needs correction because

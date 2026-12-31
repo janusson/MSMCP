@@ -510,6 +510,10 @@ class TestComputeCosineEmbeddings:
             )
 
     @pytest.mark.parametrize(
+        ("method", "embedder_name"),
+        [("dreams", "DreaMS"), ("lsm-ms2", "LSM-MS2")],
+    )
+    @pytest.mark.parametrize(
         ("reference_vector", "expected_score"),
         [
             (np.ones(3, dtype=np.float64), "1.0000"),
@@ -520,6 +524,8 @@ class TestComputeCosineEmbeddings:
         self,
         sim_tools: dict[str, Callable[..., str]],
         monkeypatch: pytest.MonkeyPatch,
+        method: str,
+        embedder_name: str,
         reference_vector: np.ndarray,
         expected_score: str,
     ) -> None:
@@ -527,7 +533,7 @@ class TestComputeCosineEmbeddings:
         from msmcp.tools import similarity as similarity_module
 
         class FixedEmbedder:
-            name = "DreaMS"
+            name = embedder_name
             backend_label = "test stub"
             embedding_dim = 3
 
@@ -544,9 +550,9 @@ class TestComputeCosineEmbeddings:
         out = sim_tools["compute_cosine"](
             query_peaks=[[100.0, 1.0]],
             reference_peaks=[[200.0, 1.0]],
-            scoring_method="dreams",
+            scoring_method=method,
         )
-        assert f"Cosine Similarity (DreaMS): **{expected_score}**" in out
+        assert f"Cosine Similarity ({embedder_name}): **{expected_score}**" in out
 
     def test_partial_overlap_scores_between_zero_and_one(
         self, sim_tools: dict[str, Callable[..., str]]

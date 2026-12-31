@@ -1,8 +1,13 @@
 # Owner runbook — MSMCP 1.2.0
 
-This runbook covers the qualified 1.2.0 candidate. Nothing here authorizes a
-tag, package publication, Registry publication, or website deployment; each
-remains an explicit owner decision.
+> **Historical record — withheld, superseded.** Publication of `1.2.0` was
+> withheld by owner decision and the corrective release is `1.2.1`. Use
+> [`owner-release-runbook-1.2.1.md`](owner-release-runbook-1.2.1.md) for the
+> active release procedure. Do not publish the `1.2.0` tag at `dc91e64`.
+
+This runbook covers the locally qualified 1.2.0 candidate. Nothing here
+authorizes a tag, package publication, Registry publication, or website
+deployment; each remains an explicit owner decision.
 
 ## Existing tag conflict — resolve before publication
 
@@ -11,21 +16,21 @@ As of 2026-12-30, an owner-created, unsigned annotated tag `1.2.0` (tag object
 `dc91e64452e6e1c7bb712e08b9ea25d9592f5326`, which does **not** contain the
 endpoint correction. Pushing it triggered Publish run
 [`52594704420`](https://github.com/janusson/MSMCP/actions/runs/52594704420):
-`gate and build` passed, and `upload to PyPI` is waiting for required owner
-approval on the protected `pypi` environment. PyPI and GitHub Releases still
-have no `1.2.0` release.
+`gate and build` passed, but the run completed as **cancelled** on 2026-12-30
+without uploading to PyPI. No pending deployment remains; PyPI and GitHub
+Releases still have no `1.2.0` release.
 
-**Do not approve that upload.** An owner must first decide how to handle the
-existing tag and pending run. Deleting or moving a remote tag is a destructive
-owner action; do not overwrite a tag from automation. Inspect with:
+**Publication remains on HOLD.** An owner must decide how to handle the existing
+tag before publication. Deleting or moving a remote tag is a destructive owner
+action; do not overwrite a tag from automation. Inspect with:
 
 ```bash
 gh run view 52594704420 -R janusson/MSMCP
 gh api repos/janusson/MSMCP/actions/runs/52594704420/pending_deployments
 ```
 
-Resolve or reject the pending deployment in the GitHub UI/API, then continue
-only with an approved tag naming the exact qualified release commit.
+Confirm the cancelled run and pending-deployment state, then continue only with
+an approved tag naming the exact qualified release commit.
 
 ## Review and merge
 
@@ -56,8 +61,8 @@ The 1.2.0 consolidation and documentation corrections are on `main` through
 Only after separately approving a release and confirming successful hosted CI
 on the exact release commit:
 
-1. Only after the existing tag conflict and pending run are resolved by the
-   owner, create the version tag on the exact approved `main` commit and use
+1. Only after the existing tag conflict is resolved by the owner, create the
+   version tag on the exact approved `main` commit and use
    the repository's trusted-publishing workflow. Confirm the release commit
    contains `1.2.0` in `pyproject.toml`, `uv.lock`, `CITATION.cff`, and
    `server.json`, and that the existing `1.2.0` tag does not point elsewhere.

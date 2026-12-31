@@ -11,7 +11,7 @@ results, and keep large spectra on the server instead of in the conversation.
 [![Python 3.13+](https://img.shields.io/badge/python-3.13+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Status.** This documentation describes version `1.2.0`. Published releases are
+**Status.** This documentation describes version `1.2.1`. Published releases are
 listed on [PyPI](https://pypi.org/project/msmcp/#history), and
 [`CHANGELOG.md`](CHANGELOG.md) records what each version changed. MSMCP is in
 maintenance-only mode:
@@ -76,7 +76,7 @@ Standard MCP stdio servers can likewise launch `msmcp` directly (or
 `uv run msmcp` from a source checkout). Offline installations, optional extras,
 the hardened local `Dockerfile` (optional, not published) and the MCP Registry
 handoff are in [`docs/distribution.md`](docs/distribution.md) and
-[`docs/registry-publication-1.2.0.md`](docs/registry-publication-1.2.0.md).
+[`docs/registry-publication-1.2.1.md`](docs/registry-publication-1.2.1.md).
 
 ## Try the worked example
 
@@ -277,8 +277,8 @@ To report a vulnerability, use GitHub private vulnerability reporting (see
 - Analytical Data Exchange adoption is deferred; use existing MCP responses and
   straightforward JSON (`docs/science/analytical-data-exchange-152-deferral.md`).
 - The public MCP Registry entry awaits owner interactive publication; the
-  `1.2.0` manifest steps are in
-  [`docs/registry-publication-1.2.0.md`](docs/registry-publication-1.2.0.md).
+  `1.2.1` manifest steps are in
+  [`docs/registry-publication-1.2.1.md`](docs/registry-publication-1.2.1.md).
 
 See [`ARCHITECTURE.md`](ARCHITECTURE.md) for scope and acceptance criteria,
 [`docs/evidence-and-interpretation.md`](docs/evidence-and-interpretation.md)
