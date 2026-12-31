@@ -22,11 +22,11 @@ published (tag `1.1.0` at `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, 2026-12-17
 | Preserved public tag `1.2.0` | tag object `2d5ffc3609a216f7b590dc23f1221984cf7e5d17` at `dc91e64`; unchanged, unpublished, superseded |
 | Corrective branch | `fix/compute-cosine-embedding-roundoff` (based on `dc91e64`) |
 | Code-fix commit | `9e31b9d020aa9cd6fea96cf7522ed8858109da21` (stable cosine endpoints at `+1`/`-1`) |
-| Preserved dependency candidate | `deps/pr165-pynumpress-015` at `fbc0155af615a96ae6e5c593c3f95f522858d83b`; PR #165 must not be merged as currently constituted |
+| Dependency candidate | `deps/pr165-pynumpress-015` at `fbc0155af615a96ae6e5c593c3f95f522858d83b`; merged via PR #165 at `af0f2b0` with the qualified `pynumpress==0.1.5` pin retained |
 | Package version | `1.2.1` in `pyproject.toml`, `uv.lock`, `CITATION.cff`, `server.json`, `CHANGELOG.md` |
 | Python requirement | `>=3.13` |
 | Advertised tools | 16 |
-| Excluded from candidate | Open dependency PR #165 (`pynumpress 0.2.0` vs qualified `0.1.5`); website maintenance |
+| Excluded from candidate | Website maintenance (dependency PR #165 merged separately at `af0f2b0` after restoring the qualified `pynumpress==0.1.5` pin) |
 
 ### Defect corrected and reproduction on tag `1.2.0`
 
@@ -69,11 +69,13 @@ scoring. These are software endpoint checks, not real-model validation.
 
 ### Dependency guard — Dependabot limitation
 
-PR #165 was observed installing `pynumpress 0.2.0` instead of the qualified
-`pynumpress==0.1.5`, producing 282 failures reporting
-`MissingNumpressDependencyError`. The version guard in `src/msmcp/mzml.py` is
-not weakened. The preserved candidate `deps/pr165-pynumpress-015` at `fbc0155`
-adds a Dependabot version `ignore` for `pynumpress` above `0.1.5`. Recorded
+PR #165 was initially observed installing `pynumpress 0.2.0` instead of the
+qualified `pynumpress==0.1.5`, producing 282 failures reporting
+`MissingNumpressDependencyError`. The version guard in `src/msmcp/mzml.py` was
+not weakened. The candidate branch `deps/pr165-pynumpress-015` at `fbc0155`
+restored the qualified pin and added a Dependabot version `ignore` for
+`pynumpress` above `0.1.5`; PR #165 was merged at `af0f2b0` with those fixes.
+Recorded
 limitation: in `dependabot-core`, a version `ignore` also filters security-update
 candidate versions; Dependabot alerts remain independent and visible, but a
 future qualified `pynumpress` version above `0.1.5` requires fresh qualification
@@ -97,8 +99,9 @@ pass; HOLD for publication.**
 5. Owner-interactive MCP Registry publication only after PyPI `1.2.1` exists
    (`docs/registry-publication-1.2.1.md`), then site sync
    (`docs/msmcp-site-1.2.1-handoff.md`). No OCI image.
-6. Handle PR #165 and any other dependency upgrades separately; do not merge PR
-   #165 as currently constituted. Keep scientific-validation issues #12, #17,
+6. PR #165 was merged at `af0f2b0` after restoring the qualified
+   `pynumpress==0.1.5` pin and adding the Dependabot `ignore` rule; handle any
+   other dependency upgrades separately. Keep scientific-validation issues #12, #17,
    #51, #59 open while independent evidence is missing; #7, #9, #10 remain
    upstream blockers; update #19 to separate completed distribution work from
    outstanding publication/Registry requirements.

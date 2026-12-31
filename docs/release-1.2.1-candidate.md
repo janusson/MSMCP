@@ -17,9 +17,10 @@ The consolidation started from `ef7efd1952cda40be3345bb36221ffdc46c4992f` and
 was merged as `f4a9c3b`. Later commits on `main` make invalid embedding scores
 fail closed in `compute_cosine` (#160), shorten the agent instructions (#161),
 update the locked `numcodecs` (#162) and correct stale release wording (#164 at
-`dc91e64452e6e1c7bb712e08b9ea25d9592f5326`). The endpoint correction is
-on `fix/compute-cosine-embedding-roundoff`; it is not merged to `main`, tagged
-or published. Open dependency PR #165 is not part of this candidate.
+`dc91e64452e6e1c7bb712e08b9ea25d9592f5326`). The endpoint correction was
+merged via PR #166 at `c85962c`; it is not tagged or published. Dependency PR
+#165 was merged separately at `af0f2b0` with the qualified `pynumpress==0.1.5`
+pin retained.
 
 ## Scope of the candidate
 
@@ -84,13 +85,13 @@ or published. Open dependency PR #165 is not part of this candidate.
 
 ## Dependency guard — Dependabot limitation
 
-PR #165 was observed installing `pynumpress 0.2.0` instead of the qualified
-`pynumpress==0.1.5`; the resulting test run had 282 failures reporting
-`MissingNumpressDependencyError`. The version guard in `src/msmcp/mzml.py` is
-not weakened, and PR #165 must not be merged as currently constituted. The
-preserved candidate branch `deps/pr165-pynumpress-015` at
-`fbc0155af615a96ae6e5c593c3f95f522858d83b` adds a Dependabot version `ignore`
-rule for `pynumpress` above `0.1.5`. Limitation recorded: in `dependabot-core`,
+PR #165 was initially observed installing `pynumpress 0.2.0` instead of the
+qualified `pynumpress==0.1.5`; the resulting test run had 282 failures reporting
+`MissingNumpressDependencyError`. The version guard in `src/msmcp/mzml.py` was
+not weakened. The candidate branch `deps/pr165-pynumpress-015` at
+`fbc0155af615a96ae6e5c593c3f95f522858d83b` restored the qualified pin and added
+a Dependabot version `ignore` rule for `pynumpress` above `0.1.5`; PR #165 was
+merged at `af0f2b0` with those fixes. Limitation recorded: in `dependabot-core`,
 an explicit version `ignore` also filters security-update candidate versions.
 Dependabot alerts remain independent and visible, but a future qualified
 `pynumpress` version above `0.1.5` requires fresh qualification and a manual
