@@ -7,6 +7,9 @@ layer rules and the acceptance criteria, see
 [ARCHITECTURE.md](ARCHITECTURE.md); for the plan of record, see
 [docs/roadmap.md](docs/roadmap.md).
 
+For agent workflows start with [AGENTS.md](AGENTS.md) and the
+[task catalog](skills/CATALOG.md).
+
 ## Spectral foundation models
 
 `src/msmcp/models/embeddings.py` defines a single adapter contract:
@@ -251,7 +254,7 @@ checkout with its own environment.
   active environment from another checkout and import the wrong `msmcp`:
 
   ```
-  uv sync --extra dev --offline
+  uv sync --extra dev --locked --offline
   ```
 
 - Confirm the import resolves to this worktree, not another checkout:
@@ -293,9 +296,12 @@ behind a target.
 
 - Gate: `make lint` -> `make test` -> `make eval`, mirrored by
   `.github/workflows/ci.yml`. `make test` is the fast unit loop; `make eval`
-  runs the evaluation notebook end to end and is the slow one. `make all` chains
-  the whole pipeline, and `make format` is the one that writes. Full detail is in
-  `README.md`.
+  runs the notebook and writes fixtures and a report under
+  `notebooks/.eval_artifacts/`. Preserve any required evidence before rerunning it.
+  The [Makefile](Makefile) defines the commands. Each gate target depends on a locked
+  development sync. Check an existing environment with `uv sync --extra dev --locked --check`.
+  `make all` also formats files and packs the repository with Repomix. Avoid it for
+  verification. See the [gate playbook](skills/quality-gate/SKILL.md) for details.
 - `make validate-similarity` is the **opt-in** scientific validation (it needs
   an external MassBank dataset via `MSMCP_VALIDATION_DATA` and supplies `matchms`
   for that one command). It is deliberately **not** part of the gate, keeps both
