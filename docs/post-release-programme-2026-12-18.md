@@ -6,15 +6,20 @@ commit `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`; programme baseline
 work is merged into `main`, no package/tag/registry publication occurred, and
 production scoring/significance/default contracts are unchanged.
 
-**Status update (2026-12-31).** The owner-approved workstreams #2
+**Status update (reconciled 2027-01-01).** The owner-approved workstreams #2
 (cached + optional strict library validation) and #103 (raw signed embedding
 contract) and the disposition/evidence records were consolidated and merged to
 `main` for the `1.2.0` candidate (PR #159 at `f4a9c3b`, followed by #160,
 #161, #162 and #164 at `dc91e64`). `1.2.0` publication was withheld; the
 corrective release `1.2.1`, which also fixes embedding cosine endpoint
-round-off, is on `fix/compute-cosine-embedding-roundoff` (see
-[`release-1.2.1-candidate.md`](release-1.2.1-candidate.md)). The
-experimental branches and draft PRs remain preserved; the published `1.1.0`
+round-off, is merged on `main` through verified baseline `34fa38e` (PR #166
+`c85962c`, PR #165 `af0f2b0`, PR #169 `34fa38e`; hosted CI run `53034324785`
+passed `gate` and `container` on that baseline), followed by a docs-only
+reconciliation commit that must pass hosted CI on final `main` before tagging.
+It is NOT yet tagged or published (see
+[`release-1.2.1-candidate.md`](release-1.2.1-candidate.md)). PyPI and GitHub
+Releases remain at `1.1.0` and the public MCP Registry entry remains absent.
+The experimental branches and draft PRs remain preserved; the published `1.1.0`
 baseline is unchanged. Statements below that describe #154/#157 as draft
 reflect the 2026-12-18 programme state before consolidation.
 
@@ -44,7 +49,7 @@ reflect the 2026-12-18 programme state before consolidation.
 | **#12, #51** Null-model research | Negative held-out result critically assessed; owner approved independent entrapment/known-absent dataset acquisition and prespecified protocol. No model adopted; production significance disabled. | **RESEARCH ONLY** | Execute entrapment/held-out protocol when licensed independent data exist; negative results remain acceptable. |
 | **#7** MCP Tasks | Re-ran readiness on installed `mcp 2.3.0` (also current PyPI): no `tasks/*` dispatch, no bundled Python Tasks extension package. | **DEFER — UPSTREAM BLOCKER** | Recheck on SDK upgrade; do not implement a private Tasks protocol. |
 | **#9** LSM-MS2 | Official upstream check (2026-12-18): 24 files, research code only, zero releases, no weights/checkpoints, no license. | **DEFER — UPSTREAM BLOCKER** | Revisit only on licensed authoritative weights/interface; keep fail-closed checkpoint path. |
-| **#19** Distribution | Owner acknowledged/holds for owner interactive `mcp-publisher login github` and verification; confirmed no OCI publication needed currently. Verified 1.1.0 artifacts/server.json/owner sequence remain recorded. | **CONDITIONAL GO / HOLD FOR OWNER** (OCI: **REJECT — INSUFFICIENT MERIT** currently) | Owner runs interactive login + publish/verify per `docs/registry-publication-1.1.0.md`, then closes #19. No OCI publication. |
+| **#19** Distribution | Owner acknowledged/holds for owner interactive `mcp-publisher login github` and verification; confirmed no OCI publication needed currently. Verified 1.1.0 artifacts/server.json/owner sequence remain recorded; public Registry lookup remains `count: 0` (verified 2027-01-01). `1.2.1` source is verified through baseline `main` `34fa38e` (with a docs-only follow-up requiring final hosted CI) but not yet tagged/published. | **CONDITIONAL GO / HOLD FOR OWNER** (OCI: **REJECT — INSUFFICIENT MERIT** currently) | After owner-approved PyPI `1.2.1` publication, run interactive login + publish/verify per `docs/registry-publication-1.2.1.md`, then close #19. No OCI publication. |
 
 ## Verification summary
 
@@ -67,8 +72,9 @@ reflect the 2026-12-18 programme state before consolidation.
    `MSMCP_LIBRARY_VALIDATION_MODE=strict` optional full preflight, honest
    provenance/dispatch validation status, typed late-record failure in strict
    mode and post-scan TOCTOU recheck. Integrated on `main` for the unreleased
-   `1.2.0` candidate (PR #159 at `f4a9c3b`); carried by the `1.2.1` corrective
-   candidate; `1.2.0` withheld and not published.
+   `1.2.0` candidate (PR #159 at `f4a9c3b`); carried by the verified `1.2.1`
+   source through baseline `main` `34fa38e` (docs-only follow-up pending final
+   CI; not yet tagged/published); `1.2.0` withheld and not published.
 2. **#59 — maintain current production scoring; defer product-priority greedy
    and maximum-weight assignment to a future versioned scoring revision.** PR
    #156 decision record updated; no production scoring change.
@@ -78,9 +84,9 @@ reflect the 2026-12-18 programme state before consolidation.
    `msmcp.search.similarity.v1` in `[0, 1]`. Report/provenance disclosure,
    validation boundaries and regression tests updated; integrated on `main`
    for the `1.2.0` candidate (PR #159); the endpoint round-off correction is
-   carried by the `1.2.1` corrective candidate on
-   `fix/compute-cosine-embedding-roundoff`; `1.2.0` withheld and not
-   published.
+   merged into verified `1.2.1` source through baseline `main` `34fa38e` (PR
+   #166 `c85962c`) and remains unpublished pending final-commit CI and owner
+   approval; `1.2.0` withheld and not published.
 4. **#17 / #12 / #51 — approve acquisition of independent blank/profile/
    entrapment datasets and prespecified validation protocols.** Prespecified
    protocol and dataset manifest requirements added in

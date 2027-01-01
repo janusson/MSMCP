@@ -18,15 +18,19 @@ Nothing is deleted from either. Completed and abandoned work stays in the record
 - **`1.1.0` was published** on PyPI and GitHub
   Release on 2026-12-17 (tag `1.1.0`, commit
   `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`), with schema-validated
-  `server.json`; the public MCP Registry entry awaits owner interactive
-  publication. **`1.2.1` is the corrective release candidate** on
-  `fix/compute-cosine-embedding-roundoff` (based on `dc91e64`); `1.2.0` was
-  withheld and is superseded (see
+  `server.json`; the public MCP Registry entry remains absent and awaits owner
+  interactive publication (verified 2027-01-01). **`1.2.1` corrective release
+  source is verified through baseline `main`**
+  `34fa38ec1bf4bcbe4de3e238008eb44ff01a98ce` (PR #166 `c85962c`, PR #165
+  `af0f2b0`, PR #169 `34fa38e`; hosted CI run `53034324785` passed `gate` and
+  `container` on that baseline), with a docs-only reconciliation commit
+  requiring final-commit hosted CI; NOT yet tagged or published pending
+  explicit owner approval; `1.2.0` was withheld and is superseded (see
   [`release-1.2.1-candidate.md`](release-1.2.1-candidate.md)): signed embedding
   score contract (#103), cached/strict library-validation receipts (#2),
-  concise documentation, and preserved deferred-adoption records.
-  [PyPI](https://pypi.org/project/msmcp/#history) shows whether it has been
-  published. `1.1.0` added acquisition-context validation (#16),
+  concise documentation, endpoint round-off correction, and preserved
+  deferred-adoption records. [PyPI](https://pypi.org/project/msmcp/#history)
+  currently shows `1.1.0` as latest; `1.2.0`/`1.2.1` are not published. `1.1.0` added acquisition-context validation (#16),
   bounded acquisition-aware QC evidence (#17), the comparability slice (#18),
   local library fixes (#2), optional durable SQLite jobs (#6), and the
   MassFlow/imzML qualification (#10/#3); its evidence is tracked in
@@ -164,11 +168,15 @@ and what would have to change first.
 `1.1.0` (tag `1.1.0` at commit
 `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`) was published to PyPI and GitHub
 Release on 2026-12-17. `1.2.1` (corrective; `1.2.0` withheld) adds the
-owner-adopted signed embedding contract (#103) and cached/strict library
-validation receipts (#2). Publishing any version requires explicit owner
-approval. The public MCP Registry
+owner-adopted signed embedding contract (#103), cached/strict library
+validation receipts (#2) and the embedding cosine endpoint round-off
+correction; it is verified through baseline `main` `34fa38e` with hosted CI
+passed on that baseline, but a docs-only reconciliation follow-up requires
+final-commit CI and it is not yet tagged or published. Publishing any version
+requires explicit owner approval. The public MCP Registry
 publication remains an owner interactive action
-([`registry-publication-1.2.1.md`](registry-publication-1.2.1.md)).
+([`registry-publication-1.2.1.md`](registry-publication-1.2.1.md)); the
+Registry entry is absent at every version, including published `1.1.0`.
 
 The repository is now in **maintenance-only mode**. Changes are limited to:
 confirmed correctness defects, security, dependency/MCP compatibility,

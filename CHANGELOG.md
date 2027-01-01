@@ -27,7 +27,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Documentation
 
-- Added the `1.2.1` release candidate record, owner runbook, Registry
+- Added the `1.2.1` release qualification record, owner runbook, Registry
   publication and site handoff documents; preserved the `1.2.0` documents as
   historical withheld/superseded records. Documented the Dependabot limitation
   that a version `ignore` for `pynumpress` above the qualified `0.1.5` also

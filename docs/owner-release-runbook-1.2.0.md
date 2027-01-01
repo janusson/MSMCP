@@ -4,6 +4,9 @@
 > withheld by owner decision and the corrective release is `1.2.1`. Use
 > [`owner-release-runbook-1.2.1.md`](owner-release-runbook-1.2.1.md) for the
 > active release procedure. Do not publish the `1.2.0` tag at `dc91e64`.
+> Branch and tag-review status below describes the 2026-12-30 state: the
+> endpoint correction was subsequently merged via PR #166 at `c85962c` into
+> the superseding `1.2.1` release.
 
 This runbook covers the locally qualified 1.2.0 candidate. Nothing here
 authorizes a tag, package publication, Registry publication, or website

@@ -1,27 +1,34 @@
 # msmcp-site synchronization handoff — MSMCP 1.2.1
 
-Prepared 2026-12-31 for the separate `msmcp-site` repository. No site file was
-edited, committed, deployed or published by this work. `1.2.0` publication was
-withheld and is superseded by the corrective `1.2.1` release.
+Prepared 2026-12-31, reconciled 2027-01-01 for the separate `msmcp-site`
+repository. No site file was edited, committed, deployed or published by this
+work; the site is owned by its separate agent and was read only. `1.2.0`
+publication was withheld and is superseded by the corrective `1.2.1` release.
 
-## Current site state (inspected 2026-12-29, unchanged)
+## Current site state (verified read-only 2027-01-01)
 
 - `janusson/msmcp-site` `origin/main` is
-  `a6b085b6e67646a1833d2661d68a6a9a4beaf2ec` (PR #41 documentation
-  consolidation, after merged PRs #39/#40), synced to published MSMCP `1.1.0`.
+  `86075d1cfab45c7ec68ee5f34510097ed8883bf6` (2026-12-31, local-first CI policy,
+  after merged site consolidation and dependency work), still synced to
+  published MSMCP `1.1.0`; there are no open site PRs.
 - `src/data/msmcp.mjs` pins `RELEASE.version = "1.1.0"`, commit
   `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, taggedAt `2026-12-17`. Its
   embedding description around the `search_library` tool entry accurately says
   a negative learned cosine is outside the current `[0, 1]` contract and fails
-  closed; that matches published `1.1.0`, not the upcoming `1.2.1` release.
-- Open site PRs are dependency bumps #42 (`prettier`) and #44 (`astro`); do not
-  overwrite them.
-- Local checks on `a6b085b` passed: `make all` (280 build/accessibility/content
-  checks across 9 routes), `make check-upstream` (55 checks against pinned
-  `1.1.0`) and `make check-links`. `npm audit` reports 3 moderate and 2 high
-  advisories in the current tree. Hosted weekly-maintenance run `51848426204`
-  did not start any step because the GitHub account was billing-locked; rerun
-  it once billing is in good standing rather than changing the workflow.
+  closed; that matches published `1.1.0`, not the verified-but-unpublished
+  `1.2.1` release. Live <https://msmcp.dev> returned HTTP 200 (last modified
+  2026-12-31T18:49:28 GMT) and mentions only `1.1.0`; it does not claim
+  `1.2.0` or `1.2.1`, so there is no mismatch with the latest published
+  release.
+- Preserved local site branches include `fix/trust-and-packaging` and the stale
+  `release-sync/msmcp-1.2.0-candidate` at `0a05812` (prepared for the withheld
+  `1.2.0` release); do not deploy or overwrite them. Any future sync must target
+  published `1.2.1`, never `1.2.0`.
+- The site's earlier local checks on `a6b085b` passed (`make all`,
+  `make check-upstream`, `make check-links`); they were not rerun by this MSMCP
+  handoff and must be rerun from the exact tagged `1.2.1` upstream checkout as
+  part of site-owned verification. Hosted Pages deployment and maintenance are
+  defined in the site's own `AGENTS.md`; do not disable them.
 
 ## Decision now
 

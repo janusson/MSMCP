@@ -18,16 +18,21 @@ record, not a scientific claim.
 > `RELEASE_READINESS.md`; interactive owner registry publication steps are in
 > `docs/registry-publication-1.1.0.md`.
 >
-> **Candidate update (2026-12-31).** `1.2.1` is the corrective release
-> candidate on `fix/compute-cosine-embedding-roundoff` (based on `dc91e64`),
-> with package, `uv.lock`, `CITATION.cff` and `server.json` metadata at
-> `1.2.1` and registry steps in
-> `docs/registry-publication-1.2.1.md`. It includes the `1.2.0` candidate
-> changes plus the embedding cosine endpoint round-off correction. `1.2.0`
-> was not published: the Publish run `52594704420` on tag `1.2.0` at
-> `dc91e64` was cancelled before upload, and publication was withheld by
-> owner decision. The existing `1.2.0` tag is preserved unchanged and must
-> not be modified or published. `1.1.0` remains the latest published release.
+> **Release-source update (reconciled 2027-01-01).** `1.2.1` corrective release
+> source is verified at baseline `main`
+> `34fa38ec1bf4bcbe4de3e238008eb44ff01a98ce` (PR #166 endpoint fix `c85962c`,
+> PR #165 qualified `pynumpress==0.1.5` pin `af0f2b0`, PR #169 docs `34fa38e`),
+> with package, `uv.lock`, `CITATION.cff` and `server.json` metadata at `1.2.1`
+> and owner registry steps in `docs/registry-publication-1.2.1.md`. Hosted CI
+> run `53034324785` passed `gate` and `container` on baseline `34fa38e`; a
+> docs-only reconciliation commit follows and must pass hosted CI on the final
+> `main` commit before tagging. `1.2.1` is not yet tagged or published; `1.2.0`
+> was not published (Publish run `52594704420` on tag
+> `1.2.0` at `dc91e64` was cancelled before upload, with no pending deployment;
+> the existing `1.2.0` tag is preserved unchanged and must not be modified or
+> published). Verified live 2027-01-01: `1.1.0` is latest on PyPI and GitHub
+> Releases (no `1.2.0`/`1.2.1`), and the public MCP Registry lookup returns
+> `count: 0` (no entry at any version, including `1.1.0`).
 
 ## Verified published state (1.0.4, released tree)
 
@@ -125,9 +130,9 @@ build, scan and signing before advertising it.
 
 The only remaining #19 publication step is the **official MCP Registry
 publication**, which requires owner interactive GitHub device-flow
-authorization. The exact procedure and post-publish verification commands are
-in [`deployment-handoff-issue19.md`](deployment-handoff-issue19.md) and the
-current `1.2.1` candidate procedure is in
+Authorization. The published `1.1.0` procedure and post-publish verification
+commands are in [`deployment-handoff-issue19.md`](deployment-handoff-issue19.md)
+and the verified-but-unpublished `1.2.1` owner procedure is in
 [`registry-publication-1.2.1.md`](registry-publication-1.2.1.md). No
 credentials were requested or persisted, no `gh` OAuth token was used as a
 registry token, no new tag/PyPI upload was made, and OCI publication remains

@@ -1,32 +1,46 @@
 # MSMCP release readiness
 
-## MSMCP 1.2.1 corrective release candidate — qualified locally; NOT YET PUBLISHED (2026-12-31)
+## MSMCP 1.2.1 corrective release — source verified; NOT YET PUBLISHED (reconciled 2027-01-01)
 
-**Status: GO for owner review/merge after hosted `gate` and `container` pass;
-HOLD for publication, tag creation and Registry/site updates pending explicit
-owner authorization.** `1.2.0` publication was withheld: its tag `1.2.0`
-(object `2d5ffc3609a216f7b590dc23f1221984cf7e5d17`, commit `dc91e64`) omits the
+**Status: GO for owner-approved publication after verifying the final release
+commit on `main`; publication, tag creation, Registry publication and site
+updates were NOT performed and remain HOLD pending explicit owner
+authorization.** The verified release-code baseline is
+`34fa38ec1bf4bcbe4de3e238008eb44ff01a98ce`; hosted CI run `53034324785` passed
+both `gate` and `container` on that exact commit (2026-12-31). The
+documentation-only reconciliation commit after that baseline changes only
+Markdown files: the wheel remains byte-identical, but the sdist identity must
+be rebuilt and confirmed from the final `main` commit before tagging. `1.2.0` publication
+was withheld: its tag `1.2.0` (object
+`2d5ffc3609a216f7b590dc23f1221984cf7e5d17`, commit `dc91e64`) omits the
 endpoint correction and is preserved unchanged, never to be moved or deleted.
 Publish run `52594704420` passed `gate and build` and completed **cancelled**
-without uploading to PyPI; no pending deployment remains. No `1.2.0` release
-exists on PyPI, GitHub Releases, the MCP Registry or the site; `1.1.0` remains
-published (tag `1.1.0` at `4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, 2026-12-17).
+without uploading to PyPI; its deployment has no pending approval and no
+pending deployment remains. Verified 2027-01-01: PyPI latest is `1.1.0`
+(releases `1.0.2`, `1.0.3`, `1.0.4`, `1.1.0`; no `1.2.0` or `1.2.1`); GitHub
+Releases latest is `1.1.0` (no `1.2.0` or `1.2.1`); the public MCP Registry
+lookup for `io.github.janusson/msmcp` returns `count: 0` (no entry at any
+version, including published `1.1.0`); no remote `1.2.1` tag exists. `1.1.0`
+remains published (tag `1.1.0` at
+`4f5a89eb5cbcf9400c8c194c76158c62c77f40fa`, 2026-12-17).
 
 ### Candidate identity
 
 | Item | Value |
 |---|---|
 | Repository | `janusson/MSMCP` |
-| Latest published release | `1.1.0` (GitHub Release and PyPI, 2026-12-17); public MCP Registry entry still absent |
-| Baseline `main` / `origin/main` | `dc91e64452e6e1c7bb712e08b9ea25d9592f5326` |
+| Latest published release | `1.1.0` (GitHub Release and PyPI, 2026-12-17); public MCP Registry entry still absent (verified 2027-01-01) |
+| Pre-correction baseline | `dc91e64452e6e1c7bb712e08b9ea25d9592f5326` (PR #164) |
+| Verified release-code baseline | `34fa38ec1bf4bcbe4de3e238008eb44ff01a98ce` (PR #166 merge `c85962c`, PR #165 merge `af0f2b0`, PR #169 merge `34fa38e`) |
+| Post-baseline reconciliation | Documentation-only commit on `main` after `34fa38e`; does not change source, tests, dependency locks or wheel bytes, but changes the sdist because docs are included |
 | Preserved public tag `1.2.0` | tag object `2d5ffc3609a216f7b590dc23f1221984cf7e5d17` at `dc91e64`; unchanged, unpublished, superseded |
-| Corrective branch | `fix/compute-cosine-embedding-roundoff` (based on `dc91e64`) |
+| Corrective merge | PR #166 at `c85962c32235fabf1d29988da56351ed485099d9`; qualified PR head `6664d1645cb76a5a0dcb79d07ef9df4c21c896f4` |
 | Code-fix commit | `9e31b9d020aa9cd6fea96cf7522ed8858109da21` (stable cosine endpoints at `+1`/`-1`) |
-| Dependency candidate | `deps/pr165-pynumpress-015` at `fbc0155af615a96ae6e5c593c3f95f522858d83b`; merged via PR #165 at `af0f2b0` with the qualified `pynumpress==0.1.5` pin retained |
+| Dependency merge | PR #165 at `af0f2b0d73530bf789e1c00cae9c62fc8a3f2833`; verified `pynumpress==0.1.5` retained in `pyproject.toml` and `uv.lock`, Dependabot `>0.1.5` ignore present |
 | Package version | `1.2.1` in `pyproject.toml`, `uv.lock`, `CITATION.cff`, `server.json`, `CHANGELOG.md` |
 | Python requirement | `>=3.13` |
 | Advertised tools | 16 |
-| Excluded from candidate | Website maintenance (dependency PR #165 merged separately at `af0f2b0` after restoring the qualified `pynumpress==0.1.5` pin) |
+| Excluded from release | Website maintenance and future dependency upgrades (`msmcp-site` `origin/main` `86075d1cfab45c7ec68ee5f34510097ed8883bf6` still pins published `1.1.0`; owned separately and untouched) |
 
 ### Defect corrected and reproduction on tag `1.2.0`
 
@@ -46,26 +60,31 @@ covers both endpoints (`dreams` and `lsm-ms2`), identical embeddings, ordinary
 valid scores, materially invalid scores, non-finite results and classical
 scoring. These are software endpoint checks, not real-model validation.
 
-### Requalification evidence (2026-12-31; macOS arm64, Python 3.13.18, `uv` 0.13.12, locked `dev` extras)
+### Requalification evidence (verified baseline `34fa38e`; 2027-01-01; macOS arm64, Python 3.13.18, `uv` 0.13.12, locked `dev` extras)
+
+The earlier candidate local receipts remain valid where the artifact bytes or changed surface are identical: `src/`, `tests/`, `pyproject.toml`, `README.md` and `server.json` did not change between the qualified PR head `6664d16` and baseline `main` `34fa38e`; the wheel is byte-identical. The merges through `34fa38e` changed `uv.lock`, dependency configuration and docs, so the local gate and sdist install/harnesses were rerun on exact `34fa38e`.
+
+The later documentation-only reconciliation commit changes Markdown documentation only. It leaves `src/`, `tests/`, `pyproject.toml`, `README.md`, `server.json`, `uv.lock` and the wheel unchanged, while the sdist hash necessarily changes because documentation files are included in the sdist. Before an owner creates the release tag, verify hosted `gate` and `container` on the final `origin/main` commit, rebuild both artifacts from that exact commit, and record the final sdist hash/install receipt; do not publish an artifact whose hash was not verified from the tagged commit.
 
 | Check | Verified result |
 |---|---|
 | `uv lock --check --offline` | resolved 116 packages cleanly (version synchronized) |
-| `make lint` | passed: `ruff format --check .` (209 files), `ruff check .`, `mypy` (no issues, 132 source files), `basedpyright` (0 errors/warnings/notes) |
-| `make test` | **1831 passed, 21 skipped, 1 deselected** (skips: 18 imaging extra absent, 1 RDKit/chem extra absent, 1 SciPy absent, 1 Windows path semantics) |
-| `make eval` | passed: notebook 121 passed, 0 failed, 1 expected optional real-DreaMS skip; pytest eval 1 passed, 1 deselected |
-| `make validate-similarity` | clean skip, rc=0: `MSMCP_VALIDATION_DATA` unset, nothing downloaded; not scientific validation |
-| `tests/test_similarity.py` focused | 85 passed |
-| Clean package build | deterministic, rebuilt twice byte-identically: `msmcp-1.2.1-py3-none-any.whl` (229,225 bytes, SHA-256 `9f6b0194b855648760ce89203b4be6c8b330f82a31ccaa1747eb1d317a45ea3b`) and `msmcp-1.2.1.tar.gz` (1,380,856 bytes, SHA-256 `fe51305a62675f4772a4162988f416a2a242115d445163510a9bf1e5e97b4d15`) |
-| Artifact metadata | wheel: `Version: 1.2.1`, `License-Expression: MIT`, `Requires-Python: >=3.13`, extras `chem/dev/imaging/ml/numpress/test`, `pynumpress==0.1.5`, entry point `msmcp = msmcp.server:main`, `dist-info/licenses/LICENSE`; sdist includes `server.json`, 42 `docs/` entries, excludes `RELEASE_READINESS.md` |
-| Clean wheel install | fresh Python 3.13.18 venv: `importlib.metadata.version('msmcp') == '1.2.1'`, `bin/msmcp` present |
-| Clean sdist install | fresh Python 3.13.18 venv built and installed: version `1.2.1`, `bin/msmcp` present |
-| `validation/installed_mcp_qualification.py` | rc=0 against fresh wheel **and** fresh sdist installs; server version `1.2.1`, 16 tools, structured error recovery |
-| `validation/release_qualification_client.py` | rc=0 against fresh wheel **and** fresh sdist installs; protocol `2025-11-25`, version `1.2.1`, all 16 schemas reject unknown arguments, bounded error codes, search/lifecycle/chromatogram/QC/comparability passed |
-| `validation/registry_manifest.py --official-validate` | rc=0: `schema_valid: true`, no schema errors, README ownership token present, official validator `{"valid": true, "issues": []}` |
-| Hosted CI on candidate branch | Not run yet: branch not pushed until integration PR. `gate` and `container` must pass on the exact PR head and final `main` commit. |
-| Container locally | Not run: no local Docker daemon. Hosted `container` must run on the final release commit. |
-| Real DreaMS / LSM-MS2 inference | Not run: not installed / weights unavailable upstream; mock and controlled-stub results do not imply real-model validation |
+| `make lint` | exact `34fa38e` passed: `ruff format --check .` (210 files), `ruff check .`, `mypy` (no issues, 132 source files), `basedpyright` (0 errors/warnings/notes) |
+| `make test` | exact `34fa38e`: **1831 passed, 21 skipped, 1 deselected** (skips: 18 imaging extra absent, 1 RDKit/chem extra absent, 1 SciPy absent, 1 Windows path semantics) |
+| `make eval` | exact `34fa38e`: notebook 121 passed, 0 failed, 1 expected optional real-DreaMS skip; pytest eval 1 passed, 1 deselected |
+| `make validate-similarity` | reused unchanged candidate receipt: clean skip, rc=0 (`MSMCP_VALIDATION_DATA` unset, nothing downloaded; script/data unchanged by final merges); not scientific validation |
+| `tests/test_similarity.py` focused | reused unchanged candidate receipt: 85 passed (`src/` and tests unchanged after PR #166) |
+| Clean package build | baseline `34fa38e` rebuilt twice offline, byte-identically: `msmcp-1.2.1-py3-none-any.whl` (229,225 bytes, SHA-256 `9f6b0194b855648760ce89203b4be6c8b330f82a31ccaa1747eb1d317a45ea3b`, byte-identical to the qualified candidate wheel; unchanged by the docs-only reconciliation) and `msmcp-1.2.1.tar.gz` for `34fa38e` (1,381,118 bytes, SHA-256 `dd339be5894aac7cb235894f3988d3022c3b3beeeba12f99c233949fe288a26b`; sdist of the final commit must be rebuilt and rehashed) |
+| Artifact metadata | wheel: `Version: 1.2.1`, `License-Expression: MIT`, `Requires-Python: >=3.13`, extras `chem/dev/imaging/ml/numpress/test`, `pynumpress==0.1.5`, entry point `msmcp = msmcp.server:main`, `dist-info/licenses/LICENSE`; sdist includes `server.json` and updated `uv.lock`/docs, excludes `RELEASE_READINESS.md` |
+| Clean wheel install | reused exact-byte candidate receipt: fresh Python 3.13.18 venv: `importlib.metadata.version('msmcp') == '1.2.1'`, `bin/msmcp` present |
+| Clean sdist install | rerun on baseline `34fa38e` sdist: fresh Python 3.13.18 venv installed offline; version `1.2.1`, `bin/msmcp` present; repeat on the final-commit sdist before tagging |
+| `validation/installed_mcp_qualification.py` | rerun rc=0 against exact-`34fa38e` fresh sdist install; reused candidate receipt for the byte-identical wheel; server version `1.2.1`, protocol `2025-11-25`, 16 tools, structured error recovery, `session_survived_errors=true` |
+| `validation/release_qualification_client.py` | rerun rc=0 against exact-`34fa38e` fresh sdist install; reused candidate receipt for the byte-identical wheel; protocol `2025-11-25`, version `1.2.1`, all 16 schemas reject unknown arguments, bounded error codes, search/lifecycle/chromatogram/QC/comparability passed, `stdio_session_survived_errors=true` |
+| `validation/registry_manifest.py --official-validate` | rerun rc=0 on exact `34fa38e`: `schema_valid: true`, no schema errors, README ownership token present, schema SHA-256 `3fba09590c99f61735d234822279f4223fab9e300c0a81e81c91ab62a4114de0`, official validator `{"valid": true, "issues": []}` |
+| Hosted CI on PR heads and verified baseline | PR #166 head `6664d16` run `52989005447` `gate`+`container` success; merge `c85962c` run `53030577437` success; dependency merge `af0f2b0` run `53033904108` success; baseline `34fa38e` run `53034324785` `gate` and `container` both success (2026-12-31); final docs-only commit must also pass hosted `gate` and `container` before tagging |
+| Container locally | Not rerun: local Docker unavailable; hosted `container` job passed in run `53034324785` on baseline `34fa38e`; hosted `container` must also pass on the final docs-only commit before tagging |
+| Published-state verification (2027-01-01) | PyPI latest `1.1.0` (files hashes match recorded); GitHub Releases latest `1.1.0`; no `1.2.0`/`1.2.1` on either; Registry search `count: 0`; remote `1.2.0` tag preserved at `dc91e64`; no remote `1.2.1` tag; cancelled 1.2.0 publish run has no pending deployment |
+| Real DreaMS / LSM-MS2 inference | Not run: not installed / weights unavailable upstream (#9 remains open/upstream-blocked); mock and controlled-stub endpoint results do not imply real-model validation |
 
 ### Dependency guard — Dependabot limitation
 
@@ -75,7 +94,10 @@ qualified `pynumpress==0.1.5`, producing 282 failures reporting
 not weakened. The candidate branch `deps/pr165-pynumpress-015` at `fbc0155`
 restored the qualified pin and added a Dependabot version `ignore` for
 `pynumpress` above `0.1.5`; PR #165 was merged at `af0f2b0` with those fixes.
-Recorded
+Verified on baseline `main` `34fa38e`: `pyproject.toml` requires
+`pynumpress==0.1.5` for both `test` and `numpress` extras, `uv.lock` resolves
+`pynumpress 0.1.5`, `src/msmcp/mzml.py` still rejects every other version, and
+`.github/dependabot.yml` retains the `>0.1.5` ignore rule. Recorded
 limitation: in `dependabot-core`, a version `ignore` also filters security-update
 candidate versions; Dependabot alerts remain independent and visible, but a
 future qualified `pynumpress` version above `0.1.5` requires fresh qualification
@@ -84,33 +106,53 @@ remain separate from this corrective release.
 
 ### Disposition and minimum owner actions
 
-Disposition: **GO for owner review/merge after hosted `gate` and `container`
-pass; HOLD for publication.**
+Disposition: **GO for owner-approved publication after final-commit
+verification on `main`; publication, tag creation, Registry publication and
+site updates remain HOLD pending explicit owner authorization.** No unresolved
+software blocker was found. Outstanding
+limitations are external: real DreaMS/LSM-MS2 inference/weights remain
+unavailable upstream (#9), the public MCP Registry entry is absent for every
+version including published `1.1.0`, and website synchronization is owned by
+the separate site workstream.
 
-1. Owner reviews and merges the `1.2.1` integration PR after hosted `gate` and
-   `container` pass on the exact head; verify the resulting `main` commit.
-2. Owner creates **new** tag `1.2.1` on that `main` commit; never modify, move or
-   delete tag `1.2.0`.
-3. Owner approves publication via the trusted-publishing workflow (protected
-   `pypi` environment). Do not rerun `52594704420` or publish `1.2.0`.
-4. Verify PyPI and GitHub Release `1.2.1` metadata, files and hashes; clean-install
-   `msmcp==1.2.1` from PyPI and rerun the installed/Registry harnesses from the
-   exact tag.
+1. Owner verifies the final `origin/main` commit (which includes the
+   docs-only reconciliation after baseline `34fa38e`): hosted `gate` and
+   `container` must pass on that exact commit, and artifacts must be rebuilt and
+   installed from it. The wheel remains `msmcp-1.2.1-py3-none-any.whl` SHA-256
+   `9f6b0194b855648760ce89203b4be6c8b330f82a31ccaa1747eb1d317a45ea3b`; the sdist
+   of the final commit must be rebuilt and its hash recorded (baseline
+   `34fa38e` sdist was SHA-256
+   `dd339be5894aac7cb235894f3988d3022c3b3beeeba12f99c233949fe288a26b`).
+2. Owner creates **new** annotated tag `1.2.1` on that exact final `main`
+   commit after those checks pass; never modify, move or delete tag `1.2.0`
+   (still at `dc91e64`).
+3. Push the `1.2.1` tag and approve the trusted-publishing workflow's protected
+   `pypi` environment after the wait timer. Do not rerun `52594704420` or
+   publish `1.2.0`.
+4. Verify PyPI serves `msmcp==1.2.1` and GitHub Release `1.2.1` exists with the
+   expected metadata and artifact hashes; then clean-install `msmcp==1.2.1` from
+   PyPI and rerun the installed/Registry harnesses from an exact detached
+   checkout of tag `1.2.1`.
 5. Owner-interactive MCP Registry publication only after PyPI `1.2.1` exists
-   (`docs/registry-publication-1.2.1.md`), then site sync
-   (`docs/msmcp-site-1.2.1-handoff.md`). No OCI image.
-6. PR #165 was merged at `af0f2b0` after restoring the qualified
-   `pynumpress==0.1.5` pin and adding the Dependabot `ignore` rule; handle any
-   other dependency upgrades separately. Keep scientific-validation issues #12, #17,
-   #51, #59 open while independent evidence is missing; #7, #9, #10 remain
-   upstream blockers; update #19 to separate completed distribution work from
-   outstanding publication/Registry requirements.
+   (`docs/registry-publication-1.2.1.md`), verify the live entry, then close #19.
+   Site synchronization remains separate (`docs/msmcp-site-1.2.1-handoff.md`);
+   the site currently pins published `1.1.0`, is owned separately, and must not
+   deploy the stale local `release-sync/msmcp-1.2.0-candidate` branch. No OCI
+   image.
+6. PR #165 is already merged at `af0f2b0` with the qualified
+   `pynumpress==0.1.5` pin and Dependabot `ignore` rule; handle any other
+   dependency upgrades separately. Issue state verified 2027-01-01: #2 and #103
+   (implemented in `1.2.1`) and #12/#59 (research/deferred records) are closed;
+   #17 and #51 remain open research-only, #7/#9/#10 remain upstream blockers, and
+   #19 remains the owner publication/Registry action. MSMCP stays
+   maintenance-only after closeout.
 
 ### Remaining scientific limits
 
 The signed embedding contract is a score-domain/presentation contract, not a
 scientific validation of embedding quality. Real DreaMS/LSM-MS2 inference
-qualification is still missing on this host. Production search
+qualification is still missing on this host; mock and controlled-stub endpoint
+checks are software evidence only, not real-model validation. Production search
 significance/p-values/q-values/FDR remain disabled;
 classical/embedding comparisons remain uncalibrated similarity rankings, not
 identifications or probabilities. No new scientific validation was claimed or

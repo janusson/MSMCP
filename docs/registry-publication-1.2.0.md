@@ -4,6 +4,9 @@
 > is superseded by `1.2.1`. Use
 > [`registry-publication-1.2.1.md`](registry-publication-1.2.1.md) for the
 > active registry publication procedure; do not publish a `1.2.0` manifest.
+> Branch and publish-run status below describes the 2026-12-30 state: the
+> endpoint correction was subsequently merged via PR #166 at `c85962c` into
+> the superseding `1.2.1` release.
 
 **Status (2026-12-30):** 1.2.0 metadata is on `main` (`dc91e64`), and the
 embedding cosine endpoint round-off correction is prepared on the local
