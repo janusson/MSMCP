@@ -6,7 +6,10 @@
 > release candidate is `1.2.1`
 > ([`release-1.2.1-candidate.md`](release-1.2.1-candidate.md)). The evidence
 > below is preserved as the withheld `1.2.0` candidate record and is not a
-> publication claim.
+> publication claim. Branch status below describes the 2026-12-30 state: the
+> endpoint correction was subsequently merged via PR #166 at `c85962c`, the
+> qualified `pynumpress==0.1.5` dependency pin via PR #165 at `af0f2b0`, and
+> documentation reconciliation via PR #169 at `34fa38e`.
 
 Status (2026-12-30): **baseline metadata on `main`; endpoint correction
 prepared on a local branch; publication on hold.** An owner-created, unsigned

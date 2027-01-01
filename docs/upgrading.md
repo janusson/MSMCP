@@ -66,9 +66,10 @@ offline use. The latest published release is `msmcp==1.1.0`:
 uvx --python 3.13 --from msmcp==1.1.0 msmcp
 ```
 
-`1.2.1` is not yet on PyPI while it is a release candidate. To try this
-checkout, build a wheel and install that artifact (or use the checkout
-environment directly):
+`1.2.1` is not yet on PyPI while it awaits owner-approved publication
+(verified source on `main`; see `RELEASE_READINESS.md`). To try this checkout,
+build a wheel and install that artifact (or use the checkout environment
+directly):
 
 ```bash
 uv build --wheel
